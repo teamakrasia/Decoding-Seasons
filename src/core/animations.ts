@@ -25,17 +25,6 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
     6,
     -1,
   );
-
-  create(
-    scene,
-    'enemy-walk',
-    [
-      { key: TEX.enemyBody, frame: 0 },
-      { key: TEX.enemyBody, frame: 1 },
-    ],
-    6,
-    -1,
-  );
 }
 
 function create(
