@@ -26,29 +26,17 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
-  rain: 'particle-rain',
-  snow: 'particle-snow',
-  leaf: 'particle-leaf',
-  dust: 'particle-dust',
+  bottle: 'bottle',
+  coffee: 'coffee',
+  powerupPepper: 'powerup-pepper',
+  powerupDoubleJump: 'powerup-doublejump',
+  powerupShield: 'powerup-shield',
+  powerupMagnet: 'powerup-magnet',
+  powerupHealth: 'powerup-health',
+  boss: 'boss',
+  projectileNull: 'projectile-null',
+  projectileNaN: 'projectile-nan',
 } as const;
-
-/** Seasons that get their own generated ground textures. */
-export const SEASONS = ['spring', 'summer', 'rainy', 'autumn', 'winter'] as const;
-export type Season = (typeof SEASONS)[number];
-
-export const SEASON_TEXTURES: Record<Season, { grass: string; dirt: string }> = {
-  spring: { grass: 'tile-grass-spring', dirt: 'tile-dirt-spring' },
-  summer: { grass: 'tile-grass-summer', dirt: 'tile-dirt-summer' },
-  rainy: { grass: 'tile-grass-rainy', dirt: 'tile-dirt-rainy' },
-  autumn: { grass: 'tile-grass-autumn', dirt: 'tile-dirt-autumn' },
-  winter: { grass: 'tile-grass-winter', dirt: 'tile-dirt-winter' },
-};
-
-/** Pick the ground textures for a level theme, falling back to the classics. */
-export function groundTexturesFor(theme?: string): { grass: string; dirt: string } {
-  if (theme && theme in SEASON_TEXTURES) return SEASON_TEXTURES[theme as Season];
-  return { grass: TEX.tileGrass, dirt: TEX.tileDirt };
-}
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
 export const HERO_FRAME_SIZE = 32;
@@ -91,127 +79,41 @@ function circle(ctx: Ctx, x: number, y: number, r: number): void {
 
 /* ------------------------------------------------------------------ tiles */
 
-interface GroundPalette {
-  dirt: string;
-  band: string;
-  speckDark: string;
-  speckLight: string;
-  edge: string;
-  /** Optional full-tile wash (wet ground, frost). */
-  sheen?: string;
-  grass: string;
-  grassLight: string;
-  grassShade: string;
-  blade: string;
-}
-
-const DEFAULT_GROUND: GroundPalette = {
-  dirt: '#7a5230',
-  band: 'rgba(0, 0, 0, 0.10)',
-  speckDark: 'rgba(0, 0, 0, 0.16)',
-  speckLight: 'rgba(255, 255, 255, 0.08)',
-  edge: 'rgba(0, 0, 0, 0.25)',
-  grass: '#4fae56',
-  grassLight: '#6fd272',
-  grassShade: 'rgba(0, 0, 0, 0.12)',
-  blade: '#4fae56',
-};
-
-const SEASON_GROUND: Record<Season, GroundPalette> = {
-  // Vibrant greens, same lush look as the classic tiles.
-  spring: DEFAULT_GROUND,
-  // Sun-baked, warmer and drier.
-  summer: {
-    dirt: '#8a5f33',
-    band: 'rgba(40, 20, 0, 0.14)',
-    speckDark: 'rgba(40, 20, 0, 0.18)',
-    speckLight: 'rgba(255, 235, 190, 0.10)',
-    edge: 'rgba(50, 25, 0, 0.30)',
-    grass: '#86b84a',
-    grassLight: '#a8d45c',
-    grassShade: 'rgba(60, 40, 0, 0.16)',
-    blade: '#6f9e3a',
-  },
-  // Soaked, dark and cold.
-  rainy: {
-    dirt: '#45311f',
-    band: 'rgba(0, 0, 0, 0.22)',
-    speckDark: 'rgba(0, 0, 0, 0.25)',
-    speckLight: 'rgba(150, 195, 255, 0.10)',
-    edge: 'rgba(0, 0, 0, 0.38)',
-    sheen: 'rgba(60, 110, 170, 0.18)',
-    grass: '#3a6e46',
-    grassLight: '#4b8657',
-    grassShade: 'rgba(0, 0, 0, 0.24)',
-    blade: '#2f5a39',
-  },
-  // Dry, dead and reddish-brown.
-  autumn: {
-    dirt: '#6d4a2c',
-    band: 'rgba(40, 15, 0, 0.14)',
-    speckDark: 'rgba(40, 15, 0, 0.18)',
-    speckLight: 'rgba(255, 205, 150, 0.09)',
-    edge: 'rgba(50, 20, 0, 0.30)',
-    grass: '#a57128',
-    grassLight: '#c98f3b',
-    grassShade: 'rgba(60, 30, 0, 0.20)',
-    blade: '#8a5c20',
-  },
-  // Snow-capped ground with frozen earth below.
-  winter: {
-    dirt: '#5c6672',
-    band: 'rgba(20, 30, 45, 0.16)',
-    speckDark: 'rgba(20, 30, 45, 0.14)',
-    speckLight: 'rgba(230, 240, 255, 0.18)',
-    edge: 'rgba(25, 40, 60, 0.28)',
-    sheen: 'rgba(210, 230, 250, 0.12)',
-    grass: '#e8f1f8',
-    grassLight: '#ffffff',
-    grassShade: 'rgba(150, 180, 210, 0.35)',
-    blade: '#dfeaf4',
-  },
-};
-
-function drawDirt(ctx: Ctx, palette: GroundPalette = DEFAULT_GROUND): void {
-  ctx.fillStyle = palette.dirt;
+function drawDirt(ctx: Ctx): void {
+  ctx.fillStyle = '#7a5230';
   ctx.fillRect(0, 0, 32, 32);
 
   // subtle banding so large ground masses do not look flat
-  ctx.fillStyle = palette.band;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.10)';
   ctx.fillRect(0, 22, 32, 10);
 
   const rand = seededRandom(7);
-  ctx.fillStyle = palette.speckDark;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
   for (let i = 0; i < 9; i++) {
     ctx.fillRect(Math.floor(rand() * 28), 10 + Math.floor(rand() * 20), 3, 2);
   }
-  ctx.fillStyle = palette.speckLight;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
   for (let i = 0; i < 5; i++) {
     ctx.fillRect(Math.floor(rand() * 28), 4 + Math.floor(rand() * 16), 2, 2);
   }
 
-  if (palette.sheen) {
-    ctx.fillStyle = palette.sheen;
-    ctx.fillRect(0, 0, 32, 32);
-  }
-
-  ctx.strokeStyle = palette.edge;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
   ctx.lineWidth = 1;
   ctx.strokeRect(0.5, 0.5, 31, 31);
 }
 
-function drawGrassTop(ctx: Ctx, palette: GroundPalette = DEFAULT_GROUND): void {
-  drawDirt(ctx, palette);
+function drawGrassTop(ctx: Ctx): void {
+  drawDirt(ctx);
 
-  ctx.fillStyle = palette.grass;
+  ctx.fillStyle = '#4fae56';
   ctx.fillRect(0, 0, 32, 9);
-  ctx.fillStyle = palette.grassLight;
+  ctx.fillStyle = '#6fd272';
   ctx.fillRect(0, 0, 32, 4);
-  ctx.fillStyle = palette.grassShade;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
   ctx.fillRect(0, 9, 32, 2);
 
   // little blades poking down into the dirt
-  ctx.fillStyle = palette.blade;
+  ctx.fillStyle = '#4fae56';
   for (let i = 0; i < 4; i++) {
     const x = 3 + i * 8;
     ctx.fillRect(x, 9, 3, 3);
@@ -316,6 +218,120 @@ function drawCoin(ctx: Ctx): void {
   ctx.stroke();
   ctx.fillStyle = '#b8790a';
   ctx.fillRect(11, 7, 2, 10);
+}
+
+function drawBottle(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 24, 24);
+  ctx.fillStyle = '#5aa9f2';
+  rounded(ctx, 7, 7, 10, 15, 4);
+  ctx.fill();
+  ctx.fillStyle = '#9fd8ff';
+  rounded(ctx, 8, 8, 8, 7, 3);
+  ctx.fill();
+  ctx.fillStyle = '#dbe7ff';
+  ctx.fillRect(10, 3, 4, 5);
+  ctx.fillStyle = '#2f5f8f';
+  ctx.fillRect(10, 2, 4, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(9, 11, 2, 6);
+}
+
+function drawCoffee(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 24, 24);
+  ctx.fillStyle = '#f4f8ff';
+  rounded(ctx, 4, 8, 16, 13, 3);
+  ctx.fill();
+  ctx.fillStyle = '#6b3e1e';
+  rounded(ctx, 6, 10, 12, 5, 2);
+  ctx.fill();
+  ctx.strokeStyle = '#f4f8ff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(21, 14, 4, -Math.PI / 2, Math.PI / 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(9, 5);
+  ctx.lineTo(11, 2);
+  ctx.moveTo(14, 5);
+  ctx.lineTo(16, 2);
+  ctx.stroke();
+}
+
+function drawPowerUp(ctx: Ctx, letter: string, color: string): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = color;
+  rounded(ctx, 4, 4, 24, 24, 7);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  rounded(ctx, 6, 6, 20, 8, 5);
+  ctx.fill();
+  ctx.fillStyle = '#0d1117';
+  ctx.font = 'bold 15px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(letter, 16, 18);
+}
+
+function drawBoss(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 64);
+  // Glitch shadow layers.
+  ctx.fillStyle = 'rgba(255,60,120,0.55)';
+  rounded(ctx, 8, 8, 50, 50, 12);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(80,240,255,0.45)';
+  rounded(ctx, 6, 6, 52, 52, 12);
+  ctx.fill();
+  ctx.fillStyle = '#241a33';
+  rounded(ctx, 7, 7, 50, 50, 12);
+  ctx.fill();
+
+  // Broken scanlines.
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  for (let y = 10; y < 56; y += 7) ctx.fillRect(9, y, 46, 2);
+  ctx.fillStyle = 'rgba(255,90,78,0.75)';
+  for (let i = 0; i < 5; i++) {
+    ctx.fillRect(6 + Math.random() * 8, 8 + i * 10, 46 - Math.random() * 12, 2);
+  }
+
+  // Eyes.
+  ctx.fillStyle = '#ff5a4e';
+  rounded(ctx, 16, 22, 10, 7, 3);
+  ctx.fill();
+  rounded(ctx, 38, 22, 10, 7, 3);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(19, 24, 3, 3);
+  ctx.fillRect(41, 24, 3, 3);
+
+  // Mouth text.
+  ctx.fillStyle = '#dbe7ff';
+  ctx.font = 'bold 10px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ERROR', 32, 42);
+  ctx.fillStyle = '#ffd166';
+  ctx.fillText('500', 32, 52);
+}
+
+function drawProjectile(ctx: Ctx, label: string, color: string): void {
+  ctx.clearRect(0, 0, 34, 24);
+  ctx.fillStyle = 'rgba(13,17,23,0.85)';
+  rounded(ctx, 1, 1, 32, 22, 5);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  rounded(ctx, 1, 1, 32, 22, 5);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.font = 'bold 10px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 17, 12);
 }
 
 function drawGoal(ctx: Ctx): void {
@@ -538,54 +554,28 @@ function drawHero(ctx: Ctx): void {
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
-  makeCanvas(scene, TEX.tileDirt, 32, 32, (ctx) => drawDirt(ctx));
-  makeCanvas(scene, TEX.tileGrass, 32, 32, (ctx) => drawGrassTop(ctx));
-
-  // One ground pair per season so levels can look wet / dry / snowy.
-  for (const season of SEASONS) {
-    const palette = SEASON_GROUND[season];
-    makeCanvas(scene, SEASON_TEXTURES[season].dirt, 32, 32, (ctx) => drawDirt(ctx, palette));
-    makeCanvas(scene, SEASON_TEXTURES[season].grass, 32, 32, (ctx) =>
-      drawGrassTop(ctx, palette),
-    );
-  }
-
+  makeCanvas(scene, TEX.tileDirt, 32, 32, drawDirt);
+  makeCanvas(scene, TEX.tileGrass, 32, 32, drawGrassTop);
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
   makeCanvas(scene, TEX.coin, 24, 24, drawCoin);
+  makeCanvas(scene, TEX.bottle, 24, 24, drawBottle);
+  makeCanvas(scene, TEX.coffee, 24, 24, drawCoffee);
+  makeCanvas(scene, TEX.powerupPepper, 32, 32, (ctx) => drawPowerUp(ctx, 'P', '#ff5a4e'));
+  makeCanvas(scene, TEX.powerupDoubleJump, 32, 32, (ctx) => drawPowerUp(ctx, '2', '#7ef2d0'));
+  makeCanvas(scene, TEX.powerupShield, 32, 32, (ctx) => drawPowerUp(ctx, 'S', '#5aa9f2'));
+  makeCanvas(scene, TEX.powerupMagnet, 32, 32, (ctx) => drawPowerUp(ctx, 'M', '#ffd166'));
+  makeCanvas(scene, TEX.powerupHealth, 32, 32, (ctx) => drawPowerUp(ctx, '+', '#ff8ba5'));
+  makeCanvas(scene, TEX.boss, 64, 64, drawBoss);
+  makeCanvas(scene, TEX.projectileNull, 34, 24, (ctx) => drawProjectile(ctx, 'null', '#ff5a4e'));
+  makeCanvas(scene, TEX.projectileNaN, 34, 24, (ctx) => drawProjectile(ctx, 'NaN', '#ffd166'));
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-  });
-
-  // Weather particles. Kept white so the emitter tint decides the colour.
-  makeCanvas(scene, TEX.rain, 3, 16, (ctx) => {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(1, 0, 1, 16);
-  });
-  makeCanvas(scene, TEX.snow, 6, 6, (ctx) => {
-    circle(ctx, 3, 3, 2.6);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-  });
-  makeCanvas(scene, TEX.leaf, 8, 8, (ctx) => {
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(4, 0);
-    ctx.lineTo(8, 4);
-    ctx.lineTo(4, 8);
-    ctx.lineTo(0, 4);
-    ctx.closePath();
-    ctx.fill();
-  });
-  makeCanvas(scene, TEX.dust, 6, 6, (ctx) => {
-    circle(ctx, 3, 3, 2.8);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
   });
