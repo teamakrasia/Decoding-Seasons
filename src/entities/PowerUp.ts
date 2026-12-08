@@ -13,14 +13,6 @@ const TEXTURE: Record<PowerUpKind, string> = {
   health: TEX.powerupHealth,
 };
 
-const ASSET_TEXTURE: Partial<Record<PowerUpKind, string>> = {
-  pepper: 'asset-powerup-energy',
-  doublejump: 'asset-powerup-energy',
-  shield: 'asset-powerup-shield',
-  magnet: 'asset-powerup-energy',
-  health: 'asset-powerup-health',
-};
-
 /** One bobbing, glowing bonus. Behaviour lives in GameScene. */
 export class PowerUp extends Phaser.Physics.Arcade.Image {
   declare body: Phaser.Physics.Arcade.Body;
@@ -29,17 +21,15 @@ export class PowerUp extends Phaser.Physics.Arcade.Image {
   collected = false;
 
   constructor(scene: GameScene, x: number, y: number, kind: PowerUpKind) {
-    const asset = ASSET_TEXTURE[kind];
-    const key = asset && scene.textures.exists(asset) ? asset : (TEXTURE[kind] ?? TEX.powerupHealth);
-    super(scene, x, y, key);
+    super(scene, x, y, TEXTURE[kind] ?? TEX.powerupHealth);
     this.kind = kind;
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setDepth(DEPTH.items);
-    if (this.width > 40 || this.height > 40) this.setDisplaySize(32, 32);
     this.body.setAllowGravity(false);
     this.body.setImmovable(true);
-    this.body.setCircle(12);
+    this.body.setSize(24, 24);
+    this.body.setOffset(4, 4);
     scene.groups.powerups.add(this);
 
     const ring = scene.add

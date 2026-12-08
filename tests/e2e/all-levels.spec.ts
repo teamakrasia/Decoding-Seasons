@@ -1,4 +1,4 @@
-﻿import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 /**
  * Boots every shipped level and finishes it by moving the player onto the
@@ -6,7 +6,7 @@
  * entities, and boss-goal wiring without brittle input sequences.
  */
 
-const LEVELS = ['1-1', '1-2', '1-3', '1-4', '1-5', '2-1'];
+const LEVELS = ['1-1', '1-2', '1-3', '1-4', '1-5', '2-1', '2-2', '2-3'];
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -47,9 +47,7 @@ async function startLevel(page: Page, levelId: string): Promise<void> {
   );
 }
 
-test('unlock all shows all six cards and pickups wire into the season system', async ({
-  page,
-}) => {
+test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page);
 
@@ -66,8 +64,27 @@ test('unlock all shows all six cards and pickups wire into the season system', a
       cards: game.scene.getScene('LevelSelect')?.cards?.length ?? 0,
     };
   });
-  expect(unlocked.ids).toHaveLength(6);
-  expect(unlocked.cards).toBe(6);
+  expect(unlocked.ids).toHaveLength(8);
+  expect(unlocked.cards).toBe(5);
+
+  // World 2 only exposes The Error, never the internal test arenas.
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(300);
+  const worldTwo = await page.evaluate(() => {
+    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const scene = game.scene.getScene('LevelSelect');
+    return {
+      cards: scene?.cards?.length ?? 0,
+      names: (scene?.cards ?? []).map((card: any) => card.level.name),
+      ids: (scene?.cards ?? []).map((card: any) => card.level.id),
+    };
+  });
+  expect(worldTwo.cards).toBe(1);
+  expect(worldTwo.ids).toEqual(['2-3']);
+  expect(worldTwo.names).toEqual(['The Error']);
+
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(300);
 
   await startLevel(page, '1-2');
   await page.waitForTimeout(450);
@@ -110,33 +127,28 @@ test('unlock all shows all six cards and pickups wire into the season system', a
   const powerupBefore = await page.evaluate(() => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     const scene = game.scene.getScene('Game');
-    const powerup = scene.groups.powerups.getChildren()[0] as any;
-    return { found: Boolean(powerup), kind: powerup?.kind ?? null, total: scene.groups.powerups.getChildren().length };
+    const powerup = scene.groups.powerups.getChildren().find((item: any) => item.kind === 'pepper');
+    return { found: Boolean(powerup) };
   });
   expect(powerupBefore.found).toBe(true);
-  expect(powerupBefore.total).toBeGreaterThan(0);
 
-  await page.evaluate((kind: string) => {
+  await page.evaluate(() => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     const scene = game.scene.getScene('Game');
-    const powerup = scene.groups.powerups.getChildren().find((item: any) => item.kind === kind) ?? scene.groups.powerups.getChildren()[0];
+    const powerup = scene.groups.powerups.getChildren().find((item: any) => item.kind === 'pepper');
     scene.player.body.reset(powerup.x, powerup.y);
-  }, powerupBefore.kind);
+  });
   await page.waitForTimeout(250);
-  const powerupAfter = await page.evaluate((kind: string) => {
+  const powerupAfter = await page.evaluate(() => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     const scene = game.scene.getScene('Game');
     return {
-      active: scene.activePowerUps.has(kind),
+      active: scene.activePowerUps.has('pepper'),
       immune: scene.seasonSystem.immune,
-      shield: scene.shieldCharges > 0,
-      remaining: scene.groups.powerups.getChildren().length,
     };
-  }, powerupBefore.kind);
-  // Powerup should have been collected (either active-timed, shielded, or consumed).
-  expect(
-    powerupAfter.active || powerupAfter.immune || powerupAfter.shield || powerupAfter.remaining < powerupBefore.total,
-  ).toBe(true);
+  });
+  expect(powerupAfter.active).toBe(true);
+  expect(powerupAfter.immune).toBe(true);
 
   expect(errors, errors.join('\n')).toEqual([]);
 });
@@ -144,7 +156,7 @@ test('unlock all shows all six cards and pickups wire into the season system', a
 test('the boss takes three stunned stomps and unlocks hardcore', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page);
-  await startLevel(page, '2-1');
+  await startLevel(page, '2-3');
 
   await page.evaluate(() => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
@@ -193,7 +205,7 @@ test('every level boots, and every goal completes', async ({ page }) => {
   for (const levelId of LEVELS) {
     await startLevel(page, levelId);
 
-    if (levelId === '2-1') {
+    if (levelId === '2-3') {
       // The boss arena's goal is intentionally hidden until The Error dies.
       await page.evaluate(() => {
         const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;

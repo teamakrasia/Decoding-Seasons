@@ -1,13 +1,9 @@
 import Phaser from 'phaser';
-import { GAME, SCENES } from '@/config/game';
+import { SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
-import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
-import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
-import { hardcore } from '@/systems/Hardcore';
-import { save } from '@/systems/SaveManager';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -40,26 +36,14 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
-    // Seasonal NPC portraits (32x32). Used automatically by npc.keeper.
-    this.load.image('npc-spring', 'assets/npc_assets/npc_spring_32x32.png');
-    this.load.image('npc-summer', 'assets/npc_assets/npc_summer_32x32.png');
-    this.load.image('npc-rainy', 'assets/npc_assets/npc_rainy_32x32.png');
-    this.load.image('npc-autumn', 'assets/npc_assets/npc_autumn_32x32.png');
-    this.load.image('npc-winter', 'assets/npc_assets/npc_winter_32x32.png');
-
-    // Power-up art.
-    this.load.image('asset-powerup-energy', 'assets/power ups/Energy_spell.png');
-    this.load.image('asset-powerup-health', 'assets/power ups/health_spell.png');
-    this.load.image('asset-powerup-shield', 'assets/power ups/shield_spell.png');
-
-    // Boss / error arena art.
-    this.load.image('asset-boss-main', 'assets/boss elements/mainboss.png');
-    this.load.image('asset-boss-null', 'assets/boss elements/text_null.png');
-    this.load.image('asset-boss-nan', 'assets/boss elements/text_nan.png');
-    this.load.image('asset-boss-orb', 'assets/boss elements/projectile_orb.png');
-    this.load.image('asset-boss-glitch-red', 'assets/boss elements/glitch_red.png');
-    this.load.image('asset-boss-glitch-white', 'assets/boss elements/glitch_white.png');
-    this.load.image('asset-boss-trail', 'assets/boss elements/trail_dots.png');
+    // Menu art exported from the DECODIN SEASONS Figma file. These live in `public/`
+    // so the menus never depend on temporary remote asset URLs.
+    this.load.image('card-spring', 'cards/spring.png');
+    this.load.image('card-summer', 'cards/summer.png');
+    this.load.image('card-rainy', 'cards/rainy.png');
+    this.load.image('card-autumn', 'cards/autumn.png');
+    this.load.image('card-winter', 'cards/winter.png');
+    this.load.image('ui-panel', 'ui/panel.png');
 
     // Ready-made examples live in public/assets/example-*.png. Uncomment to try
     // them before drawing your own (see docs/CHARACTERS.md).
@@ -90,109 +74,21 @@ export class PreloadScene extends Phaser.Scene {
     // Animations are registered *after* preload, so a custom hero sheet is
     // guaranteed to exist when the animation frames are resolved.
     registerAnimations(this, PLAYER_SPEC);
-    this.scene.start(SCENES.TITLE);
-  }
-}
-
-export class TitleScene extends Phaser.Scene {
-  private resetArmed = false;
-  private footer!: Phaser.GameObjects.Text;
-
-  constructor() {
-    super(SCENES.TITLE);
+    void this.startWhenFontsReady();
   }
 
-  create(): void {
-    const theme = resolveTheme('meadow');
-    createBackground(this, theme, GAME.WIDTH);
-
-    const centerX = GAME.WIDTH / 2;
-
-    this.add
-      .text(centerX, 150, 'DECODIN SEASONS', {
-        fontFamily: GAME.FONT,
-        fontSize: '72px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#1b2430',
-        strokeThickness: 10,
-      })
-      .setOrigin(0.5)
-      .setShadow(0, 6, '#00000055', 12);
-
-    this.add
-      .text(centerX, 214, 'debug the broken seasons', {
-        fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: '#eaf3ff',
-      })
-      .setOrigin(0.5);
-
-    const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(3);
-    hero.play('player-run');
-    this.tweens.add({
-      targets: hero,
-      y: 284,
-      duration: 420,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
-
-    this.add
-      .text(centerX, 392, 'Press ENTER or tap to play', {
-        fontFamily: GAME.FONT,
-        fontSize: '24px',
-        color: '#ffd166',
-      })
-      .setOrigin(0.5)
-      .setShadow(0, 3, '#00000066', 6);
-
-    this.add
-      .text(
-        centerX,
-        444,
-        'A / D  move    SPACE  jump    H  hint    ESC  pause    ~  tuning',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '13px',
-          color: '#dbe7ff',
-        },
-      )
-      .setOrigin(0.5);
-
-    this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'development build 0.1   ·   R resets saved progress', {
-        fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#c9d6e8',
-      })
-      .setOrigin(0.5);
-
-    this.input.keyboard?.on('keydown-ENTER', () => this.play());
-    this.input.keyboard?.on('keydown-SPACE', () => this.play());
-    this.input.once('pointerdown', () => this.play());
-    this.input.keyboard?.on('keydown-R', () => this.resetProgress());
-  }
-
-  private play(): void {
-    this.scene.start(SCENES.LEVEL_SELECT);
-  }
-
-  private resetProgress(): void {
-    if (!this.resetArmed) {
-      this.resetArmed = true;
-      this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
-      this.time.delayedCall(2500, () => {
-        this.resetArmed = false;
-        this.footer.setText('development build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
-      });
-      return;
+  private async startWhenFontsReady(): Promise<void> {
+    try {
+      if ('fonts' in document) {
+        await Promise.all([
+          document.fonts.load('16px "PressStart2P"'),
+          document.fonts.load('16px "Jersey20"'),
+          document.fonts.ready,
+        ]);
+      }
+    } catch {
+      // Font loading failed; fall back to system fonts.
     }
-
-    save.reset();
-    hardcore.reset();
-    this.resetArmed = false;
-    this.footer.setText('Progress erased.').setColor('#b7f0c8');
+    this.scene.start(SCENES.TITLE);
   }
 }

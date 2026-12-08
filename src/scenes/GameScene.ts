@@ -13,18 +13,18 @@ import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
-import { Boss } from '@/entities/enemies/Boss';
+import type { Boss } from '@/entities/enemies/Boss';
 import type { Goal } from '@/entities/Goal';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
-import type { PowerUp } from '@/entities/PowerUp';
 import { BossProjectile } from '@/entities/BossProjectile';
+import type { PowerUp } from '@/entities/PowerUp';
+import { Projectile } from '@/entities/Projectile';
 import { SeasonPickup } from '@/entities/SeasonPickup';
-import type { Projectile } from '@/entities/Projectile';
 import type { Spring } from '@/entities/Spring';
 import { hardcore } from '@/systems/Hardcore';
-import { createRunSeed, getLevel, nextLevel, resolveRunLevel } from '@/levels/worlds';
+import { getLevel, nextSelectableLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
@@ -46,7 +46,6 @@ export interface WorldGroups {
 
 interface GameSceneData {
   levelId?: string;
-  seed?: number;
 }
 
 /**
@@ -62,7 +61,6 @@ export class GameScene extends Phaser.Scene {
   player!: Player;
   levelDef!: LevelDef;
   seasonSystem!: SeasonSystem;
-  runSeed = 0;
 
   private finished = false;
   private dying = false;
@@ -73,6 +71,7 @@ export class GameScene extends Phaser.Scene {
   private activePowerUps = new Map<PowerUpKind, number>();
   private nextPowerupEmitAt = 0;
   private ambience?: Ambience;
+  private background: Phaser.GameObjects.GameObject[] = [];
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -82,8 +81,7 @@ export class GameScene extends Phaser.Scene {
 
   create(data: GameSceneData): void {
     const levelId = data.levelId ?? gameState.currentLevelId;
-    this.runSeed = data.seed ?? createRunSeed();
-    const def = resolveRunLevel(levelId, this.runSeed) ?? getLevel(levelId);
+    const def = getLevel(levelId);
     if (!def) {
       this.scene.start(SCENES.LEVEL_SELECT);
       return;
@@ -102,8 +100,6 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.gravity.y = TUNING.gravity;
 
     const theme = resolveTheme(def.theme);
-    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
-    this.ambience = new Ambience(this, theme);
 
     this.groups = {
       coins: this.physics.add.group({ allowGravity: false }),
@@ -113,7 +109,7 @@ export class GameScene extends Phaser.Scene {
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
       powerups: this.physics.add.group({ allowGravity: false }),
-      projectiles: this.physics.add.group({ allowGravity: true }),
+      projectiles: this.physics.add.group({ allowGravity: false }),
     };
 
     this.level = new LevelManager(this, def);
@@ -122,14 +118,23 @@ export class GameScene extends Phaser.Scene {
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
 
+    // Camera first: the ambient overlays and screen-space effects below need
+    // the final zoom in order to fill the viewport correctly.
+    this.setupCamera();
+    this.background = createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+    this.ambience = new Ambience(this, theme);
+
     this.boss = this.groups.enemies
       .getChildren()
-      .find((child): child is Boss => child instanceof Boss);
+      .find((child) => child instanceof Phaser.GameObjects.Sprite && child.texture?.key === TEX.boss) as
+      | Boss
+      | undefined;
 
     this.seasonSystem = new SeasonSystem(this, def.season ?? 'spring');
 
-    this.setupCamera();
     this.setupCollisions();
+
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id });
@@ -156,6 +161,7 @@ export class GameScene extends Phaser.Scene {
     this.bindKeys();
 
     this.events.once('shutdown', () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
@@ -196,11 +202,42 @@ export class GameScene extends Phaser.Scene {
 
   private setupCamera(): void {
     const cam = this.cameras.main;
+    cam.setZoom(this.viewZoom());
     cam.setBounds(0, 0, this.level.widthPx, Math.max(this.level.heightPx, GAME.HEIGHT));
-    cam.startFollow(this.player, true, 0.14, 0.14);
+    cam.startFollow(this.player, true, 0.16, 0.16);
     cam.setDeadzone(150, 90);
+    cam.centerOn(this.player.x, this.player.y);
     cam.fadeIn(220, 0, 0, 0);
   }
+
+  /**
+   * Keep the vertical slice of the world at the original 960x540 design size.
+   * The old FIT scale mode letterboxed; RESIZE alone showed 60 tiles across at
+   * 1080p and made every level look zoomed out. Zooming the camera restores the
+   * intended tile size while still filling the whole viewport.
+   */
+  private viewZoom(): number {
+    return Phaser.Math.Clamp(this.scale.height / GAME.HEIGHT, 0.75, 4);
+  }
+
+  private handleResize = (): void => {
+    if (!this.scene.isActive() || !this.level || !this.player) return;
+    const cam = this.cameras.main;
+    cam.setZoom(this.viewZoom());
+    cam.setBounds(0, 0, this.level.widthPx, Math.max(this.level.heightPx, GAME.HEIGHT));
+
+    // Screen-space art is sized from the viewport, so rebuild it for the new
+    // aspect ratio instead of stretching stale rectangles.
+    for (const object of this.background) object.destroy();
+    this.background = createBackground(
+      this,
+      resolveTheme(this.levelDef.theme),
+      this.level.widthPx,
+    );
+    this.ambience?.destroy();
+    this.ambience = new Ambience(this, resolveTheme(this.levelDef.theme));
+    this.seasonSystem?.relayout();
+  };
 
   private setupCollisions(): void {
     this.physics.add.collider(this.player, this.level.solids);
@@ -229,16 +266,16 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(this.player, this.groups.projectiles, (_p, object) => {
-      this.handleProjectile(object as BossProjectile | Projectile);
+      this.handleProjectile(object as Projectile | BossProjectile);
     });
 
     this.physics.add.collider(this.groups.projectiles, this.level.solids, (object) => {
-      const projectile = object as BossProjectile | Projectile;
+      const projectile = object as Projectile | BossProjectile;
       if (projectile instanceof BossProjectile) projectile.poof();
       else projectile.destroy();
     });
     this.physics.add.collider(this.groups.projectiles, this.level.oneways, (object) => {
-      const projectile = object as BossProjectile | Projectile;
+      const projectile = object as Projectile | BossProjectile;
       if (projectile instanceof BossProjectile) projectile.poof();
       else projectile.destroy();
     });
@@ -262,7 +299,7 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id, seed: this.runSeed });
+      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
     });
     this.input.keyboard?.on('keydown-H', () => {
       if (hardcore.active) return;
@@ -371,17 +408,24 @@ export class GameScene extends Phaser.Scene {
     this.emitPowerUps(now);
   }
 
-  private handleProjectile(projectile: BossProjectile | Projectile): void {
+  private handleProjectile(projectile: Projectile | BossProjectile): void {
     if (!projectile.active) return;
-    if (projectile instanceof BossProjectile) projectile.poof();
-    else projectile.destroy();
 
-    if (this.shieldCharges > 0) {
-      this.consumeShield();
+    if (projectile instanceof BossProjectile) {
+      projectile.poof();
+      if (this.shieldCharges > 0) {
+        this.consumeShield();
+        return;
+      }
+      // A thrown null is a normal hit: it costs one life, not the whole level.
+      this.damagePlayer(projectile.x, false);
       return;
     }
-    // A projectile is a normal hit: it costs one life, not the whole level.
-    this.damagePlayer(projectile.x, false);
+
+    projectile.destroy();
+    if (!this.player.hurt(projectile.x, this.time.now)) return;
+    this.burst(this.player.x, this.player.y, 0x7fd4ff, 5);
+    if (!gameState.loseLife()) this.gameOver();
   }
 
   private damagePlayer(fromX: number, lethalWithoutShield: boolean): void {
@@ -432,7 +476,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id, seed: this.runSeed });
+      if (alive) this.scene.restart({ levelId: this.levelDef.id });
       else this.gameOver();
     });
   }
@@ -454,7 +498,7 @@ export class GameScene extends Phaser.Scene {
       score: gameState.score,
     });
 
-    const next = nextLevel(this.levelDef.id);
+    const next = nextSelectableLevel(this.levelDef.id);
     if (next) save.unlock(next.id);
     if (this.levelDef.id === HARDCORE.unlockLevel) hardcore.unlock();
 
