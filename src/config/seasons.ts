@@ -52,8 +52,8 @@ export const SEASON_TUNING = {
     gustMaxMs: 6000,
     warningMs: 600,
     gustMs: 1500,
-    /** Horizontal velocity push applied during a gust, px/s. */
-    gustForce: 220,
+    /** Horizontal acceleration applied during a gust, px/s². */
+    gustForce: 190,
     tint: 0xd98c32,
     tintAlpha: 0.06,
   },
