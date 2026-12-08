@@ -6,14 +6,11 @@ import type { GameScene } from '@/scenes/GameScene';
 /**
  * The exit. Its origin is at the bottom so it always stands on the floor of
  * the tile it was placed in.
- *
- * A level can place a `"hidden": true` goal for a boss arena. It stays
- * invisible and non-colliding until `activate()` is called.
  */
 export class Goal extends Phaser.Physics.Arcade.Image {
   declare body: Phaser.Physics.Arcade.StaticBody;
 
-  constructor(scene: GameScene, x: number, y: number, hidden = false) {
+  constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, TEX.goal);
     this.setOrigin(0.5, 1);
     this.y = y + GAME.TILE_SIZE / 2;
@@ -28,27 +25,6 @@ export class Goal extends Phaser.Physics.Arcade.Image {
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',
-    });
-
-    if (hidden) this.deactivate();
-  }
-
-  deactivate(): void {
-    this.body.enable = false;
-    this.setVisible(false);
-    this.setActive(false);
-  }
-
-  activate(): void {
-    this.setVisible(true);
-    this.setActive(true);
-    this.body.enable = true;
-    this.scene.tweens.add({
-      targets: this,
-      alpha: { from: 0, to: 1 },
-      scale: { from: 0.4, to: 1 },
-      duration: 420,
-      ease: 'Back.easeOut',
     });
   }
 }

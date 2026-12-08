@@ -3,9 +3,7 @@ import level12 from './world1/1-2 Summer.json';
 import level13 from './world1/1-3 Rainy.json';
 import level14 from './world1/1-4 Autumn.json';
 import level15 from './world1/1-5 Winter.json';
-import level21 from './world2/2-1 Static Rain.json';
-import level22 from './world2/2-2 Signal Wind.json';
-import level23 from './world2/2-3 The Error.json';
+import level21 from './world2/2-1 Final Boss.json';
 import type { LevelDef } from '@/types';
 
 /**
@@ -28,7 +26,7 @@ export interface World {
 export const WORLDS: World[] = [
   {
     id: 1,
-    name: 'World 1  ·  Meadow.exe',
+    name: 'Meadow World',
     levels: [
       level11 as unknown as LevelDef,
       level12 as unknown as LevelDef,
@@ -39,12 +37,8 @@ export const WORLDS: World[] = [
   },
   {
     id: 2,
-    name: 'World 2  ·  Core.dll',
-    levels: [
-      level21 as unknown as LevelDef,
-      level22 as unknown as LevelDef,
-      level23 as unknown as LevelDef,
-    ],
+    name: 'Boss World',
+    levels: [level21 as unknown as LevelDef],
   },
 ];
 

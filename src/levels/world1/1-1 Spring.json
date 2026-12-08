@@ -3,7 +3,6 @@
   "world": 1,
   "name": "Spring",
   "theme": "spring",
-  "season": "spring",
   "playerStart": {
     "x": 2,
     "y": 13
@@ -14,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Spring is the safe baseline. Move with A/D, jump with Space, stomp enemies. Press H for a hint.",
+  "hint": "Move with A / D or the arrow keys. Jump with Space. Land on enemies to stomp them.",
   "map": [
     "................................................................",
     "................................................................",
@@ -29,26 +28,15 @@
     "................................................................",
     "................................................................",
     "..........................=====.................................",
-    "................................................................",
-    "...............................^^.................S.............",
+    ".......................................................##.......",
+    "...............................^^.................S....##.......",
     "####################....################....####################",
     "####################....################....####################"
   ],
   "objects": [
     {
-      "type": "npc.keeper",
-      "x": 3,
-      "y": 14,
-      "name": "Old Compiler",
-      "lines": [
-        "Patch v2.0 broke the weather. Spring is the only season still compiling.",
-        "Press H for a hint. The goal is to the right.",
-        "The old spring still works. Use it to reach the coins."
-      ]
-    },
-    {
       "type": "coin",
-      "x": 5,
+      "x": 4,
       "y": 14
     },
     {
@@ -58,17 +46,27 @@
     },
     {
       "type": "coin",
-      "x": 7,
+      "x": 8,
       "y": 14
     },
     {
       "type": "coin",
-      "x": 9,
+      "x": 20,
       "y": 14
     },
     {
       "type": "coin",
-      "x": 10,
+      "x": 21,
+      "y": 14
+    },
+    {
+      "type": "coin",
+      "x": 22,
+      "y": 14
+    },
+    {
+      "type": "coin",
+      "x": 23,
       "y": 14
     },
     {
@@ -137,17 +135,17 @@
       "y": 11
     },
     {
-      "type": "enemy.walker",
+      "type": "enemy.chaser",
       "x": 12,
       "y": 14
     },
     {
-      "type": "enemy.walker",
+      "type": "enemy.chaser",
       "x": 28,
       "y": 14
     },
     {
-      "type": "enemy.walker",
+      "type": "enemy.chaser",
       "x": 47,
       "y": 14
     },
