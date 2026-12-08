@@ -39,9 +39,6 @@ export const SCENES = {
   HUD: 'Hud',
   PAUSE: 'Pause',
   RESULT: 'Result',
-  TUTORIAL: 'Tutorial',
-  SETTINGS: 'Settings',
-  HIGH_SCORE: 'HighScore',
 } as const;
 
 export const SAVE_KEY = 'decodin.save.v1';

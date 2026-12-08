@@ -178,23 +178,13 @@
       "y": 14
     },
     {
-      "type": "enemy.chaser",
-      "x": 14,
+      "type": "enemy.walker",
+      "x": 15,
       "y": 14
     },
     {
-      "type": "enemy.jumper",
-      "x": 32,
-      "y": 14
-    },
-    {
-      "type": "enemy.chaser",
-      "x": 38,
-      "y": 14
-    },
-    {
-      "type": "enemy.jumper",
-      "x": 60,
+      "type": "enemy.walker",
+      "x": 36,
       "y": 14
     },
     {
