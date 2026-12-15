@@ -23,7 +23,15 @@ async function boot(page: Page): Promise<void> {
     const game = (window as { __DECODIN_SEASONS__?: { isBooted?: boolean } }).__DECODIN_SEASONS__;
     return Boolean(game?.isBooted);
   });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(700);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+        return (game?.scene.getScenes(true) ?? []).map((scene: any) => scene.scene.key as string);
+      }),
+    )
+    .toContain('Title');
 }
 
 async function dismissHintIfPresent(page: Page): Promise<void> {
@@ -64,8 +72,18 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
   const errors = collectErrors(page);
   await boot(page);
 
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(200);
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(500);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+        return (game?.scene.getScenes(true) ?? []).map((scene: any) => scene.scene.key as string);
+      }),
+    )
+    .toContain('LevelSelect');
   await page.keyboard.press('u');
   await page.waitForTimeout(400);
 
