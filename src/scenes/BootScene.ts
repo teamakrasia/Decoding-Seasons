@@ -71,12 +71,14 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('asset-boss-glitch-white', 'assets/boss elements/glitch_white.png');
     this.load.image('asset-boss-trail', 'assets/boss elements/trail_dots.png');
 
+    // Demo hero strip (8 × 32×32 frames: idle, run ×4, jump, fall, hurt).
+    this.load.spritesheet('PLAYER-HERO', 'assets/PLAYER-HERO.png', {
+      frameWidth: 32,
+      frameHeight: 32,
+    });
+
     // Ready-made examples live in public/assets/example-*.png. Uncomment to try
     // them before drawing your own (see docs/CHARACTERS.md).
-    // this.load.spritesheet('PLAYER-HERO', 'assets/PLAYER-HERO.png', {
-    //   frameWidth: 32,
-    //   frameHeight: 32,
-    // });
     // this.load.image('npc', 'assets/npc.png');
     // this.load.spritesheet('enemy', 'assets/enemy.png', {
     //   frameWidth: 32,
