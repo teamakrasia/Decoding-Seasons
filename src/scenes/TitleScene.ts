@@ -388,7 +388,7 @@ export class TitleScene extends Phaser.Scene {
     const groundY = h - 54;
     this.heroMinX = 120;
     this.heroMaxX = Math.max(240, w - 120);
-    this.heroSpeed = 95;
+    this.heroSpeed = 180;
 
     this.hero = this.add.sprite(Math.min(260, w * 0.25), groundY+8, PLAYER_SPEC.texture, 0);
     this.hero.setOrigin(0.5, 1);

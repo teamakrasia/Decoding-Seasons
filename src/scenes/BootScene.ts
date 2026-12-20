@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { WORLD1_BACKDROPS } from '@/config/backdrops';
 import { SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
 import { registerAnimations } from '@/core/animations';
@@ -39,6 +40,13 @@ export class PreloadScene extends Phaser.Scene {
   preload(): void {
     // Menu art exported from the DECODIN SEASONS Figma file. These live in `public/`
     // so the menus never depend on temporary remote asset URLs.
+    // World 1 gameplay backdrops: one painted panorama per season, exported
+    // from the DECODIN SEASONS Figma file ("level bg"). Loaded once here so entering
+    // a level never decodes or uploads a texture mid-game.
+    for (const art of Object.values(WORLD1_BACKDROPS)) {
+      this.load.image(art.texture, art.path);
+    }
+
     this.load.image('card-spring', 'cards/spring.png');
     this.load.image('card-summer', 'cards/summer.png');
     this.load.image('card-rainy', 'cards/rainy.png');
@@ -72,7 +80,7 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('asset-boss-trail', 'assets/boss elements/trail_dots.png');
 
     // Demo hero strip (8 × 32×32 frames: idle, run ×4, jump, fall, hurt).
-    this.load.spritesheet('PLAYER-HERO', 'assets/PLAYER-HERO.png', {
+    this.load.spritesheet('PLAYER-HERO', 'assets/hero.png', {
       frameWidth: 32,
       frameHeight: 32,
     });
@@ -99,6 +107,14 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   create(): void {
+    // The painted backdrops are anti-aliased illustrations, not pixel art, and
+    // they are drawn scaled to the viewport while parallax-scrolling. Bilinear
+    // filtering keeps them smooth; the game-wide nearest filter from
+    // `pixelArt: true` makes them shimmer on fractional scales.
+    for (const art of Object.values(WORLD1_BACKDROPS)) {
+      this.textures.get(art.texture)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    }
+
     // Animations are registered *after* preload, so a custom hero sheet is
     // guaranteed to exist when the animation frames are resolved.
     registerAnimations(this, PLAYER_SPEC);

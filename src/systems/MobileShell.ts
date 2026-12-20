@@ -17,6 +17,16 @@ export const RESET_TOUCH_EVENT = 'decodin:reset-touch';
 export const FULLSCREEN_RESERVED_WIDTH =
   FULLSCREEN_BUTTON_SIZE + FULLSCREEN_BUTTON_MARGIN + FULLSCREEN_BUTTON_GAP;
 
+/** Touch-first devices keep the floating fullscreen button; PC/desktop uses F11 or Settings. */
+export function showsFloatingFullscreenButton(): boolean {
+  return isTouchFirst();
+}
+
+/** Width to reserve for the floating fullscreen button in the current device mode. */
+export function fullscreenReservedWidth(): number {
+  return showsFloatingFullscreenButton() ? FULLSCREEN_RESERVED_WIDTH : 0;
+}
+
 let game: Phaser.Game | null = null;
 let listenersAttached = false;
 let rotateBlocked = false;
@@ -69,14 +79,16 @@ function syncFullscreenButton(): void {
 
   const active = fullscreen.active;
   const standalone = isStandaloneDisplay();
+  const showButton = showsFloatingFullscreenButton();
 
-  // Installed/fullscreen web apps already have no browser chrome to hide.
-  button.hidden = rotateBlocked || (standalone && !active);
+  // PC/desktop uses F11 or the Settings toggle; touch-first devices keep the
+  // floating button. Installed fullscreen web apps already have no browser chrome.
+  button.hidden = !showButton || rotateBlocked || (standalone && !active);
   button.classList.toggle('is-active', active);
   button.setAttribute('aria-pressed', String(active));
   button.setAttribute('aria-label', active ? 'Exit full screen' : 'Enter full screen');
   button.title = active ? 'Exit full screen' : 'Enter full screen';
-  button.tabIndex = rotateBlocked ? -1 : 0;
+  button.tabIndex = button.hidden ? -1 : 0;
 }
 
 function pauseForRotate(): void {

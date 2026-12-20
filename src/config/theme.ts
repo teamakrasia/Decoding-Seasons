@@ -1,3 +1,4 @@
+import { WORLD1_BACKDROPS } from '@/config/backdrops';
 import type { Theme, ThemeName } from '@/types';
 
 /**
@@ -55,6 +56,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloudAlpha: 0.85,
     cloudSpacing: 240,
     weather: { kind: 'none', color: 0xffffff },
+    backdrop: WORLD1_BACKDROPS.spring,
   },
   // Hot haze, fierce sun, dusty warm wind.
   summer: {
@@ -67,6 +69,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloudAlpha: 0.35,
     cloudSpacing: 330,
     weather: { kind: 'dust', color: 0xd9b38c },
+    backdrop: WORLD1_BACKDROPS.summer,
   },
   // Dull, dark storm clouds and heavy rain.
   rainy: {
@@ -79,6 +82,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloudAlpha: 0.95,
     cloudSpacing: 150,
     weather: { kind: 'rain', color: 0xaacdff },
+    backdrop: WORLD1_BACKDROPS.rainy,
   },
   // Dry air, dead red leaves, hard wind.
   autumn: {
@@ -91,6 +95,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloudAlpha: 0.5,
     cloudSpacing: 210,
     weather: { kind: 'leaves', color: 0xc0392b },
+    backdrop: WORLD1_BACKDROPS.autumn,
   },
   // Snowy, cold and pale.
   winter: {
@@ -103,6 +108,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloudAlpha: 0.72,
     cloudSpacing: 230,
     weather: { kind: 'snow', color: 0xffffff },
+    backdrop: WORLD1_BACKDROPS.winter,
   },
 };
 

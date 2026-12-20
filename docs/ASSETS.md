@@ -137,6 +137,26 @@ Guidelines:
 
 ---
 
+## Gameplay backdrops (world 1)
+
+World 1's five levels use painted season backdrops instead of the procedural
+hills, clouds and sun drawn in `src/core/background.ts`:
+
+| Season | File                                  | Figma frame |
+| ------ | ------------------------------------- | ----------- |
+| Spring | `public/backgrounds/world1/spring.png` | `39:683`    |
+| Summer | `public/backgrounds/world1/summer.png` | `39:689`    |
+| Rainy  | `public/backgrounds/world1/rainy.png`  | `39:695`    |
+| Autumn | `public/backgrounds/world1/autumn.png` | `39:701`    |
+| Winter | `public/backgrounds/world1/winter.png` | `39:707`    |
+
+season). Figma's asset endpoint caps a render at 4096px wide, so the exported
+files are 4096×574. They are loaded once in `PreloadScene` and drawn as a
+single static image scrolling at 0.25× the camera speed. Themes without a
+`backdrop` entry in `src/config/backdrops.ts` keep the procedural backdrop.
+
+---
+
 ## Where to get license-safe art
 
 placeholders, these are reliable starting points:

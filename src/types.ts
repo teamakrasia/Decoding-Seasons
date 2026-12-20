@@ -90,6 +90,14 @@ export interface SunSpec {
   glow: number;
 }
 
+/** Painted seasonal backdrop. When present it replaces the drawn sun/hills/clouds. */
+export interface BackdropSpec {
+  /** Phaser texture key. */
+  texture: string;
+  /** Horizontal centre of the sun in the artwork (0..1), if it has one. */
+  sunX?: number;
+}
+
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
   sky: number;
@@ -103,6 +111,8 @@ export interface Theme {
   /** Horizontal spacing between cloud clusters; lower = denser sky. */
   cloudSpacing: number;
   weather: WeatherSpec;
+  /** Optional painted backdrop (world 1 seasons). */
+  backdrop?: BackdropSpec;
 }
 
 /** Payloads for the global event bus. Add your own events here. */

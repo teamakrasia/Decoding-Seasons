@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { safeAreaBounds, type ViewportInsets } from '@/systems/device';
-import { FULLSCREEN_RESERVED_WIDTH } from '@/systems/MobileShell';
+import { fullscreenReservedWidth } from '@/systems/MobileShell';
 import { addCompactCreamPanel, compactPanelRim } from '@/ui/CreamPanel';
 import { MenuButton } from '@/ui/MenuButton';
 import { groundHeight, MENU, MENU_FONT } from '@/ui/menuTheme';
@@ -10,8 +10,9 @@ import { groundHeight, MENU, MENU_FONT } from '@/ui/menuTheme';
  *
  * All values are CSS pixels: Phaser runs in RESIZE mode, so scene coordinates
  * map 1:1 to CSS pixels. The layout keeps the back button and screen title in
- * one 44px row clear of safe-area insets and the DOM fullscreen button, then
- * gives the cream panel whatever height remains above the ground strip.
+ * one 44px row clear of safe-area insets and the floating fullscreen button
+ * (touch-first devices only), then gives the cream panel whatever height remains
+ * above the ground strip.
  */
 export interface CompactHeader {
   w: number;
@@ -46,8 +47,8 @@ export function addCompactHeader(
   const h = scene.scale.height;
   const insets = safeAreaBounds(w, h).insets;
   const left = insets.left + 12;
-  // Stop short of the persistent fullscreen button in the top-right corner.
-  const right = Math.max(left + 160, w - insets.right - FULLSCREEN_RESERVED_WIDTH - 4);
+  // Stop short of the floating fullscreen button in the top-right corner on touch-first devices.
+  const right = Math.max(left + 160, w - insets.right - fullscreenReservedWidth() - 4);
   const top = insets.top + 8;
   const bottom = h - insets.bottom - 8;
   const backW = COMPACT_BACK_WIDTH;

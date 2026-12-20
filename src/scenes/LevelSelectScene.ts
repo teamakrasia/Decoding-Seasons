@@ -11,7 +11,7 @@ import {
 } from '@/levels/worlds';
 import { MUSIC, playMusic, unlockAudio } from '@/core/audio';
 import { bindKeyOnce } from '@/systems/InputManager';
-import { FULLSCREEN_RESERVED_WIDTH, preparePlayPresentation } from '@/systems/MobileShell';
+import { fullscreenReservedWidth, preparePlayPresentation } from '@/systems/MobileShell';
 import {
   isCompactViewport,
   isTouchFirst,
@@ -155,14 +155,14 @@ export class LevelSelectScene extends Phaser.Scene {
 
   /**
    * Phone/short-window layout: one header row (Back | title | World switch)
-   * clear of safe areas and the fullscreen button, a single large card with
-   * peeking side cards, and a chunky pager row. No dots, so nothing can sit on
-   * the card border.
+   * clear of safe areas and the floating fullscreen button (touch-first devices),
+   * a single large card with peeking side cards, and a chunky pager row. No dots,
+   * so nothing can sit on the card border.
    */
   private buildCompact(w: number, h: number, groundY: number): void {
     const insets = safeAreaBounds(w, h).insets;
     const left = insets.left + 12;
-    const right = Math.max(left + 240, w - insets.right - FULLSCREEN_RESERVED_WIDTH - 4);
+    const right = Math.max(left + 240, w - insets.right - fullscreenReservedWidth() - 4);
     const cx = (left + right) / 2;
     const headerH = 44;
     const top = insets.top + 8;

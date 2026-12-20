@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { SCENES } from '@/config/game';
 import { bindKeyOnce } from '@/systems/InputManager';
 import { save } from '@/systems/SaveManager';
+import { fullscreen } from '@/systems/FullscreenController';
 import { isCompactViewport } from '@/systems/device';
 import { showMobileNotice } from '@/systems/MobileShell';
 import { addCreamPanel, addHintBar, creamPanelSlice } from '@/ui/CreamPanel';
@@ -36,6 +37,7 @@ export class SettingsScene extends Phaser.Scene {
   private focusIndex = 0;
   private dialogOpen = false;
   private compact = false;
+  private unsubscribeFullscreen?: () => void;
 
   constructor() {
     super(SCENES.SETTINGS);
@@ -46,6 +48,8 @@ export class SettingsScene extends Phaser.Scene {
     this.scale.on(Phaser.Scale.Events.RESIZE, this.build, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.build, this);
+      this.unsubscribeFullscreen?.();
+      this.unsubscribeFullscreen = undefined;
       this.backdrop?.destroy();
     });
   }
@@ -55,6 +59,8 @@ export class SettingsScene extends Phaser.Scene {
     const h = this.scale.height;
     if (w < 10 || h < 10) return;
 
+    this.unsubscribeFullscreen?.();
+    this.unsubscribeFullscreen = undefined;
     this.backdrop?.destroy();
     this.children.removeAll(true);
     this.input.keyboard?.removeAllListeners();
@@ -88,7 +94,7 @@ export class SettingsScene extends Phaser.Scene {
     const panelTop = titleBar.panelTop;
     const panelBottom = groundY - 46 * u;
     const panelW = Math.min(724 * u, w - 70 * u);
-    const panelH = Math.min(474 * u, panelBottom - panelTop);
+    const panelH = Math.min(520 * u, panelBottom - panelTop);
     const panelY = panelTop + panelH / 2;
     addCreamPanel(this, cx, panelY, panelW, panelH, 10);
 
@@ -98,14 +104,15 @@ export class SettingsScene extends Phaser.Scene {
     const hintY = innerBottom - 16 * u;
     const statusY = hintY - 26 * u;
 
-    // Spread the four rows over the cream space the panel actually got, so the
+    // Spread the rows over the cream space the panel actually got, so the
     // first row never rides the gold rim and the last never hits the hints.
     const rowTop = innerTop + 18 * u;
     const rowBottom = statusY - 26 * u;
-    const rowStep = Math.max(24, (rowBottom - rowTop) / 4.2);
+    const rowStep = Math.max(24, (rowBottom - rowTop) / 5.2);
     const musicY = rowTop + rowStep * 0.5;
     const sfxY = musicY + rowStep;
-    const dividerY = sfxY + rowStep * 0.65;
+    const fullscreenY = sfxY + rowStep;
+    const dividerY = fullscreenY + rowStep * 0.65;
     const highScoreY = dividerY + rowStep * 0.65;
     const savedDataY = highScoreY + rowStep;
 
@@ -146,6 +153,25 @@ export class SettingsScene extends Phaser.Scene {
     this.focusables.push({
       focus: (on) => sfx.setFocused(on),
       activate: () => sfx.toggle(),
+    });
+
+    const fullscreenToggle = new ToggleSwitch(this, controlX, fullscreenY, {
+      width: 132 * u,
+      height: 42 * u,
+      on: fullscreen.active,
+      onChange: (on) => {
+        const action = on ? fullscreen.enter() : fullscreen.exit();
+        void action.then(() => fullscreenToggle.setOn(fullscreen.active, false));
+      },
+    });
+    fullscreenToggle.setDepth(14);
+    this.row('Full screen', leftX, fullscreenY, u);
+    this.focusables.push({
+      focus: (on) => fullscreenToggle.setFocused(on),
+      activate: () => fullscreenToggle.toggle(),
+    });
+    this.unsubscribeFullscreen = fullscreen.subscribe((active) => {
+      fullscreenToggle.setOn(active, false);
     });
 
     addDivider(this, cx, dividerY, panelW * 0.82, u, 13);
@@ -212,19 +238,20 @@ export class SettingsScene extends Phaser.Scene {
     void w;
     void h;
     const header = addCompactHeader(this, 'SETTINGS', () => this.scene.start(SCENES.TITLE));
-    const panel = addCompactPanel(this, header, { maxWidth: 620, minHeight: 300 });
+    const panel = addCompactPanel(this, header, { maxWidth: 620, minHeight: 340 });
 
     const rowH = 44;
     const padY = 8;
-    const step = Math.max(rowH + 6, (panel.innerH - rowH - padY * 2) / 3);
+    const step = Math.max(rowH + 4, (panel.innerH - rowH - padY * 2) / 4);
     const rowY = (index: number): number => panel.innerTop + padY + rowH / 2 + index * step;
     const leftX = panel.innerLeft + 14;
     const rightX = panel.innerRight - 14;
 
     const musicY = rowY(0);
     const sfxY = rowY(1);
-    const resetY = rowY(2);
-    const deleteY = rowY(3);
+    const fullscreenY = rowY(2);
+    const resetY = rowY(3);
+    const deleteY = rowY(4);
 
     const label = (text: string, y: number): void => {
       this.add
@@ -273,8 +300,27 @@ export class SettingsScene extends Phaser.Scene {
       activate: () => sfx.toggle(),
     });
 
-    // Hairline divider in the gap between the audio rows and data actions.
-    const dividerY = Math.round((sfxY + resetY) / 2);
+    const fullscreenToggle = new ToggleSwitch(this, rightX - toggleW / 2, fullscreenY, {
+      width: toggleW,
+      height: rowH,
+      on: fullscreen.active,
+      onChange: (on) => {
+        const action = on ? fullscreen.enter() : fullscreen.exit();
+        void action.then(() => fullscreenToggle.setOn(fullscreen.active, false));
+      },
+    });
+    fullscreenToggle.setDepth(14);
+    label('Full screen', fullscreenY);
+    this.focusables.push({
+      focus: (on) => fullscreenToggle.setFocused(on),
+      activate: () => fullscreenToggle.toggle(),
+    });
+    this.unsubscribeFullscreen = fullscreen.subscribe((active) => {
+      fullscreenToggle.setOn(active, false);
+    });
+
+    // Hairline divider in the gap between the toggle rows and data actions.
+    const dividerY = Math.round((fullscreenY + resetY) / 2);
     const divider = this.add.graphics().setDepth(13);
     divider.lineStyle(2, 0xd2a45c, 0.7);
     divider.lineBetween(leftX, dividerY, rightX, dividerY);

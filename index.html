@@ -39,7 +39,9 @@
           }
         }
         function sync() {
-          var blocked = isTouchFirst() && window.innerHeight > window.innerWidth;
+          var touch = isTouchFirst();
+          var blocked = touch && window.innerHeight > window.innerWidth;
+          root.classList.toggle('touch-first', touch);
           root.classList.toggle('rotate-blocked', blocked);
         }
         sync();
@@ -366,6 +368,11 @@
         .fs-toggle {
           transition: none;
         }
+      }
+
+      /* PC/desktop uses Settings or F11; keep the floating button for touch-first devices. */
+      html:not(.touch-first) .fs-toggle {
+        display: none !important;
       }
 
       html.rotate-blocked #game,

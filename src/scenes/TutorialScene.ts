@@ -56,6 +56,7 @@ export class TutorialScene extends Phaser.Scene {
       { action: 'Move right', keys: [{ label: 'D' }, { label: 'or', text: true }, { label: 'RIGHT' }] },
       { action: 'Jump', keys: [{ label: 'SPACE' }] },
       { action: 'Pause', keys: [{ label: 'ESC' }] },
+      { action: 'Full screen', keys: [{ label: 'F11' }] },
     ];
   }
 
@@ -130,7 +131,7 @@ export class TutorialScene extends Phaser.Scene {
 
     const hintY = innerBottom - 16 * u;
     const firstRowY = headerY + 56 * u;
-    const rowGap = Math.min(64 * u, (hintY - 22 * u - firstRowY) / 3);
+    const rowGap = Math.min(64 * u, (hintY - 22 * u - firstRowY) / Math.max(1, rows.length - 1));
 
     rows.forEach((row, index) => {
       const y = firstRowY + index * rowGap;
@@ -161,10 +162,10 @@ export class TutorialScene extends Phaser.Scene {
     bindKeyOnce(this.input.keyboard, 'SPACE', () => this.scene.start(SCENES.TITLE));
   };
 
-  /** Phone-landscape layout: four spacious rows inside a slim-rim panel. */
+  /** Phone-landscape layout: spacious rows inside a slim-rim panel. */
   private buildCompact(): void {
     const header = addCompactHeader(this, 'TUTORIAL', () => this.scene.start(SCENES.TITLE));
-    const panel = addCompactPanel(this, header, { maxWidth: 640, minHeight: 236 });
+    const panel = addCompactPanel(this, header, { maxWidth: 640, minHeight: 280 });
     const touch = isTouchFirst();
     const rows = this.controlRows();
 
@@ -195,10 +196,10 @@ export class TutorialScene extends Phaser.Scene {
     divider.lineStyle(2, 0xd2a45c, 0.7);
     divider.lineBetween(leftX, dividerY, rightX, dividerY);
 
-    const chipH = Phaser.Math.Clamp(Math.round(panel.innerH * 0.16), 30, 36);
-    const rowsStart = dividerY + 20;
-    const rowsBottom = panel.innerBottom - 10 - chipH / 2;
-    const rowStep = (rowsBottom - rowsStart) / 3;
+    const chipH = Phaser.Math.Clamp(Math.round(panel.innerH * 0.14), 28, 36);
+    const rowsStart = dividerY + 18;
+    const rowsBottom = panel.innerBottom - 8 - chipH / 2;
+    const rowStep = (rowsBottom - rowsStart) / Math.max(1, rows.length - 1);
     const chipFont = chipH >= 36 ? 12 : 10;
 
     rows.forEach((row, index) => {

@@ -8,7 +8,7 @@ import { getLevel, isBossLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { hardcore } from '@/systems/Hardcore';
 import { input } from '@/systems/InputManager';
-import { FULLSCREEN_RESERVED_WIDTH } from '@/systems/MobileShell';
+import { fullscreenReservedWidth } from '@/systems/MobileShell';
 import { isTouchAvailable, readSafeAreaInsets } from '@/systems/device';
 import { TouchControls } from '@/ui/TouchControls';
 import type { ActivePowerUp, LevelDef, Season } from '@/types';
@@ -24,7 +24,7 @@ type MeterKind = 'none' | 'water' | 'freeze';
  * consistent physical size on a 5" phone and a 27" monitor alike.
  *
  * Placement also reads the CSS safe-area insets and reserves the top-right
- * corner for the DOM fullscreen button from `index.html`.
+ * corner for the floating fullscreen button on touch-first devices.
  */
 export class HudScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
@@ -204,7 +204,7 @@ export class HudScene extends Phaser.Scene {
     const left = px(insets.left + 12);
     const barH = px(46);
     const barMid = top + barH / 2;
-    const rightContent = w - px(insets.right + FULLSCREEN_RESERVED_WIDTH + 6);
+    const rightContent = w - px(insets.right + fullscreenReservedWidth() + 6);
     const pauseX = rightContent - px(22);
 
     this.add
@@ -262,7 +262,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
 
     // -------------------------------------------------------- pause button
-    // Same cream/gold language as the DOM fullscreen button, with a 46 CSS px
+    // Same cream/gold language as the floating fullscreen button, with a 46 CSS px
     // hit area (the glyph itself is smaller).
     const pauseArt = this.add.graphics().setDepth(DEPTH.hud + 1);
     const half = px(17);

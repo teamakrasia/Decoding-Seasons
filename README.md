@@ -125,6 +125,7 @@ Every 25 coins grants one extra life outside hardcore.
 | Game | `Space`, `W`, `Z`, or Up | Jump; release early for a shorter jump |
 | Game | `H` | Show the level hint (normal mode only) |
 | Game | `Esc` or `P` | Pause |
+| Game | `F11` | Toggle full screen (desktop/PC) |
 | Game | `R` | Restart the level |
 | Game | `` ` `` | Toggle the live tuning panel |
 | Pause | `Esc` or `P` | Resume |
@@ -139,7 +140,7 @@ Every 25 coins grants one extra life outside hardcore.
 | Level Select | `X` | Toggle hardcore after it is unlocked |
 | Level Select | `Esc` | Back to Title |
 | Settings | Up / Down or `W` / `S` | Move between controls |
-| Settings | `Enter` or `Space` | Change the highlighted control |
+| Settings | `Enter` or `Space` | Change the highlighted control (including Full Screen) |
 | Settings | `Esc` | Back to Title |
 | Tutorial | `Enter`, `Space`, or `Esc` | Back to Title |
 | High Score | `Enter`, `Space`, or `Esc` | Back to Title |
@@ -152,7 +153,8 @@ Every 25 coins grants one extra life outside hardcore.
 
 - Touch controls appear automatically on touch-first/coarse-pointer devices and use the same movement/jump input as the keyboard.
 - Phone gameplay is landscape-only. In portrait, the game pauses and shows a rotate-device overlay until the device is back in landscape.
-- The top-right fullscreen button requests browser fullscreen and attempts a landscape orientation lock when the browser supports it.
+- On touch-first/mobile devices, the top-right fullscreen button requests browser fullscreen and attempts a landscape orientation lock when the browser supports it.
+- On desktop/PC, use `F11` or the Full Screen toggle in Settings (the floating fullscreen button is hidden).
 - iOS Safari may not allow true fullscreen/orientation lock in normal browser tabs; the PWA manifest (`display: fullscreen`) supports an add-to-home-screen fallback.
 - Layouts use dynamic viewport units and CSS safe-area insets so HUD/buttons avoid notches and home indicators.
 

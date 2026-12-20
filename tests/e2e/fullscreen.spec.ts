@@ -1,6 +1,24 @@
 import { expect, test } from '@playwright/test';
 
-test('Space does not re-activate the fullscreen button after clicking it', async ({ page }) => {
+test('fullscreen button is hidden on desktop PC mode', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => {
+    const game = (window as { __DECODIN_SEASONS__?: { isBooted?: boolean } }).__DECODIN_SEASONS__;
+    return Boolean(game?.isBooted);
+  });
+
+  await expect(page.locator('#fullscreen-toggle')).toBeHidden();
+});
+
+test('Space does not re-activate the fullscreen button after clicking it (touch-first)', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
   await page.goto('/');
   await page.waitForFunction(() => {
     const game = (window as { __DECODIN_SEASONS__?: { isBooted?: boolean } }).__DECODIN_SEASONS__;
@@ -24,6 +42,7 @@ test('Space does not re-activate the fullscreen button after clicking it', async
   });
 
   const button = page.locator('#fullscreen-toggle');
+  await expect(button).toBeVisible();
   await button.click();
 
   await expect.poll(() =>
@@ -43,4 +62,6 @@ test('Space does not re-activate the fullscreen button after clicking it', async
       focusedId: document.activeElement?.id || null,
     })),
   ).toEqual({ clicks: 1, focusedId: null });
+
+  await context.close();
 });
