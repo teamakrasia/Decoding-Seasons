@@ -204,14 +204,11 @@ test('collected coins do not reappear after death and are not counted again', as
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('result screen uses the finished level theme backdrop', async ({ page }) => {
+test('result screen uses the finished level backdrop', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
 
-  for (const [levelId, expectedSky] of [
-    ['1-2', 'f0b45e'],
-    ['2-1', '3b2b57'],
-  ] as const) {
+  for (const levelId of ['1-2', '2-1'] as const) {
     await startLevel(page, levelId, { skipHint: true });
     await page.evaluate(() => {
       const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
@@ -224,18 +221,52 @@ test('result screen uses the finished level theme backdrop', async ({ page }) =>
       null,
       { timeout: 8000 },
     );
-    const palette = await page.evaluate(() => {
+    const result = await page.evaluate(() => {
       const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
-      const result = game.scene.getScene('Result');
+      const scene = game.scene.getScene('Result');
+      const layers = scene.children.list
+        .filter((object: any) => typeof object.depth === 'number' && object.depth < 0)
+        .map((object: any) => ({
+          type: object.type,
+          key: object.texture?.key ?? null,
+          depth: object.depth,
+        }))
+        .sort((a: any, b: any) => a.depth - b.depth);
       return {
-        levelId: result?.result?.levelId,
-        outcome: result?.result?.outcome,
-        skyTop: result?.backdrop?.palette?.skyTop?.toString(16),
+        levelId: scene?.result?.levelId,
+        outcome: scene?.result?.outcome,
+        skyTop: scene?.backdrop?.palette?.skyTop?.toString(16),
+        layers,
       };
     });
-    expect(palette.levelId).toBe(levelId);
-    expect(palette.outcome).toBe('complete');
-    expect(palette.skyTop).toBe(expectedSky);
+    expect(result.levelId).toBe(levelId);
+    expect(result.outcome).toBe('complete');
+
+    if (levelId === '1-2') {
+      // Summer has painted art: clean panorama, screen-pinned sun and drifting
+      // clouds, with the sun behind the cloud layer.
+      expect(result.skyTop).toBeUndefined();
+      const base = result.layers.find(
+        (layer: { type: string; key: string | null; depth: number }) =>
+          layer.key === 'bg-world1-summer',
+      );
+      const sun = result.layers.find(
+        (layer: { type: string; key: string | null; depth: number }) =>
+          layer.key === 'bg-world1-summer-sun',
+      );
+      const clouds = result.layers.find(
+        (layer: { type: string; key: string | null; depth: number }) => layer.type === 'TileSprite',
+      );
+      expect(base).toBeTruthy();
+      expect(sun).toBeTruthy();
+      expect(clouds).toBeTruthy();
+      expect(base!.depth).toBeLessThan(sun!.depth);
+      expect(sun!.depth).toBeLessThan(clouds!.depth);
+    } else {
+      // World 2 has no painted art and keeps the themed drawn backdrop.
+      expect(result.skyTop).toBe('3b2b57');
+      expect(result.layers).toEqual([]);
+    }
   }
 
   expect(errors, errors.join('\n')).toEqual([]);

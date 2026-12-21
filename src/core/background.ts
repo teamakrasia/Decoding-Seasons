@@ -10,22 +10,35 @@ import type { BackdropSpec, Theme } from '@/types';
 const BACKDROP_SCROLL_FACTOR = 0.25;
 
 /**
- * Where the artwork's sun should sit across the screen at the start of a level,
- * when the panorama is wide enough to place it there without exposing an edge
- * further along the level. Longer levels clamp to the nearest valid offset, so
- * the sun scrolls into view as the camera advances instead.
+ * Where the painted sun sits across the screen. It is pinned to the camera
+ * (sky objects are effectively at infinity), so panning never moves it away.
  */
 const BACKDROP_SUN_SCREEN_X = 0.8;
 
+/** Minimum gap kept between the pinned sun and the screen edges, as a width fraction. */
+const BACKDROP_SUN_EDGE_MARGIN = 0.03;
+
+/**
+ * Cloud drift in screen pixels per second on a 720px-tall viewport. Mirrors the
+ * main menu's cloud speeds (14-34 px/s at that scale) and scales with viewport
+ * height so it feels the same on every display.
+ */
+const CLOUD_DRIFT_AT_720 = 20;
+
+/** Longest frame step applied to cloud drift, so a background tab never jumps clouds. */
+const MAX_DRIFT_DELTA_MS = 50;
+
+const DRIFT_REFERENCE_HEIGHT = 720;
+
 /**
  * Seasonal painted backdrop (world 1), or the cheap procedural parallax:
- * three layers of shapes at different scroll factors. No update loop either
- * way - everything here is static art that Phaser's camera scroll moves.
+ * three layers of shapes at different scroll factors.
  *
  * The procedural sun, cloud opacity and cloud density all come from the
  * theme, so each season reads differently (fierce summer sun, hidden storm
- * sun, pale winter). The painted backdrops already contain their own sky, sun
- * and weather, so when one is loaded it replaces those layers completely.
+ * sun, pale winter). A theme with a painted backdrop uses the layered art
+ * instead: a clean panorama, a screen-pinned painted sun (Summer/Autumn) and
+ * a seamless cloud strip that drifts across the sky like the menu clouds.
  *
  * Positions are derived from the zoomed camera's visible slice (`ScreenView`),
  * so the backdrop still fills the screen when `GameScene` restores the design
@@ -40,10 +53,10 @@ export function createBackground(
   scene.cameras.main.setBackgroundColor(theme.sky);
 
   // Painted seasonal backdrop, if this theme has one and it finished loading.
-  // A missing texture falls through to the drawn backdrop so the level is
+  // A missing base texture falls through to the drawn backdrop so the level is
   // still playable.
   if (theme.backdrop && scene.textures.exists(theme.backdrop.texture)) {
-    return [createBackdrop(scene, theme.backdrop, widthPx, view)];
+    return createBackdrop(scene, theme.backdrop, widthPx, view);
   }
 
   const objects: Phaser.GameObjects.GameObject[] = [];
@@ -99,30 +112,26 @@ export function createBackground(
 }
 
 /**
- * Painted seasonal backdrop: one static image, bottom-anchored and scaled to
- * cover the visible slice without stretching.
+ * Painted seasonal backdrop:
+ *  - a clean panorama (sky + landscape) bottom-anchored and scaled to cover
+ *    the visible slice without stretching, scrolling at 0.25x parallax;
+ *  - an optional painted sun pinned to the camera in the upper-right;
+ *  - an optional seamless cloud strip tiled across the screen and drifting
+ *    slowly left-to-right, wrapping forever like the main menu's clouds.
  *
- * Scrolling is Phaser's scroll factor doing all the work. There is no update
- * loop, no tween and nothing allocated per frame, so the backdrop costs one
- * textured quad per frame no matter how long the level is - and it is never
- * re-decoded or re-scaled while playing (only on the debounced resize rebuild).
- *
- * The panorama is wider than a level, so where it starts is decided once here:
- *  - artwork with a sun (Summer, Autumn) is biased toward placing the sun on
- *    the right side of the screen at the start, and it drifts left into view
- *    as the camera advances;
- *  - artwork without one shows its middle;
- *  - the offset is clamped so neither image edge can scroll into view over the
- *    whole level, even on long levels or screens where the panorama barely has
- *    spare width. On long generated levels that clamp wins, and the sun enters
- *    the frame partway through the level instead of being visible at the start.
+ * The panorama starts centred and is clamped so neither image edge can scroll
+ * into view over the whole level. Every texture is preloaded and filtered
+ * LINEAR once in `PreloadScene`; per frame this only updates the TileSprite's
+ * `tilePositionX`, so there are no allocations, decodes or uploads while
+ * playing. The drift listener is removed when the backdrop is rebuilt on resize
+ * or when the scene shuts down.
  */
 function createBackdrop(
   scene: Phaser.Scene,
   backdrop: BackdropSpec,
   widthPx: number,
   view: ScreenView,
-): Phaser.GameObjects.Image {
+): Phaser.GameObjects.GameObject[] {
   const source = scene.textures.get(backdrop.texture).getSourceImage();
   const srcW = source.width;
   const srcH = source.height;
@@ -131,6 +140,7 @@ function createBackdrop(
   // be narrower than the visible slice on very wide screens.
   const scale = Math.max(view.height / srcH, view.width / srcW);
   const drawW = srcW * scale;
+  const drawH = srcH * scale;
 
   // Keep the parallax travel inside the image even when the panorama has
   // barely any spare width on screen.
@@ -139,24 +149,82 @@ function createBackdrop(
   const scrollFactor = pan > 0 ? Math.min(BACKDROP_SCROLL_FACTOR, spare / pan) : 0;
   const travel = scrollFactor * pan;
 
-  const preferred =
-    backdrop.sunX !== undefined
-      ? BACKDROP_SUN_SCREEN_X * view.width - backdrop.sunX * drawW
-      : (view.width - drawW) / 2;
+  // Show the middle of the panorama at the start of the level, clamped so the
+  // left edge stays <= 0 and the right edge (`left - travel + drawW`) stays >=
+  // view.width across the whole pan.
+  const centered = (view.width - drawW) / 2;
+  const left = Phaser.Math.Clamp(centered, view.width - drawW + travel, 0);
 
-  // `left` is the image's offset from the screen's left edge when the camera
-  // is at the start of the level (world view X = 0). As the camera pans `p`
-  // pixels right, Phaser shifts the image by `-scrollFactor * p`, so across
-  // the whole pan the left edge must stay <= 0 and the right edge
-  // (`left - travel + drawW`) must stay >= view.width.
-  const left = Phaser.Math.Clamp(preferred, view.width - drawW + travel, 0);
+  const objects: Phaser.GameObjects.GameObject[] = [];
 
   // X is placed in camera space at scroll 0; Y is pinned to the camera
   // (scroll factor 0) and anchored to the bottom edge of the view.
-  return scene.add
+  const base = scene.add
     .image(view.x + left - view.x * scrollFactor, view.y + view.height, backdrop.texture)
     .setOrigin(0, 1)
     .setScale(scale)
     .setDepth(DEPTH.hills)
     .setScrollFactor(scrollFactor, 0);
+  objects.push(base);
+
+  // Top of the panorama in camera space. Equals `view.y` on normal screens;
+  // on panoramas fitted to width it can sit above the viewport.
+  const baseTop = view.y + view.height - drawH;
+
+  // Painted sun: fixed to the screen, scaled and placed vertically like the
+  // original artwork, and nudged inward on narrow screens so it stays whole.
+  if (backdrop.sun && scene.textures.exists(backdrop.sun.texture)) {
+    const sunSource = scene.textures.get(backdrop.sun.texture).getSourceImage();
+    const sunW = sunSource.width * scale;
+    const margin = view.width * BACKDROP_SUN_EDGE_MARGIN;
+    const minX = sunW / 2 + margin;
+    const maxX = view.width - sunW / 2 - margin;
+    const desiredX = view.width * BACKDROP_SUN_SCREEN_X;
+    const sunX = maxX < minX ? view.width / 2 : Phaser.Math.Clamp(desiredX, minX, maxX);
+    const sunY = baseTop + backdrop.sun.y * srcH * scale;
+
+    const sun = scene.add
+      .image(view.x + sunX, sunY, backdrop.sun.texture)
+      .setScale(scale)
+      .setDepth(DEPTH.hills + 1)
+      .setScrollFactor(0);
+    objects.push(sun);
+  }
+
+  // Drifting clouds: a screen-fixed TileSprite aligned with the panorama's
+  // scale and vertical origin. The strip begins and ends in transparent gaps,
+  // so the repeating period wraps without a visible seam.
+  if (backdrop.clouds && scene.textures.exists(backdrop.clouds.texture)) {
+    const cloudSource = scene.textures.get(backdrop.clouds.texture).getSourceImage();
+    const period = cloudSource.width;
+    const clouds = scene.add
+      .tileSprite(view.x, baseTop, view.width, drawH, backdrop.clouds.texture)
+      .setOrigin(0, 0)
+      .setTileScale(scale, scale)
+      .setDepth(DEPTH.clouds)
+      .setScrollFactor(0);
+    objects.push(clouds);
+
+    // Convert the target screen speed into strip pixels per millisecond.
+    // Because the strip scales with the viewport height, this ratio is
+    // independent of the current zoom or display size.
+    const stripSpeed = (CLOUD_DRIFT_AT_720 * srcH) / DRIFT_REFERENCE_HEIGHT / 1000;
+    let drift = 0;
+    const tick = (_time: number, delta: number): void => {
+      drift = (drift + stripSpeed * Math.min(delta, MAX_DRIFT_DELTA_MS)) % period;
+      // Larger tilePositionX pulls the pattern left; wrap it so the pattern
+      // moves left-to-right and repeats seamlessly.
+      clouds.tilePositionX = drift === 0 ? 0 : period - drift;
+    };
+    const stop = (): void => {
+      scene.events.off(Phaser.Scenes.Events.UPDATE, tick);
+      scene.events.off(Phaser.Scenes.Events.SHUTDOWN, stop);
+      clouds.off(Phaser.GameObjects.Events.DESTROY, stop);
+    };
+    scene.events.on(Phaser.Scenes.Events.UPDATE, tick);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
+    clouds.once(Phaser.GameObjects.Events.DESTROY, stop);
+  }
+
+  return objects;
 }

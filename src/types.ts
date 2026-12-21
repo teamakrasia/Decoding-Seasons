@@ -92,10 +92,15 @@ export interface SunSpec {
 
 /** Painted seasonal backdrop. When present it replaces the drawn sun/hills/clouds. */
 export interface BackdropSpec {
-  /** Phaser texture key. */
+  /** Clean panorama (sky + landscape, with no baked clouds or sun). */
   texture: string;
-  /** Horizontal centre of the sun in the artwork (0..1), if it has one. */
-  sunX?: number;
+  /** Seamless cloud strip tiled over the panorama and drifted like menu clouds. */
+  clouds?: { texture: string };
+  /**
+   * Painted sun pinned to the screen so it never scrolls away. `x` / `y` are
+   * its centre in the source panorama as 0..1 fractions of the image size.
+   */
+  sun?: { texture: string; x: number; y: number };
 }
 
 /** Theme colours + which tile textures to draw. */

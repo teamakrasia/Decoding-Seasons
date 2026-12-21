@@ -139,21 +139,68 @@ Guidelines:
 
 ## Gameplay backdrops (world 1)
 
-World 1's five levels use painted season backdrops instead of the procedural
-hills, clouds and sun drawn in `src/core/background.ts`:
+World 1's five levels use layered painted season backdrops instead of the
+procedural hills, clouds and sun drawn in `src/core/background.ts`:
 
-| Season | File                                  | Figma frame |
-| ------ | ------------------------------------- | ----------- |
-| Spring | `public/backgrounds/world1/spring.png` | `39:683`    |
-| Summer | `public/backgrounds/world1/summer.png` | `39:689`    |
-| Rainy  | `public/backgrounds/world1/rainy.png`  | `39:695`    |
-| Autumn | `public/backgrounds/world1/autumn.png` | `39:701`    |
-| Winter | `public/backgrounds/world1/winter.png` | `39:707`    |
+| Season | Clean panorama                          | Cloud strip (one seamless period)              | Sun (screen-pinned)                      | Figma frame             |
+| ------ | --------------------------------------- | ---------------------------------------------- | ---------------------------------------- | ----------------------- |
+| Spring | `public/backgrounds/world1/spring.png`  | `public/backgrounds/world1/spring-clouds.png`  | —                                        | `39:683` (sky `39:684`) |
+| Summer | `public/backgrounds/world1/summer.png`  | `public/backgrounds/world1/summer-clouds.png`  | `public/backgrounds/world1/sun-summer.png` | `39:689` (sky `39:690`) |
+| Rainy  | `public/backgrounds/world1/rainy.png`   | `public/backgrounds/world1/rainy-clouds.png`   | —                                        | `39:695` (sky `39:696`) |
+| Autumn | `public/backgrounds/world1/autumn.png`  | `public/backgrounds/world1/autumn-clouds.png`  | `public/backgrounds/world1/sun-autumn.png` | `39:701` (sky `39:702`) |
+| Winter | `public/backgrounds/world1/winter.png`  | `public/backgrounds/world1/winter-clouds.png`  | —                                        | `39:707` (sky `39:708`) |
 
-season). Figma's asset endpoint caps a render at 4096px wide, so the exported
-files are 4096×574. They are loaded once in `PreloadScene` and drawn as a
-single static image scrolling at 0.25× the camera speed. Themes without a
-`backdrop` entry in `src/config/backdrops.ts` keep the procedural backdrop.
+season). The frames were exported as SVG and rasterised at 4096×574 (about
+0.62× of the frame, roughly one artwork pixel per design pixel at the normal
+camera zoom).
+
+How the layers are derived:
+
+- **Clean panorama** (`<season>.png`, 4096×574): the frame without its clouds
+  or sun. The cloud and sun pixels are replaced by the clean sky gradient from
+  the same SVG, leaving the original landscape and weather details untouched.
+- **Cloud strip** (`<season>-clouds.png`, 1024×574, RGBA): the "Sky and
+  clouds" cloud vectors rendered transparently, then cut between two
+  all-transparent columns so the strip begins and ends in clear sky and tiles
+  with no visible seam. Crop ranges in the 4096px render are Spring 1649–2673,
+  Summer 1263–2287, Rainy 1590–2614, Autumn 2924–3948 and Winter 1188–2212;
+  every strip is 1024px wide. Summer's clouds were authored very faint
+  (43% opacity); its strip's alpha is normalised to the same peak (239) as the
+  other seasons so clouds visibly pass in front of the sun instead of letting
+  the bright sun wash them out. In-game it is a screen-fixed `TileSprite`
+  aligned with the panorama's scale, drifting left-to-right and wrapping
+  forever like the main menu clouds. The sun image renders below the cloud
+  layer (the sun is the farthest object), so clouds pass in front of it.
+- **Sun** (`sun-summer.png`, 173×173; `sun-autumn.png`, 104×103, RGBA): the sun
+  haze/halo/disc vectors cropped to their alpha bounds. In-game it is pinned
+  to the screen near the upper-right (kept fully on-screen on narrow displays),
+  scaled and placed vertically from its centre in the original panorama, so it
+  stays put while the landscape and clouds move.
+
+Relevant Figma nodes:
+
+- Spring sky layers: `39:713` High cloud threads, `39:714` Stepped clouds,
+  `39:715` Cloud undersides.
+- Summer sun frame `38:683`: `39:737` Sun haze, `39:738` Sun halo, `39:739`
+  Pixel sun. Cloud layers: `39:740` High cloud threads, `39:741` Stepped
+  clouds, `39:742` Cloud undersides.
+- Rainy cloud layers: `39:761` Low storm banks, `39:762` Stepped clouds,
+  `39:763` Cloud undersides.
+- Autumn sun vectors: `39:782` Sun haze, `39:783` Sun halo, `39:784` Pixel
+  sun. Cloud layers: `39:785` High cloud threads, `39:786` Stepped clouds,
+  `39:787` Cloud undersides.
+- Winter cloud layers: `39:807` High cloud threads, `39:808` Stepped clouds,
+  `39:809` Cloud undersides.
+
+The panorama scrolls at 0.25× the camera speed. All layers are loaded once in
+`PreloadScene` (`src/scenes/BootScene.ts`) and filtered `LINEAR` because this
+is smooth painted art rather than pixel art; nearest filtering makes it shimmer
+at fractional zoom. Per frame the backdrop only updates the cloud strip's
+`tilePositionX`. Themes without a `backdrop` entry in
+`src/config/backdrops.ts` (or with a missing base texture) keep the procedural
+backdrop. The result screen reuses the finished World 1 level's painted
+backdrop layers (clean panorama, pinned sun below drifting clouds); World 2 and
+other non-painted themes keep the themed `MenuBackdrop`.
 
 ---
 

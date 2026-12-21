@@ -17,6 +17,7 @@ import {
   compactPanelRim,
   creamPanelSlice,
 } from '@/ui/CreamPanel';
+import { createBackground } from '@/core/background';
 import { MenuBackdrop } from '@/ui/menuBackdrop';
 import { MenuButton } from '@/ui/MenuButton';
 import { addDivider, addHeading, groundHeight, MENU, MENU_FONT, uiScale } from '@/ui/menuTheme';
@@ -36,6 +37,7 @@ export class ResultScene extends Phaser.Scene {
     Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible
   > = [];
   private backdrop?: MenuBackdrop;
+  private paintedBackdrop: Phaser.GameObjects.GameObject[] = [];
 
   private loreEntry?: LoreEntry;
   private loreActive = false;
@@ -92,8 +94,15 @@ export class ResultScene extends Phaser.Scene {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
       this.input.off('pointerdown', this.handlePointer, this);
       this.loreTimer?.remove();
-      this.backdrop?.destroy();
+      this.destroyBackdrop();
     });
+  }
+
+  private destroyBackdrop(): void {
+    this.backdrop?.destroy();
+    this.backdrop = undefined;
+    for (const object of this.paintedBackdrop) object.destroy();
+    this.paintedBackdrop = [];
   }
 
   private handleResize = (): void => {
@@ -122,12 +131,18 @@ export class ResultScene extends Phaser.Scene {
     this.mainButtons = [];
     this.footerObjects = [];
 
-    this.backdrop?.destroy();
+    this.destroyBackdrop();
     this.children.removeAll(true);
-    // Show the finished level's backdrop theme instead of the spring menu
-    // backdrop, for both victory and game-over.
+    // Show the finished level's actual backdrop: the painted seasonal
+    // panorama (with sun under drifting clouds) for world 1 levels, or the
+    // themed drawn menu backdrop for levels without painted art.
     const resultLevel = getLevel(this.result.levelId);
-    this.backdrop = new MenuBackdrop(this, w, h, resolveTheme(resultLevel?.theme));
+    const theme = resolveTheme(resultLevel?.theme);
+    if (theme.backdrop && this.textures.exists(theme.backdrop.texture)) {
+      this.paintedBackdrop = createBackground(this, theme, w);
+    } else {
+      this.backdrop = new MenuBackdrop(this, w, h, theme);
+    }
 
     if (isCompactViewport(w, h)) {
       this.buildCompact(w, h);

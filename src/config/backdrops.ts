@@ -1,31 +1,76 @@
 import type { Season } from '@/types';
 
-export interface BackdropArt {
+export interface BackdropLayerArt {
   /** Phaser texture key, registered in `PreloadScene`. */
   texture: string;
   /** File under `public/`, served from the site root. */
   path: string;
+}
+
+export interface BackdropArt {
+  /** Clean panorama: sky gradient and landscape, without clouds or sun. */
+  texture: string;
+  path: string;
+  /** Seamless cloud strip tiled across the sky and drifted left-to-right. */
+  clouds: BackdropLayerArt;
   /**
-   * Horizontal centre of the sun in the artwork as a fraction of its width
-   * (0..1). Used to keep the sun in view when the panorama is wider than the
-   * level. Omit for artwork without a sun.
+   * Painted sun pinned to the screen. `x` / `y` are the sun's centre in the
+   * source panorama as fractions of its width / height, so it keeps the
+   * artwork's original placement and scale while the panorama scrolls away.
    */
-  sunX?: number;
+  sun?: BackdropLayerArt & { x: number; y: number };
 }
 
 /**
- * World 1 gameplay backdrops, one per season. Exported from the DECODIN SEASONS
- * Figma file's "level bg" section (one 6580x922 frame per season).
+ * World 1 gameplay backdrops, one per season. Derived from the DECODIN SEASONS Figma
+ * file's "level bg" section (one 6580x922 frame per season, exported as SVG and
+ * rasterised at 4096x574):
  *
- * Figma's asset endpoint renders at most 4096px wide, so each source is
- * 4096x574 (about 0.62x of the frame). That works out to roughly one artwork
- * pixel per design pixel once the camera zoom is applied, and keeps each
- * texture under 10 MB of GPU memory.
+ *  - `<season>.png` is the panorama with the cloud and sun vectors removed;
+ *  - `<season>-clouds.png` is one seamless cloud period (1024x574), cut between
+ *    fully transparent cloud columns so it tiles without a visible seam;
+ *  - `sun-summer.png` / `sun-autumn.png` are the transparent sun art cropped
+ *    from Summer (`38:683`) and Autumn (`39:701`).
+ *
+ * The sun textures and metadata fractions come from the rendered layers:
+ * Summer sun bbox (3195, 7)-(3368, 180) in 4096x574, Autumn (3303, 84)-(3407, 187).
  */
 export const WORLD1_BACKDROPS: Record<Season, BackdropArt> = {
-  spring: { texture: 'bg-world1-spring', path: 'backgrounds/world1/spring.png' },
-  summer: { texture: 'bg-world1-summer', path: 'backgrounds/world1/summer.png', sunX: 0.801 },
-  rainy: { texture: 'bg-world1-rainy', path: 'backgrounds/world1/rainy.png' },
-  autumn: { texture: 'bg-world1-autumn', path: 'backgrounds/world1/autumn.png', sunX: 0.819 },
-  winter: { texture: 'bg-world1-winter', path: 'backgrounds/world1/winter.png' },
+  spring: {
+    texture: 'bg-world1-spring',
+    path: 'backgrounds/world1/spring.png',
+    clouds: { texture: 'bg-world1-spring-clouds', path: 'backgrounds/world1/spring-clouds.png' },
+  },
+  summer: {
+    texture: 'bg-world1-summer',
+    path: 'backgrounds/world1/summer.png',
+    clouds: { texture: 'bg-world1-summer-clouds', path: 'backgrounds/world1/summer-clouds.png' },
+    sun: {
+      texture: 'bg-world1-summer-sun',
+      path: 'backgrounds/world1/sun-summer.png',
+      x: 0.801,
+      y: 0.163,
+    },
+  },
+  rainy: {
+    texture: 'bg-world1-rainy',
+    path: 'backgrounds/world1/rainy.png',
+    clouds: { texture: 'bg-world1-rainy-clouds', path: 'backgrounds/world1/rainy-clouds.png' },
+  },
+  autumn: {
+    texture: 'bg-world1-autumn',
+    path: 'backgrounds/world1/autumn.png',
+    clouds: { texture: 'bg-world1-autumn-clouds', path: 'backgrounds/world1/autumn-clouds.png' },
+    sun: {
+      texture: 'bg-world1-autumn-sun',
+      path: 'backgrounds/world1/sun-autumn.png',
+      x: 0.819,
+      y: 0.236,
+    },
+  },
+  winter: {
+    texture: 'bg-world1-winter',
+    path: 'backgrounds/world1/winter.png',
+    clouds: { texture: 'bg-world1-winter-clouds', path: 'backgrounds/world1/winter-clouds.png' },
+  },
 };

@@ -40,11 +40,14 @@ export class PreloadScene extends Phaser.Scene {
   preload(): void {
     // Menu art exported from the DECODIN SEASONS Figma file. These live in `public/`
     // so the menus never depend on temporary remote asset URLs.
-    // World 1 gameplay backdrops: one painted panorama per season, exported
-    // from the DECODIN SEASONS Figma file ("level bg"). Loaded once here so entering
-    // a level never decodes or uploads a texture mid-game.
+    // World 1 gameplay backdrops: a clean painted panorama, a seamless cloud
+    // strip and (for Summer/Autumn) sun art per season, exported from the
+    // DECODIN SEASONS Figma file ("level bg"). Loaded once here so entering a level
+    // never decodes or uploads a texture mid-game.
     for (const art of Object.values(WORLD1_BACKDROPS)) {
       this.load.image(art.texture, art.path);
+      this.load.image(art.clouds.texture, art.clouds.path);
+      if (art.sun) this.load.image(art.sun.texture, art.sun.path);
     }
 
     this.load.image('card-spring', 'cards/spring.png');
@@ -112,7 +115,9 @@ export class PreloadScene extends Phaser.Scene {
     // filtering keeps them smooth; the game-wide nearest filter from
     // `pixelArt: true` makes them shimmer on fractional scales.
     for (const art of Object.values(WORLD1_BACKDROPS)) {
-      this.textures.get(art.texture)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      for (const key of [art.texture, art.clouds.texture, art.sun?.texture]) {
+        if (key) this.textures.get(key)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      }
     }
 
     // Animations are registered *after* preload, so a custom hero sheet is
