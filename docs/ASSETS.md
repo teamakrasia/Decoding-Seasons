@@ -204,6 +204,74 @@ other non-painted themes keep the themed `MenuBackdrop`.
 
 ---
 
+## Boss arena backdrop (World 2)
+
+World 2's only level, **2-1 The Error**, replaces the procedural `dusk`
+section (`40:768`). All layers are local 1645x922 RGBA PNGs under
+`public/backgrounds/world2/` and are declared in
+`src/config/bossBackdrop.ts`:
+
+| Layer                  | File                                    | Figma node | Drawn as                                       |
+| ---------------------- | --------------------------------------- | ---------- | ---------------------------------------------- |
+| Sky gradient           | generated canvas (`bg-boss-sky-gradient`) | —        | `BOSS_SKY_STOPS` vertical twilight gradient    |
+| Sky art                | `twilight-sky.png`                      | `41:684`   | Sun, glow and pixel clouds (transparent skies) |
+| Ridgelines             | `twilight-ridgelines.png`               | `41:692`   | Stepped parallax silhouettes                   |
+| Stone chamber          | `chamber.png`                           | `41:714`   | Ceiling, side walls and floor band framing     |
+| Summer weather / focal | `weather-summer.png` / `focal-summer.png` | `41:715` / `41:716` | Summer haze and corruption backlight |
+| Autumn weather / focal | `weather-autumn.png` / `focal-autumn.png` | `41:734` / `41:735` | Copper leaves, gusts and focal |
+| Winter weather / focal | `weather-winter.png` / `focal-winter.png` | `41:753` / `41:754` | Cold veil, snow, frost and focal |
+| Rainy weather / focal  | `weather-rainy.png` / `focal-rainy.png` | `41:772` / `41:773` | Storm veil, slanted rain, reflections and focal |
+| Victory weather / focal | `weather-victory.png` / `focal-victory.png` | `41:791` / `41:792` | Clear warm air and the revealed exit portal |
+
+How it is assembled (`src/core/bossBackdrop.ts`):
+
+- The stone chamber is derived from `chamber.svg` rendered with a transparent
+  background; the three baked jump-platform slabs are erased so the level's
+  real one-way platforms show through at the gameplay positions.
+- Every layer is screen-space (`scrollFactor(0)`), cover-scaled to fill the
+  viewport and bottom-anchored so the chamber floor stays aligned with the
+  level floor. Depth order is gradient, sky, ridgelines, chamber, weather,
+  focal - all below `DEPTH.tiles`, so gameplay tiles and sprites render on top.
+- `BossBackdrop.setPhase()` swaps the weather/focal pair (450 ms fade-in),
+  destroys the previous pair, and `relayout()` rebuilds the cover fit after a
+  viewport resize. If any base layer texture is missing at level start the
+  scene keeps the procedural `createBackground()` backdrop and the normal goal
+  flag flow.
+- Phase mapping: the level's starting season (`summer`) opens on the `summer`
+  art; `BOSS_TUNING.phases` (`autumn`, `winter`, `rainy`) is applied by
+  `GameScene.flipBossSeason()` after each stunned stomp. On defeat
+  `GameScene.onBossDefeated()` switches to `victory` and
+  `SeasonSystem.clearWeather()` removes the seasonal tint overlay, stops
+  particle emission, gusts and meter failures while leaving movement modifiers
+  and the HUD untouched.
+- In the victory phase `focal-victory.png` is anchored in world space so the
+  carved portal sits on the real hidden exit (`Goal` at tile 44,14), while the
+  generic goal flag sprite stays hidden (`Goal.activateSilently()`) and the
+  exit collider is enabled. With the fallback backdrop the normal flag
+  animates in via `Goal.activate()`.
+
+### Stone arena tiles
+
+The `dusk` theme used by 2-1 gets a generated stone tile set in
+`src/core/textures.ts` sampled from the chamber palette: `tile-stone-top`
+(rose-lit capstone `#c28e9b` over `#805f76` / `#514250`), `tile-stone-dirt`
+(purple-grey masonry) and `tile-stone-oneway` (rose-edged jump slab; its
+top face sits at the same y=6 plank line as the classic one-way tile so
+collision geometry is unchanged). `groundTexturesFor('dusk')` and
+`onewayTextureFor('dusk')` select them in `src/systems/LevelManager.ts`.
+Other themes keep the original generated tiles.
+
+### World 2 level-select cover
+
+The boss card preview is `public/cards/the-error.png` (550x280 RGBA, exported
+from the Figma cover component `41:2019`) and is loaded as `card-error` via
+`BOSS_COVER_CARD` in `src/config/backdrops.ts`. `LevelSelectScene` draws it
+for boss levels without the old seasonal purple tint; the locked state still
+applies the standard veil, tint and `LOCKED` label. World 1 cards keep their
+seasonal covers.
+
+---
+
 ## Where to get license-safe art
 
 placeholders, these are reliable starting points:

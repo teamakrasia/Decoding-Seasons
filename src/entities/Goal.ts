@@ -51,4 +51,14 @@ export class Goal extends Phaser.Physics.Arcade.Image {
       ease: 'Back.easeOut',
     });
   }
+
+  /**
+   * Enable the exit collider without showing the flag sprite. Used by boss
+   * arenas whose victory backdrop already reveals a painted exit portal.
+   */
+  activateSilently(): void {
+    this.setVisible(false);
+    this.setActive(true);
+    this.body.enable = true;
+  }
 }

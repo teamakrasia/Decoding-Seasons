@@ -55,10 +55,27 @@ export const SEASON_TEXTURES: Record<Season, { grass: string; dirt: string }> = 
   winter: { grass: 'tile-grass-winter', dirt: 'tile-dirt-winter' },
 };
 
+/**
+ * Boss arena (`dusk` theme) stone ground, matching the Figma chamber palette
+ * (rose-lit landing edges over purple-grey masonry). `top` is used for solid
+ * tiles exposed to the air, `dirt` for buried fill, `oneway` for jump platforms.
+ */
+export const DUSK_TEXTURES = {
+  top: 'tile-stone-top',
+  dirt: 'tile-stone-dirt',
+  oneway: 'tile-stone-oneway',
+} as const;
+
 /** Pick the ground textures for a level theme, falling back to the classics. */
 export function groundTexturesFor(theme?: string): { grass: string; dirt: string } {
+  if (theme === 'dusk') return { grass: DUSK_TEXTURES.top, dirt: DUSK_TEXTURES.dirt };
   if (theme && theme in SEASON_TEXTURES) return SEASON_TEXTURES[theme as Season];
   return { grass: TEX.tileGrass, dirt: TEX.tileDirt };
+}
+
+/** Pick the one-way platform texture for a level theme. */
+export function onewayTextureFor(theme?: string): string {
+  return theme === 'dusk' ? DUSK_TEXTURES.oneway : TEX.tileOneway;
 }
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -242,6 +259,116 @@ function drawOneway(ctx: Ctx): void {
   ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
   ctx.fillRect(6, 14, 3, 4);
   ctx.fillRect(23, 14, 3, 4);
+}
+
+/** Stone colours sampled from the Figma boss chamber (`41:714`). */
+const STONE = {
+  rose: '#c28e9b',
+  roseLight: '#d2a3ae',
+  roseSeam: '#a9788a',
+  mid: '#805f76',
+  face: '#514250',
+  faceLight: '#745d69',
+  wall: '#473750',
+  wallShade: '#43344c',
+  base: '#3c3049',
+  mortar: '#342a3f',
+  seamLight: '#675261',
+  dark: '#271e34',
+  deep: '#292239',
+  glint: '#644d62',
+} as const;
+
+/** Buried chamber masonry: two courses of purple-grey bricks in dark mortar. */
+function drawStoneDirt(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = STONE.base;
+  ctx.fillRect(0, 0, 32, 32);
+
+  const brick = (x: number, y: number, w: number, h: number): void => {
+    ctx.fillStyle = STONE.wallShade;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = STONE.wall;
+    ctx.fillRect(x + 1, y + 1, w - 2, 2);
+  };
+  // Top course: two half bricks; bottom course: offset by half a brick so the
+  // 32px tile repeats without an obvious grid seam.
+  brick(1, 1, 14, 14);
+  brick(17, 1, 14, 14);
+  brick(-7, 17, 14, 14);
+  brick(9, 17, 14, 14);
+  brick(25, 17, 14, 14);
+
+  ctx.fillStyle = STONE.glint;
+  for (const [x, y] of [
+    [4, 5],
+    [22, 8],
+    [12, 21],
+    [28, 24],
+  ]) {
+    ctx.fillRect(x, y, 2, 1);
+  }
+  ctx.fillStyle = STONE.deep;
+  for (const [x, y] of [
+    [10, 11],
+    [26, 6],
+    [3, 25],
+    [18, 27],
+  ]) {
+    ctx.fillRect(x, y, 2, 2);
+  }
+}
+
+/** Walkable chamber top: masonry capped by a rose-lit stone lip. */
+function drawStoneTop(ctx: Ctx): void {
+  drawStoneDirt(ctx);
+
+  // Capstone: rose-lit lip, mid bevel, then the stone face.
+  ctx.fillStyle = STONE.rose;
+  ctx.fillRect(0, 0, 32, 4);
+  ctx.fillStyle = STONE.mid;
+  ctx.fillRect(0, 4, 32, 3);
+  ctx.fillStyle = STONE.face;
+  ctx.fillRect(0, 7, 32, 5);
+  ctx.fillStyle = STONE.faceLight;
+  ctx.fillRect(0, 12, 32, 1);
+  ctx.fillStyle = 'rgba(255, 240, 230, 0.28)';
+  ctx.fillRect(0, 0, 32, 1);
+
+  // Capstone joint between blocks.
+  ctx.fillStyle = STONE.roseSeam;
+  ctx.fillRect(15, 1, 2, 3);
+  ctx.fillStyle = STONE.face;
+  ctx.fillRect(15, 4, 2, 3);
+  ctx.fillStyle = STONE.mortar;
+  ctx.fillRect(15, 7, 2, 6);
+}
+
+/**
+ * One-way jump slab. The top face sits at y=6 in the 32px tile, matching the
+ * one-way collision strip in `LevelManager` (plank top 6, height 8).
+ */
+function drawStoneOneway(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // Carved stone face with a rose-lit top edge, like the Figma chamber slabs.
+  ctx.fillStyle = STONE.rose;
+  ctx.fillRect(0, 6, 32, 4);
+  ctx.fillStyle = STONE.roseLight;
+  ctx.fillRect(0, 6, 32, 1);
+  ctx.fillStyle = STONE.mid;
+  ctx.fillRect(0, 10, 32, 2);
+  ctx.fillStyle = STONE.face;
+  ctx.fillRect(0, 12, 32, 4);
+  ctx.fillStyle = STONE.dark;
+  ctx.fillRect(0, 16, 32, 2);
+  // Dark slab ends and a centre mortar joint per tile.
+  ctx.fillStyle = STONE.dark;
+  ctx.fillRect(0, 6, 1, 12);
+  ctx.fillRect(31, 6, 1, 12);
+  ctx.fillStyle = STONE.mortar;
+  ctx.fillRect(15, 10, 2, 8);
+  ctx.fillStyle = STONE.seamLight;
+  ctx.fillRect(17, 12, 1, 4);
 }
 
 function drawSpike(ctx: Ctx): void {
@@ -701,6 +828,12 @@ export function createGameTextures(scene: Phaser.Scene): void {
   }
 
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
+
+  // Boss arena stone tiles (`dusk` theme).
+  makeCanvas(scene, DUSK_TEXTURES.dirt, 32, 32, drawStoneDirt);
+  makeCanvas(scene, DUSK_TEXTURES.top, 32, 32, drawStoneTop);
+  makeCanvas(scene, DUSK_TEXTURES.oneway, 32, 32, drawStoneOneway);
+
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);

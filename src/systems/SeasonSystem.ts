@@ -34,6 +34,7 @@ export class SeasonSystem {
   private gustEndsAt = 0;
   private nextMeterAt = 0;
   private nextParticleAt = 0;
+  private calm = false;
   private overlay?: Phaser.GameObjects.Rectangle;
 
   constructor(
@@ -140,6 +141,19 @@ export class SeasonSystem {
     this.drawOverlay(season);
   }
 
+  /**
+   * Stop the seasonal tint and particle emission (the boss's defeat clears the
+   * corrupted weather). Physics modifiers and meter state are left untouched.
+   */
+  clearWeather(): void {
+    this.calm = true;
+    this.failed = false;
+    this.gust = 'idle';
+    this.windForce = 0;
+    this.overlay?.destroy();
+    this.overlay = undefined;
+  }
+
   /** Rebuild the camera-space tint after a viewport resize. */
   relayout(): void {
     this.drawOverlay(this.season);
@@ -147,6 +161,8 @@ export class SeasonSystem {
 
   private drawOverlay(season: Season): void {
     this.overlay?.destroy();
+    this.overlay = undefined;
+    if (this.calm) return;
     const view = screenView(this.scene);
     const tuning =
       season === 'summer'
@@ -176,7 +192,7 @@ export class SeasonSystem {
   }
 
   private updateMeters(time: number, delta: number): void {
-    if (this.immune) return;
+    if (this.calm || this.immune) return;
     const dt = Math.min(delta, 50) / 1000;
 
     if (this.season === 'summer') {
@@ -199,7 +215,7 @@ export class SeasonSystem {
   }
 
   private updateGusts(time: number): void {
-    if (this.season !== 'autumn' || this.immune) {
+    if (this.calm || this.season !== 'autumn' || this.immune) {
       this.windForce = 0;
       return;
     }
@@ -223,7 +239,7 @@ export class SeasonSystem {
   }
 
   private updateParticles(time: number): void {
-    if (time < this.nextParticleAt) return;
+    if (this.calm || time < this.nextParticleAt) return;
 
     const season = this.season;
     if (season === 'rainy') {

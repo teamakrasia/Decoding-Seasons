@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BOSS_TUNING } from '@/config/boss';
+import { bossPhaseForSeason } from '@/config/bossBackdrop';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { HARDCORE } from '@/config/hardcore';
 import { TUNING } from '@/config/physics';
@@ -8,6 +9,7 @@ import { SEASON_LABEL } from '@/config/seasons';
 import { resolveTheme } from '@/config/theme';
 import { Ambience } from '@/core/ambience';
 import { createBackground } from '@/core/background';
+import { BossBackdrop } from '@/core/bossBackdrop';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
@@ -25,7 +27,7 @@ import { Projectile } from '@/entities/Projectile';
 import { SeasonPickup } from '@/entities/SeasonPickup';
 import type { Spring } from '@/entities/Spring';
 import { hardcore } from '@/systems/Hardcore';
-import { createRunSeed, getLevel, nextSelectableLevel, resolveRunLevel } from '@/levels/worlds';
+import { createRunSeed, getLevel, isBossLevel, nextSelectableLevel, resolveRunLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { bindKeyOnce, input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
@@ -65,6 +67,8 @@ export class GameScene extends Phaser.Scene {
   player!: Player;
   levelDef!: LevelDef;
   seasonSystem!: SeasonSystem;
+  /** Painted boss arena backdrop (boss levels only; absent if its art failed to load). */
+  bossBackdrop?: BossBackdrop;
   runSeed = 0;
 
   private finished = false;
@@ -103,6 +107,7 @@ export class GameScene extends Phaser.Scene {
     this.shieldRing = undefined;
     this.activePowerUps.clear();
     this.platformPrev.clear();
+    this.bossBackdrop = undefined;
     // Do not unconditionally reset per-level state here - callers
     // (LevelSelect, Result.startNext/retry, Title.startNewGame, Pause.restart)
     // already call startRun/startLevel. On death restart (scene.restart) we
@@ -133,7 +138,20 @@ export class GameScene extends Phaser.Scene {
     // Camera first: the ambient overlays and screen-space effects below need
     // the final zoom in order to fill the viewport correctly.
     this.setupCamera();
-    this.background = createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+    // Boss arenas use the painted Boss section backdrop ("The Error") when its
+    // art loaded; any other level keeps the painted/procedural backdrop.
+    if (isBossLevel(def)) {
+      this.bossBackdrop = BossBackdrop.create(
+        this,
+        bossPhaseForSeason(def.season),
+        this.level.goal,
+      );
+    }
+    if (this.bossBackdrop) {
+      this.background = [];
+    } else {
+      this.background = createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+    }
     this.ambience = new Ambience(this, theme);
 
     this.boss = this.groups.enemies
@@ -198,6 +216,8 @@ export class GameScene extends Phaser.Scene {
       this.shieldRing?.destroy();
       this.ambience?.destroy();
       this.ambience = undefined;
+      this.bossBackdrop?.destroy();
+      this.bossBackdrop = undefined;
     });
   }
 
@@ -266,12 +286,16 @@ export class GameScene extends Phaser.Scene {
 
       // Screen-space art is sized from the viewport, so rebuild it for the new
       // aspect ratio instead of stretching stale rectangles.
-      for (const object of this.background) object.destroy();
-      this.background = createBackground(
-        this,
-        resolveTheme(this.levelDef.theme),
-        this.level.widthPx,
-      );
+      if (this.bossBackdrop) {
+        this.bossBackdrop.relayout();
+      } else {
+        for (const object of this.background) object.destroy();
+        this.background = createBackground(
+          this,
+          resolveTheme(this.levelDef.theme),
+          this.level.widthPx,
+        );
+      }
       this.ambience?.destroy();
       this.ambience = new Ambience(this, resolveTheme(this.levelDef.theme));
       this.seasonSystem?.relayout();
@@ -518,6 +542,7 @@ export class GameScene extends Phaser.Scene {
 
   private flipBossSeason(season: Season): void {
     this.seasonSystem.set(season);
+    this.bossBackdrop?.setPhase(bossPhaseForSeason(season));
     this.toast(`THE ERROR corrupted the weather: ${SEASON_LABEL[season]}`);
     gameState.addScore(100);
   }
@@ -696,7 +721,16 @@ export class GameScene extends Phaser.Scene {
   onBossDefeated(): void {
     if (this.finished) return;
     const goal = this.level.goal as Goal | undefined;
-    goal?.activate();
+    if (this.bossBackdrop) {
+      // The victory art reveals a carved exit portal in the chamber. Keep the
+      // exit collider where it was, hide the generic flag so two exits never
+      // show at once, and let the corrupted weather clear.
+      goal?.activateSilently();
+      this.bossBackdrop.setPhase('victory');
+      this.seasonSystem?.clearWeather();
+    } else {
+      goal?.activate();
+    }
     // Clear any thrown nulls still in the air so the victory run is clean.
     for (const child of [...this.groups.projectiles.getChildren()]) {
       (child as BossProjectile).poof();

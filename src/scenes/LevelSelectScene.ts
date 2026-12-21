@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SCENES } from '@/config/game';
+import { BOSS_COVER_CARD } from '@/config/backdrops';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
 import { hardcore } from '@/systems/Hardcore';
@@ -442,9 +443,8 @@ export class LevelSelectScene extends Phaser.Scene {
 
     const previewY = -cardH / 2 + previewH / 2;
     const art = this.add
-      .image(0, previewY, boss ? 'card-rainy' : CARD_TEXTURE[season])
+      .image(0, previewY, boss ? BOSS_COVER_CARD.texture : CARD_TEXTURE[season])
       .setDisplaySize(cardW - 4 * u, previewH - 4 * u);
-    if (boss) art.setTint(0x9d8ad6);
     if (!unlocked) art.setTint(0x73818c).setAlpha(0.8);
 
     const footerY = cardH / 2 - footerH;

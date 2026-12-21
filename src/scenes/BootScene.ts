@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { WORLD1_BACKDROPS } from '@/config/backdrops';
+import { BOSS_COVER_CARD, WORLD1_BACKDROPS } from '@/config/backdrops';
+import { bossBackdropAssets } from '@/config/bossBackdrop';
 import { SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
 import { registerAnimations } from '@/core/animations';
@@ -50,11 +51,19 @@ export class PreloadScene extends Phaser.Scene {
       if (art.sun) this.load.image(art.sun.texture, art.sun.path);
     }
 
+    // World 2 boss arena art ("The Error"): the twilight chamber and one
+    // weather/focal pair per phase, all exported locally from the Figma Boss
+    // section. Loaded once here so phase flips never decode or upload mid-fight.
+    for (const art of bossBackdropAssets()) {
+      this.load.image(art.texture, art.path);
+    }
+
     this.load.image('card-spring', 'cards/spring.png');
     this.load.image('card-summer', 'cards/summer.png');
     this.load.image('card-rainy', 'cards/rainy.png');
     this.load.image('card-autumn', 'cards/autumn.png');
     this.load.image('card-winter', 'cards/winter.png');
+    this.load.image(BOSS_COVER_CARD.texture, BOSS_COVER_CARD.path);
     this.load.image('ui-panel', 'ui/panel.png');
 
     // Music (SFX are synthesized in code so no extra files are required).
@@ -118,6 +127,11 @@ export class PreloadScene extends Phaser.Scene {
       for (const key of [art.texture, art.clouds.texture, art.sun?.texture]) {
         if (key) this.textures.get(key)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
       }
+    }
+    // Boss arena layers are smooth painted art too (scaled cover-fit and
+    // cross-faded between phases), so keep them bilinear as well.
+    for (const art of bossBackdropAssets()) {
+      this.textures.get(art.texture)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
 
     // Animations are registered *after* preload, so a custom hero sheet is

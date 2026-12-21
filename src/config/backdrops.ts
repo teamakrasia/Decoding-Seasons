@@ -74,3 +74,13 @@ export const WORLD1_BACKDROPS: Record<Season, BackdropArt> = {
     clouds: { texture: 'bg-world1-winter-clouds', path: 'backgrounds/world1/winter-clouds.png' },
   },
 };
+
+/**
+ * World 2 (`The Error`) cover art for the level-select carousel: the twilight
+ * boss arena with the boss silhouette, exported from the Figma cover component
+ * (`41:2019`) at 550x280 like the seasonal cards.
+ */
+export const BOSS_COVER_CARD = {
+  texture: 'card-error',
+  path: 'cards/the-error.png',
+} as const;
