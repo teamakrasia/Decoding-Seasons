@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BOSS_COVER_CARD, WORLD1_BACKDROPS } from '@/config/backdrops';
+import { BOSS_COVER_CARD, WORLD1_BACKDROPS, WORLD2_MENU_BACKDROP } from '@/config/backdrops';
 import { bossBackdropAssets } from '@/config/bossBackdrop';
 import { SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
@@ -57,6 +57,10 @@ export class PreloadScene extends Phaser.Scene {
     for (const art of bossBackdropAssets()) {
       this.load.image(art.texture, art.path);
     }
+
+    // World 2 level-select backdrop: painted twilight menu scene with the
+    // drifting cloud layer composited over it.
+    this.load.image(WORLD2_MENU_BACKDROP.texture, WORLD2_MENU_BACKDROP.path);
 
     this.load.image('card-spring', 'cards/spring.png');
     this.load.image('card-summer', 'cards/summer.png');
@@ -133,6 +137,10 @@ export class PreloadScene extends Phaser.Scene {
     for (const art of bossBackdropAssets()) {
       this.textures.get(art.texture)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
+    // World 2 level-select backdrop is cover-fit painted art; keep it smooth.
+    this.textures
+      .get(WORLD2_MENU_BACKDROP.texture)
+      ?.setFilter(Phaser.Textures.FilterMode.LINEAR);
 
     // Animations are registered *after* preload, so a custom hero sheet is
     // guaranteed to exist when the animation frames are resolved.

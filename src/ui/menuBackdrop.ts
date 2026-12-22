@@ -9,6 +9,13 @@ interface DriftingCloud {
   width: number;
 }
 
+/** Cover-fit painted backdrop with drifting clouds tinted to match its art. */
+export interface ImageBackdrop {
+  texture: string;
+  cloud: number;
+  cloudShade: number;
+}
+
 interface BackdropPalette {
   skyTop: number;
   skyMid: number;
@@ -102,6 +109,11 @@ function paletteForTheme(theme?: Theme): BackdropPalette {
  * match the finished level's theme (so the result screen shows the same
  * backdrop as the level just played). Falls back to the spring menu palette.
  *
+ * When `imageBackdrop` is supplied the painted image is drawn cover-fit in
+ * place of the sky, sun, ridges and ground, and only the drifting cloud layer
+ * is overlaid, tinted with the backdrop's own cloud colours — used for the
+ * World 2 level-select screen.
+ *
  * Build one per scene layout, destroy it before rebuilding on resize.
  */
 export class MenuBackdrop {
@@ -111,19 +123,34 @@ export class MenuBackdrop {
   private readonly clouds: DriftingCloud[] = [];
   private readonly u: number;
   private readonly palette: BackdropPalette;
+  private readonly imageBackdrop?: ImageBackdrop;
   private destroyed = false;
 
-  constructor(scene: Phaser.Scene, w: number, h: number, theme?: Theme) {
+  constructor(
+    scene: Phaser.Scene,
+    w: number,
+    h: number,
+    theme?: Theme,
+    imageBackdrop?: ImageBackdrop,
+  ) {
     this.scene = scene;
     this.w = w;
     this.h = h;
     this.u = uiScale(w, h);
-    this.palette = paletteForTheme(theme);
+    const palette = paletteForTheme(theme);
+    this.palette = imageBackdrop
+      ? { ...palette, cloud: imageBackdrop.cloud, cloudShade: imageBackdrop.cloudShade }
+      : palette;
+    this.imageBackdrop = imageBackdrop;
 
-    this.drawSky();
-    this.drawSun();
+    if (imageBackdrop) {
+      this.drawImage();
+    } else {
+      this.drawSky();
+      this.drawSun();
+      this.drawGround();
+    }
     this.createClouds();
-    this.drawGround();
 
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.tick, this);
   }
@@ -146,6 +173,16 @@ export class MenuBackdrop {
         this.resetCloud(cloud);
       }
     }
+  }
+
+  private drawImage(): void {
+    const image = this.scene.add
+      .image(this.w / 2, this.h / 2, this.imageBackdrop!.texture)
+      .setOrigin(0.5)
+      .setDepth(0);
+    // Cover-fit the viewport without stretching the artwork.
+    const scale = Math.max(this.w / image.width, this.h / image.height);
+    image.setScale(scale);
   }
 
   private drawSky(): void {

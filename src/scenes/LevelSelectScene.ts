@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { SCENES } from '@/config/game';
-import { BOSS_COVER_CARD } from '@/config/backdrops';
+import { BOSS_COVER_CARD, WORLD2_MENU_BACKDROP } from '@/config/backdrops';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
 import { hardcore } from '@/systems/Hardcore';
@@ -111,7 +111,13 @@ export class LevelSelectScene extends Phaser.Scene {
     this.cards = [];
     this.hardcoreText = undefined;
 
-    this.backdrop = new MenuBackdrop(this, w, h);
+    this.backdrop = new MenuBackdrop(
+      this,
+      w,
+      h,
+      undefined,
+      this.worldId === 2 ? WORLD2_MENU_BACKDROP : undefined,
+    );
     unlockAudio(this);
     playMusic(this, MUSIC.level, 0.32);
     this.input.once('pointerdown', () => unlockAudio(this));

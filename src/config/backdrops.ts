@@ -84,3 +84,16 @@ export const BOSS_COVER_CARD = {
   texture: 'card-error',
   path: 'cards/the-error.png',
 } as const;
+
+/**
+ * World 2 (`The Error`) level-select backdrop: the twilight menu art from the
+ * Figma "The Error · Twilight backdrop" frame (`56:795`), with the drifting
+ * cloud layer tinted to tones sampled from that artwork so it belongs to the
+ * twilight palette instead of the spring menu's white clouds.
+ */
+export const WORLD2_MENU_BACKDROP = {
+  texture: 'bg-world2-menu',
+  path: 'backgrounds/world2/menu.png',
+  cloud: 0xc1848f,
+  cloudShade: 0x94637e,
+} as const;
