@@ -14,7 +14,7 @@
                    "^":  "spike",
                    "S":  "spring"
                },
-    "hint":  "Boss arena: stomp The Error while it is stunned. Each lost HP changes the weather.",
+    "hint":  "Boss arena: stomp The Error while it is stunned. Each lost HP cycles a season; at 1 HP all five mix.",
     "map":  [
                 "##............................................##",
                 "##............................................##",

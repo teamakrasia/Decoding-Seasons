@@ -98,6 +98,22 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
   expect(unlocked.ids).toHaveLength(6);
   expect(unlocked.cards).toBe(5);
 
+  const pagerLabels = () =>
+    page.evaluate(() => {
+      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const scene = game.scene.getScene('LevelSelect');
+      const labels: string[] = [];
+      const visit = (objects: any[]): void => {
+        for (const object of objects) {
+          if (typeof object?.text === 'string' && object.text) labels.push(object.text);
+          if (Array.isArray(object?.list)) visit(object.list);
+        }
+      };
+      visit(scene?.children?.list ?? []);
+      return labels.filter((label) => /prev|next/i.test(label));
+    });
+  expect(await pagerLabels()).toHaveLength(2);
+
   // World 2 only exposes The Error, never the internal test arenas.
   await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(300);
@@ -113,6 +129,8 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
   expect(worldTwo.cards).toBe(1);
   expect(worldTwo.ids).toEqual(['2-1']);
   expect(worldTwo.names).toEqual(['The Error']);
+  // A single-level world has nothing to page through.
+  expect(await pagerLabels()).toEqual([]);
 
   await page.keyboard.press('ArrowUp');
   await page.waitForTimeout(300);
@@ -123,9 +141,7 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     const scene = game.scene.getScene('Game');
     const hud = game.scene.getScene('Hud');
-    const bottle = scene.groups.coins
-      .getChildren()
-      .find((coin: any) => coin.drink === 'bottle');
+    const bottle = scene.groups.coins.getChildren().find((coin: any) => coin.drink === 'bottle');
     return {
       water: scene.seasonSystem.water,
       meterWidth: hud.meterFill.width,
@@ -141,9 +157,7 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
   await page.evaluate(() => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     const scene = game.scene.getScene('Game');
-    const bottle = scene.groups.coins
-      .getChildren()
-      .find((coin: any) => coin.drink === 'bottle');
+    const bottle = scene.groups.coins.getChildren().find((coin: any) => coin.drink === 'bottle');
     scene.player.body.reset(bottle.x, bottle.y);
   });
   await page.waitForTimeout(250);
@@ -159,7 +173,11 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     const scene = game.scene.getScene('Game');
     const powerup = scene.groups.powerups.getChildren()[0] as any;
-    return { found: Boolean(powerup), kind: powerup?.kind ?? null, total: scene.groups.powerups.getChildren().length };
+    return {
+      found: Boolean(powerup),
+      kind: powerup?.kind ?? null,
+      total: scene.groups.powerups.getChildren().length,
+    };
   });
   expect(powerupBefore.found).toBe(true);
   expect(powerupBefore.total).toBeGreaterThan(0);
@@ -167,7 +185,9 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
   await page.evaluate((kind: string) => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     const scene = game.scene.getScene('Game');
-    const powerup = scene.groups.powerups.getChildren().find((item: any) => item.kind === kind) ?? scene.groups.powerups.getChildren()[0];
+    const powerup =
+      scene.groups.powerups.getChildren().find((item: any) => item.kind === kind) ??
+      scene.groups.powerups.getChildren()[0];
     scene.player.body.reset(powerup.x, powerup.y);
   }, powerupBefore.kind);
   await page.waitForTimeout(250);
@@ -183,13 +203,16 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
   }, powerupBefore.kind);
   // Powerup should have been collected (either active-timed, shielded, or consumed).
   expect(
-    powerupAfter.active || powerupAfter.immune || powerupAfter.shield || powerupAfter.remaining < powerupBefore.total,
+    powerupAfter.active ||
+      powerupAfter.immune ||
+      powerupAfter.shield ||
+      powerupAfter.remaining < powerupBefore.total,
   ).toBe(true);
 
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('the boss takes three stunned stomps and unlocks hardcore', async ({ page }) => {
+test('the boss takes six stunned stomps and unlocks hardcore', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page);
   await startLevel(page, '2-1');
@@ -197,13 +220,22 @@ test('the boss takes three stunned stomps and unlocks hardcore', async ({ page }
   await page.evaluate(() => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     const scene = game.scene.getScene('Game');
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       scene.boss.mode = 'stunned';
       scene.boss.tryStomp();
     }
   });
 
-  await page.waitForTimeout(900);
+  // The defeat tween holds the mixed-weather finale before the exit opens.
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const scene = game.scene.getScene('Game');
+      return Boolean(scene.level.goal?.body?.enable);
+    },
+    null,
+    { timeout: 5000 },
+  );
   const afterBoss = await page.evaluate(() => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     const scene = game.scene.getScene('Game');

@@ -1,6 +1,8 @@
+import type { BossWeatherPhase } from '@/config/bossBackdrop';
+
 export const BOSS_TUNING = {
   name: 'THE ERROR',
-  hp: 3,
+  hp: 6,
   patrolSpeed: 48,
   /** How long the boss attacks before it becomes vulnerable. */
   attackMs: 2600,
@@ -16,8 +18,21 @@ export const BOSS_TUNING = {
   finalPhaseShots: 3,
   /** Half-angle between projectiles in a fan, in degrees. */
   spreadDegrees: 9,
-  /** Seasons the boss flips through as it loses HP (one per hit). */
-  phases: ['autumn', 'winter', 'rainy'] as const,
-  /** Faster projectiles in the last phase. */
+  /**
+   * Weather applied after each non-lethal hit (5 HP down to 1 HP). The arena
+   * opens in Summer from the level definition, then cycles the remaining
+   * seasons and ends with all five mixed for the final 1 HP phase. The killing
+   * blow leaves the mixed weather playing through the defeat animation.
+   */
+  phases: [
+    'autumn',
+    'winter',
+    'spring',
+    'rainy',
+    'mixed',
+  ] as const satisfies readonly BossWeatherPhase[],
+  /** Faster projectiles in the last phase (1 HP remaining, mixed weather). */
   finalPhaseSpeedMul: 1.25,
+  /** How long the defeat animation plays in the mixed-weather finale. */
+  defeatMs: 2200,
 } as const;

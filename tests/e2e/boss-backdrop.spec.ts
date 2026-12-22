@@ -32,6 +32,7 @@ interface BackdropState {
   layers: LayerInfo[];
   backgroundCount: number;
   season: string | null;
+  mixed: boolean;
   overlay: boolean;
   calm: boolean;
   windForce: number;
@@ -130,6 +131,7 @@ async function backdropState(page: Page): Promise<BackdropState> {
       layers,
       backgroundCount: scene.background?.length ?? 0,
       season: scene.seasonSystem?.season ?? null,
+      mixed: Boolean(scene.seasonSystem?.mixed),
       overlay: Boolean(scene.seasonSystem?.overlay),
       calm: Boolean(scene.seasonSystem?.calm),
       windForce: scene.seasonSystem?.windForce ?? 0,
@@ -251,9 +253,9 @@ async function waitForPhaseFade(page: Page, phase: string): Promise<BackdropStat
  * phase-flip side effect. The overlap-driven stomp path is timing-sensitive in
  * headless runs; this exercises the same stomp + backdrop wiring deterministically.
  */
-async function stompToPhase(page: Page, hpAfter: number, phase: string): Promise<void> {
+async function stompToPhase(page: Page, hpAfter: number, phase?: string): Promise<void> {
   await page.evaluate(
-    ({ nextHp, nextPhase }) => {
+    ({ nextPhase }) => {
       const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
       const scene = game.scene.getScene('Game');
       const boss = scene.boss;
@@ -261,7 +263,9 @@ async function stompToPhase(page: Page, hpAfter: number, phase: string): Promise
       boss.modeUntil = scene.time.now + 5000;
       boss.setVelocityX(0);
       const did = boss.tryStomp();
-      if (did) scene.flipBossSeason(nextPhase);
+      // Non-lethal hits flip weather; the killing blow leaves the current
+      // (mixed) weather running through the defeat tween.
+      if (did && nextPhase) scene.flipBossWeather(nextPhase);
       // Keep the test stable across the phase sequence.
       scene.seasonSystem.setImmune(Number.MAX_SAFE_INTEGER);
       scene.seasonSystem.water = 1;
@@ -269,24 +273,24 @@ async function stompToPhase(page: Page, hpAfter: number, phase: string): Promise
       if (scene.boss?.active) {
         scene.boss.nextShotAt = Number.MAX_SAFE_INTEGER;
       }
-      return { did, hp: scene.boss?.hp ?? 0, nextHp };
+      return { did, hp: scene.boss?.hp ?? 0 };
     },
-    { nextHp: hpAfter, nextPhase: phase },
+    { nextPhase: phase },
   );
 
   await page.waitForFunction(
     ({ hp, expected }) => {
       const scene = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__.scene.getScene('Game');
       const hpOk = !scene.boss || !scene.boss.active || scene.boss.hp <= hp;
-      const phaseOk = scene?.bossBackdrop?.phase === expected;
+      const phaseOk = !expected || scene?.bossBackdrop?.phase === expected;
       return hpOk && phaseOk;
     },
-    { hp: hpAfter, expected: phase },
+    { hp: hpAfter, expected: phase ?? null },
     { timeout: 5000 },
   );
 }
 
-test('boss arena plays summer, autumn, winter, rainy, then reveals the victory portal', async ({
+test('boss arena cycles every season, enters mixed at 1 HP, then reveals the victory portal', async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -310,30 +314,53 @@ test('boss arena plays summer, autumn, winter, rainy, then reveals the victory p
   expect(summer.overlay).toBe(true);
   expect(summer.goalVisible).toBe(false);
   expect(summer.goalEnabled).toBe(false);
+  expect(summer.bossHp).toBe(6);
 
   for (const { after, phase } of [
-    { after: 2, phase: 'autumn' },
-    { after: 1, phase: 'winter' },
+    { after: 5, phase: 'autumn' },
+    { after: 4, phase: 'winter' },
+    { after: 3, phase: 'spring' },
+    { after: 2, phase: 'rainy' },
   ] as const) {
     await stompToPhase(page, after, phase);
     const arrived = await backdropState(page);
     // Previous weather/focal art is destroyed, never left stacked.
     expectBackdrop(arrived, phase);
     expect(arrived.season).toBe(phase);
+    expect(arrived.mixed).toBe(false);
+    expect(arrived.bossHp).toBe(after);
 
     const settled = await waitForPhaseFade(page, phase);
     expectBackdrop(settled, phase);
   }
 
-  // The killing blow flips to rainy for the boss's defeat animation, then the
-  // finale (680ms tween) clears corrupted weather and reveals the exit portal.
-  await stompToPhase(page, 0, 'rainy');
-  const rainy = await backdropState(page);
-  // Rainy is brief before the defeat tween completes; accept either phase.
-  expect(['rainy', 'victory']).toContain(rainy.phase);
-  if (rainy.phase === 'rainy') {
-    expectBackdrop(rainy, 'rainy');
-    expect(rainy.season).toBe('rainy');
+  // Fifth hit: at 1 HP all five seasons break loose. Mixed is a real playable
+  // final phase, not just a flash during the death animation.
+  await stompToPhase(page, 1, 'mixed');
+  const mixedArrived = await backdropState(page);
+  expectBackdrop(mixedArrived, 'mixed');
+  expect(mixedArrived.season).toBe('rainy');
+  expect(mixedArrived.mixed).toBe(true);
+  expect(mixedArrived.overlay).toBe(true);
+  expect(mixedArrived.bossHp).toBe(1);
+  const mixedSettled = await waitForPhaseFade(page, 'mixed');
+  expectBackdrop(mixedSettled, 'mixed');
+
+  // It stays mixed while the boss is still alive at 1 HP.
+  await page.waitForTimeout(500);
+  const mixedHeld = await backdropState(page);
+  expect(mixedHeld.phase).toBe('mixed');
+  expect(mixedHeld.bossHp).toBe(1);
+  expect(mixedHeld.mixed).toBe(true);
+
+  // The killing blow does not swap weather; mixed remains through the defeat
+  // tween before the exit portal is revealed.
+  await stompToPhase(page, 0);
+  const dying = await backdropState(page);
+  expect(['mixed', 'victory']).toContain(dying.phase);
+  if (dying.phase === 'mixed') {
+    expectBackdrop(dying, 'mixed');
+    expect(dying.mixed).toBe(true);
   }
 
   const victory = await waitForPhase(page, 'victory');
@@ -451,7 +478,9 @@ test('level select uses the Error cover art only on the boss card', async ({ pag
           const container = card.container;
           const art = container.list.find(
             (object: any) =>
-              object.texture && typeof object.texture.key === 'string' && object.texture.key.startsWith('card-'),
+              object.texture &&
+              typeof object.texture.key === 'string' &&
+              object.texture.key.startsWith('card-'),
           );
           const locked = container.list.some((object: any) => object.text === 'LOCKED');
           return {

@@ -11,6 +11,7 @@ import {
 } from '@/config/bossBackdrop';
 import { BOSS_COVER_CARD } from '@/config/backdrops';
 import { BOSS_TUNING } from '@/config/boss';
+import { SEASON_ORDER } from '@/config/seasons';
 
 function pngSize(path: string): { width: number; height: number } {
   const file = readFileSync(path);
@@ -19,7 +20,7 @@ function pngSize(path: string): { width: number; height: number } {
 
 describe('boss arena backdrop config', () => {
   it('maps level seasons onto the boss phases', () => {
-    expect(bossPhaseForSeason('spring')).toBe('summer');
+    expect(bossPhaseForSeason('spring')).toBe('spring');
     expect(bossPhaseForSeason('summer')).toBe('summer');
     expect(bossPhaseForSeason(undefined)).toBe('summer');
     expect(bossPhaseForSeason('autumn')).toBe('autumn');
@@ -31,9 +32,19 @@ describe('boss arena backdrop config', () => {
     expect(Object.keys(BOSS_BACKDROP.phases).sort()).toEqual([...BOSS_PHASES].sort());
     expect(BOSS_PHASES[0]).toBe('summer');
     expect(BOSS_PHASES[BOSS_PHASES.length - 1]).toBe('victory');
-    for (const season of BOSS_TUNING.phases) {
-      expect(bossPhaseForSeason(season)).toBe(season as BossPhase);
+    for (const phase of BOSS_TUNING.phases) {
+      expect(BOSS_PHASES).toContain(phase as BossPhase);
     }
+  });
+
+  it('gives the boss six HP states: opening summer, every season once, then mixed', () => {
+    expect(BOSS_TUNING.hp).toBe(6);
+    expect(BOSS_TUNING.phases).toHaveLength(BOSS_TUNING.hp - 1);
+    expect(BOSS_TUNING.phases).toEqual(['autumn', 'winter', 'spring', 'rainy', 'mixed']);
+    const opening = bossPhaseForSeason('summer');
+    const seasons = BOSS_TUNING.phases.filter((phase) => phase !== 'mixed');
+    expect(new Set([opening, ...seasons])).toEqual(new Set(SEASON_ORDER));
+    expect(BOSS_TUNING.phases[BOSS_TUNING.phases.length - 1]).toBe('mixed');
   });
 
   it('gives every layer a unique texture key', () => {

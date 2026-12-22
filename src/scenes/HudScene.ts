@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { BOSS_TUNING } from '@/config/boss';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { POWERUP_ICON, POWERUP_LABEL } from '@/config/powerups';
 import { SEASON_ICON, SEASON_LABEL } from '@/config/seasons';
@@ -11,7 +12,7 @@ import { input } from '@/systems/InputManager';
 import { fullscreenReservedWidth } from '@/systems/MobileShell';
 import { isTouchAvailable, readSafeAreaInsets } from '@/systems/device';
 import { TouchControls } from '@/ui/TouchControls';
-import type { ActivePowerUp, LevelDef, Season } from '@/types';
+import type { ActivePowerUp, LevelDef, WeatherState } from '@/types';
 
 type MeterKind = 'none' | 'water' | 'freeze';
 
@@ -54,7 +55,7 @@ export class HudScene extends Phaser.Scene {
   /** Debounce timer for the heavy viewport rebuild triggered on resize. */
   private resizeTimer = 0;
 
-  private season: Season = 'spring';
+  private season: WeatherState = 'spring';
   private meter: { kind: MeterKind; label: string; value: number } = {
     kind: 'none',
     label: '',
@@ -412,13 +413,13 @@ export class HudScene extends Phaser.Scene {
     this.refreshStats();
   }
 
-  private setSeasonLabel(season: Season): void {
+  private setSeasonLabel(season: WeatherState): void {
     if (!this.seasonText) return;
     this.seasonText.setText(`${SEASON_ICON[season]} ${SEASON_LABEL[season]}`);
   }
 
   private setMeter(
-    season: Season,
+    season: WeatherState,
     kind: MeterKind,
     label: string,
     value: number,
@@ -465,7 +466,7 @@ export class HudScene extends Phaser.Scene {
     this.bossFill.setSize(256 * Phaser.Math.Clamp(hp / max, 0, 1), this.bossFill.height);
 
     if (hp <= 0) {
-      this.time.delayedCall(900, () => {
+      this.time.delayedCall(BOSS_TUNING.defeatMs, () => {
         this.bossText.setVisible(false);
         this.bossBar.setVisible(false);
         this.bossFill.setVisible(false);

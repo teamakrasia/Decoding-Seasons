@@ -11,6 +11,9 @@ export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring';
 /** The five broken seasons the hero repairs, one world at a time. */
 export type Season = 'spring' | 'summer' | 'rainy' | 'autumn' | 'winter';
 
+/** Display state for the weather system: one season, or all five at once. */
+export type WeatherState = Season | 'mixed';
+
 export type PowerUpKind = 'pepper' | 'doublejump' | 'shield' | 'magnet' | 'health';
 
 export interface ActivePowerUp {
@@ -137,9 +140,9 @@ export interface GameEvents {
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
-  'season:changed': { season: Season; label: string };
+  'season:changed': { season: WeatherState; label: string };
   'season:meter': {
-    season: Season;
+    season: WeatherState;
     kind: 'none' | 'water' | 'freeze';
     label: string;
     value: number;

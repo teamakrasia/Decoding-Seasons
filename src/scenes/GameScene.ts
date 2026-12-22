@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BOSS_TUNING } from '@/config/boss';
 import { bossPhaseForSeason } from '@/config/bossBackdrop';
+import type { BossWeatherPhase } from '@/config/bossBackdrop';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { HARDCORE } from '@/config/hardcore';
 import { TUNING } from '@/config/physics';
@@ -34,7 +35,7 @@ import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { SeasonSystem } from '@/systems/SeasonSystem';
 import { TuningPanel } from '@/ui/TuningPanel';
-import type { LevelDef, PowerUpKind, RunResult, Season } from '@/types';
+import type { LevelDef, PowerUpKind, RunResult } from '@/types';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
@@ -419,9 +420,12 @@ export class GameScene extends Phaser.Scene {
         gameState.addScore(150);
         this.burst(enemy.x, enemy.y, 0x9a6cff, 10);
         playSfx(this, 'boss-hit');
-        // Index with the hit that just landed, not the HP that remains.
-        const phase = BOSS_TUNING.phases[boss.maxHp - boss.hp - 1];
-        if (phase) this.flipBossSeason(phase);
+        // Non-lethal hits map 5 HP -> 1 HP onto the five phases. The killing
+        // blow leaves the final mixed weather running through the defeat tween.
+        if (boss.hp > 0) {
+          const phase = BOSS_TUNING.phases[boss.maxHp - boss.hp - 1];
+          if (phase) this.flipBossWeather(phase);
+        }
         return;
       }
       if (stomping) {
@@ -540,10 +544,17 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private flipBossSeason(season: Season): void {
-    this.seasonSystem.set(season);
-    this.bossBackdrop?.setPhase(bossPhaseForSeason(season));
-    this.toast(`THE ERROR corrupted the weather: ${SEASON_LABEL[season]}`);
+  /** Apply the weather phase triggered by a boss hit (a season, or all five). */
+  private flipBossWeather(phase: BossWeatherPhase): void {
+    if (phase === 'mixed') {
+      this.seasonSystem.setMixed();
+      this.bossBackdrop?.setPhase('mixed');
+      this.toast('THE ERROR broke all five seasons loose!');
+    } else {
+      this.seasonSystem.set(phase);
+      this.bossBackdrop?.setPhase(phase);
+      this.toast(`THE ERROR corrupted the weather: ${SEASON_LABEL[phase]}`);
+    }
     gameState.addScore(100);
   }
 

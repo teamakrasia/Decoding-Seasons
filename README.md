@@ -43,7 +43,7 @@ A six-level 2D platformer about a codebase whose weather broke, built with Phase
 
 - **Six levels across two worlds:** five seasonal stages and one boss arena.
 - **Seasonal hazards:** water loss, slippery ground, wind gusts, and freezing, each with its own counterplay.
-- **Boss fight:** The Error has three hit points, a stun window, projectiles, and weather phases.
+- **Boss fight:** The Error has six hit points, a stun window, projectiles, and weather phases that cycle all five seasons before a mixed-weather finale.
 - **Power-ups:** hotfix/pepper, double jump, shield, magnet, health, water bottles, and coffee.
 - **Enemy variety:** walkers, chasers, jumpers, shooters, and a boss.
 - **Procedural layouts:** non-boss levels are rebuilt from a seed at runtime; the boss arena stays fixed.
@@ -64,7 +64,7 @@ A six-level 2D platformer about a codebase whose weather broke, built with Phase
 | `1-3` | Rainy | Rainy | Slippery ground, spike sections, and a shield. |
 | `1-4` | Autumn | Autumn | Wind gusts, shield, magnet, and pepper. |
 | `1-5` | Winter | Winter | Freeze meter, coffee, and double jump. |
-| `2-1` | The Error | Summer → Rainy → Autumn | Boss arena. Three HP, weather flips, hidden exit. |
+| `2-1` | The Error | Summer → Autumn → Winter → Spring → Rainy → Mixed | Boss arena. Six HP, seasonal weather flips, hidden exit. |
 
 World names come from `src/levels/worlds.ts`:
 
@@ -105,7 +105,7 @@ Every 25 coins grants one extra life outside hardcore.
 - **Chaser:** follows the player but stops at walls and ledges.
 - **Jumper:** waits, then hops toward the player on a cooldown.
 - **Shooter:** fires aimed projectiles; the `mobile` variant patrols while shooting.
-- **The Error:** three HP. It patrols and throws `null` / `NaN` projectiles, then stuns itself. A stomp only deals damage while it is stunned. Each lost HP changes the arena weather. The final phase fires faster. Defeating it opens the hidden exit.
+- **The Error:** six HP. It patrols and throws `null` / `NaN` projectiles, then stuns itself. A stomp only deals damage while it is stunned. The arena opens in summer, then each hit cycles the weather through autumn, winter, spring and rainy; at 1 HP all five seasons mix for the final phase, which fires faster and persists through the defeat sequence. Defeating it opens the hidden exit.
 
 ### Progression and modes
 

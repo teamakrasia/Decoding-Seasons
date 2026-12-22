@@ -1,4 +1,4 @@
-import type { Season } from '@/types';
+import type { Season, WeatherState } from '@/types';
 
 /**
  * Every seasonal number lives here so the game can be re-tuned in one place.
@@ -62,22 +62,34 @@ export const SEASON_TUNING = {
     tint: 0x7ef2d0,
     tintAlpha: 0.03,
   },
+
+  /** The Error's finale: every seasonal hazard at once. */
+  mixed: {
+    /** Product of the summer, rainy and winter movement multipliers. */
+    speedMul: 0.92 * 0.96 * 0.88,
+    tint: 0x9b7bff,
+    tintAlpha: 0.07,
+    /** Interval (ms) between particles while cycling all five weather styles. */
+    particleMs: 24,
+  },
 } as const;
 
-export const SEASON_LABEL: Record<Season, string> = {
+export const SEASON_LABEL: Record<WeatherState, string> = {
   spring: 'SPRING',
   summer: 'SUMMER',
   rainy: 'RAINY',
   autumn: 'AUTUMN',
   winter: 'WINTER',
+  mixed: 'ALL SEASONS',
 };
 
 export const SEASON_ORDER: Season[] = ['spring', 'summer', 'rainy', 'autumn', 'winter'];
 
-export const SEASON_ICON: Record<Season, string> = {
+export const SEASON_ICON: Record<WeatherState, string> = {
   spring: '✿',
   summer: '☀',
   rainy: '☂',
   autumn: '⌁',
   winter: '❄',
+  mixed: '✦',
 };

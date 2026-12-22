@@ -216,11 +216,13 @@ section (`40:768`). All layers are local 1645x922 RGBA PNGs under
 | Sky gradient           | generated canvas (`bg-boss-sky-gradient`) | —        | `BOSS_SKY_STOPS` vertical twilight gradient    |
 | Sky art                | `twilight-sky.png`                      | `41:684`   | Sun, glow and pixel clouds (transparent skies) |
 | Ridgelines             | `twilight-ridgelines.png`               | `41:692`   | Stepped parallax silhouettes                   |
-| Stone chamber          | `chamber.png`                           | `41:714`   | Ceiling, side walls and floor band framing     |
+| Stone chamber          | `chamber.png`                           | `41:714`   | Ceiling and floor band framing (side walls removed) |
+| Spring weather / focal | `weather-spring.png` / `focal-spring.png` | generated from the boss palette | Mint/rose veil, petals and pastel corruption backlight |
 | Summer weather / focal | `weather-summer.png` / `focal-summer.png` | `41:715` / `41:716` | Summer haze and corruption backlight |
 | Autumn weather / focal | `weather-autumn.png` / `focal-autumn.png` | `41:734` / `41:735` | Copper leaves, gusts and focal |
 | Winter weather / focal | `weather-winter.png` / `focal-winter.png` | `41:753` / `41:754` | Cold veil, snow, frost and focal |
 | Rainy weather / focal  | `weather-rainy.png` / `focal-rainy.png` | `41:772` / `41:773` | Storm veil, slanted rain, reflections and focal |
+| Mixed weather / focal | `weather-mixed.png` / `focal-mixed.png` | composite of all five seasonal layers | All-season overload for the boss's final hit |
 | Victory weather / focal | `weather-victory.png` / `focal-victory.png` | `41:791` / `41:792` | Clear warm air and the revealed exit portal |
 
 How it is assembled (`src/core/bossBackdrop.ts`):
@@ -238,9 +240,14 @@ How it is assembled (`src/core/bossBackdrop.ts`):
   scene keeps the procedural `createBackground()` backdrop and the normal goal
   flag flow.
 - Phase mapping: the level's starting season (`summer`) opens on the `summer`
-  art; `BOSS_TUNING.phases` (`autumn`, `winter`, `rainy`) is applied by
-  `GameScene.flipBossSeason()` after each stunned stomp. On defeat
-  `GameScene.onBossDefeated()` switches to `victory` and
+  art; `BOSS_TUNING.phases` (`autumn`, `winter`, `spring`, `rainy`, `mixed`) is
+  applied by `GameScene.flipBossWeather()` after each non-lethal stunned stomp
+  (5 HP down to 1 HP). The arena opens in Summer, then hits land on Autumn,
+  Winter, Spring, Rainy and finally Mixed at 1 HP, so every season appears once
+  before the composite `mixed` layers and `SeasonSystem`'s mixed mode (all
+  particle types, gusts, slippery ground and combined speed) run through the
+  final 1 HP phase. The killing blow leaves Mixed active for the extended defeat
+  tween. On defeat `GameScene.onBossDefeated()` switches to `victory` and
   `SeasonSystem.clearWeather()` removes the seasonal tint overlay, stops
   particle emission, gusts and meter failures while leaving movement modifiers
   and the HUD untouched.

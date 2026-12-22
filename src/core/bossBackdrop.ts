@@ -38,7 +38,8 @@ const LAYER_DEPTH = {
  * section (`40:768`):
  *
  *  - bottom-anchored, cover-scaled camera-space layers so the chamber floor
- *    stays lined up with the level floor and the walls frame the viewport;
+ *    stays lined up with the level floor and the ceiling/floor bands frame the
+ *    viewport;
  *  - twilight sky gradient -> painted sun/clouds -> ridgelines -> stone chamber
  *    -> weather overlay -> encounter focal point;
  *  - `setPhase()` swaps the weather/focal pair (fading the new pair in) as the

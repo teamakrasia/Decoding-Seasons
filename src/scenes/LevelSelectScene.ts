@@ -294,6 +294,7 @@ export class LevelSelectScene extends Phaser.Scene {
     levels: LevelDef[],
     availWidth: number,
   ): void {
+    if (levels.length <= 1) return;
     const textW = 64;
     const gap = 10;
     const btnW = Math.round(
@@ -527,6 +528,7 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private drawDots(centerX: number, y: number, levels: LevelDef[], u: number): void {
+    if (levels.length <= 1) return;
     const radius = 7 * u;
     const gap = 24 * u;
     const total = (levels.length - 1) * gap;
@@ -553,6 +555,7 @@ export class LevelSelectScene extends Phaser.Scene {
     level: LevelDef,
     u: number,
   ): void {
+    if (levels.length <= 1) return;
     const width = 164 * u;
     const height = 44 * u;
     const gap = 120 * u;
@@ -642,7 +645,7 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private moveSelection(delta: number): void {
     const levels = this.getWorldLevels();
-    if (levels.length === 0) return;
+    if (levels.length <= 1) return;
     this.selectedIndex = (this.selectedIndex + delta + levels.length) % levels.length;
     this.build();
   }

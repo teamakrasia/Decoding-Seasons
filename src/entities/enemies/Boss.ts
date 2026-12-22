@@ -159,13 +159,24 @@ export class Boss extends Enemy {
     scene.glitchBurst(this.x, this.y);
     this.scene.cameras.main.shake(320, 0.018);
 
+    // Keep the arena in the all-seasons weather long enough to read before the
+    // exit opens; echo a couple of glitch bursts as the boss breaks apart.
+    for (const delay of [420, 860, 1300, 1740]) {
+      this.scene.time.delayedCall(delay, () => {
+        scene.glitchBurst(
+          this.x + Phaser.Math.Between(-36, 36),
+          this.y + Phaser.Math.Between(-24, 24),
+        );
+      });
+    }
+
     this.scene.tweens.add({
       targets: this,
       alpha: 0,
       scaleX: 1.6,
       scaleY: 0.2,
       angle: 12,
-      duration: 680,
+      duration: BOSS_TUNING.defeatMs,
       onComplete: () => {
         scene.onBossDefeated();
         this.destroy();
