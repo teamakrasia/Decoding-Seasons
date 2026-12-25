@@ -1,0 +1,312 @@
+import Phaser from 'phaser';
+import { SCENES } from '@/config/game';
+import { THEMES } from '@/config/theme';
+import {
+  CUTSCENES,
+  SPEAKERS,
+  type Beat,
+  type CutsceneEffect,
+  type CutsceneId,
+  type Speaker,
+} from '@/content/cutscenes';
+import { bindKeyOnce, input } from '@/systems/InputManager';
+import { fullscreenReservedWidth } from '@/systems/MobileShell';
+import { save } from '@/systems/SaveManager';
+import { isCompactViewport, isTouchFirst, safeAreaBounds } from '@/systems/device';
+import {
+  addCompactCreamPanel,
+  addCreamPanel,
+  compactPanelRim,
+  creamPanelSlice,
+} from '@/ui/CreamPanel';
+import { MenuBackdrop } from '@/ui/menuBackdrop';
+import { MenuButton } from '@/ui/MenuButton';
+import { MENU, MENU_FONT, uiScale } from '@/ui/menuTheme';
+
+export interface CutsceneData {
+  id: CutsceneId;
+  /** Runs once the scene ends or is skipped. */
+  onDone: (from: Phaser.Scene) => void;
+  /** Draw the meadow menu backdrop instead of dimming what is underneath. */
+  backdrop?: boolean;
+}
+
+const TYPE_MS = 18;
+const FLICKER_STEP_MS = 360; // slow enough to stay under three flashes a second
+const FLICKER_SEASONS = ['spring', 'summer', 'rainy', 'autumn', 'winter'] as const;
+const WORDLESS_MS = FLICKER_STEP_MS * FLICKER_SEASONS.length;
+
+export interface PlayCutsceneOptions {
+  /** Play the cutscene even if the player has already seen it (e.g. New Game). */
+  replay?: boolean;
+}
+
+/**
+ * Play a cutscene in place of `from`, unless the player has already seen it,
+ * in which case `onDone` runs straight away. Pass `replay: true` to always play.
+ */
+export function playCutscene(
+  from: Phaser.Scene,
+  id: CutsceneId,
+  onDone: CutsceneData['onDone'],
+  options: PlayCutsceneOptions = {},
+): void {
+  if (!options.replay && save.hasSeen(id)) {
+    onDone(from);
+    return;
+  }
+  from.scene.start(SCENES.CUTSCENE, { id, onDone, backdrop: true } satisfies CutsceneData);
+}
+
+/**
+ * Play an unseen cutscene on top of `from`, which keeps drawing but ignores
+ * keys and taps until the cutscene ends.
+ */
+export function overlayCutscene(from: Phaser.Scene, id: CutsceneId): void {
+  if (save.hasSeen(id)) return;
+  const setInput = (enabled: boolean): void => {
+    from.input.enabled = enabled;
+    if (from.input.keyboard) from.input.keyboard.enabled = enabled;
+  };
+  const release = (): void => {
+    setInput(true);
+    from.scene.stop(SCENES.CUTSCENE);
+  };
+
+  setInput(false);
+  from.events.once(Phaser.Scenes.Events.SHUTDOWN, release);
+  from.scene.launch(SCENES.CUTSCENE, {
+    id,
+    onDone: () => {
+      from.events.off(Phaser.Scenes.Events.SHUTDOWN, release);
+      // Next tick, so the closing key press is not handled a second time.
+      from.time.delayedCall(0, () => setInput(true));
+    },
+  } satisfies CutsceneData);
+}
+
+/**
+ * Small handheld-style dialogue scene: portrait, typewriter box, skip button.
+ * Enter, Space or a tap advances; Esc or Skip ends the whole scene.
+ */
+export class CutsceneScene extends Phaser.Scene {
+  private cutscene!: CutsceneData;
+  private index = 0;
+  private line = '';
+  private shown = 0;
+  private closed = false;
+  private text?: Phaser.GameObjects.Text;
+  private typing?: Phaser.Time.TimerEvent;
+  private wordless?: Phaser.Time.TimerEvent;
+  private flicker?: Phaser.Time.TimerEvent;
+  private backdrop?: MenuBackdrop;
+
+  constructor() {
+    super(SCENES.CUTSCENE);
+  }
+
+  create(data: CutsceneData): void {
+    this.cutscene = data;
+    this.index = 0;
+    this.closed = false;
+    this.scene.bringToTop();
+
+    this.input.on('pointerup', this.handlePointer, this);
+    bindKeyOnce(this.input.keyboard, 'ENTER', () => this.advance());
+    bindKeyOnce(this.input.keyboard, 'SPACE', () => this.advance());
+    bindKeyOnce(this.input.keyboard, 'ESC', () => this.finish());
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.build, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.build, this);
+      this.input.off('pointerup', this.handlePointer, this);
+      this.input.keyboard?.removeAllListeners();
+      this.backdrop?.destroy();
+      this.backdrop = undefined;
+    });
+
+    this.showBeat();
+  }
+
+  private get beats(): Beat[] {
+    return CUTSCENES[this.cutscene.id];
+  }
+
+  private showBeat(): void {
+    const beat = this.beats[this.index];
+    this.typing?.remove();
+    this.wordless?.remove();
+    this.flicker?.remove();
+    this.cameras.main.resetFX();
+
+    this.line = beat.say?.[1] ?? '';
+    this.shown = 0;
+    this.build();
+    this.runEffects(beat.effects ?? []);
+
+    if (!beat.say) {
+      this.wordless = this.time.delayedCall(WORDLESS_MS, () => this.advance());
+      return;
+    }
+    this.typing = this.time.addEvent({
+      delay: TYPE_MS,
+      repeat: this.line.length - 1,
+      callback: () => {
+        this.shown += 1;
+        this.text?.setText(this.line.slice(0, this.shown));
+      },
+    });
+  }
+
+  private advance(): void {
+    if (this.closed) return;
+    if (this.shown < this.line.length) {
+      this.typing?.remove();
+      this.shown = this.line.length;
+      this.text?.setText(this.line);
+      return;
+    }
+    this.index += 1;
+    if (this.index < this.beats.length) this.showBeat();
+    else this.finish();
+  }
+
+  private finish(): void {
+    if (this.closed) return;
+    this.closed = true;
+    save.markSeen(this.cutscene.id);
+    input.clearTransient();
+    this.scene.stop();
+    this.cutscene.onDone(this);
+  }
+
+  private handlePointer(
+    _pointer: Phaser.Input.Pointer,
+    over: Phaser.GameObjects.GameObject[],
+  ): void {
+    if (!over.some((object) => object instanceof MenuButton)) this.advance();
+  }
+
+  private runEffects(effects: CutsceneEffect[]): void {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (effects.includes('shake')) this.cameras.main.shake(420, 0.01);
+    if (!effects.includes('flicker')) return;
+
+    const wash = this.add
+      .rectangle(0, 0, this.scale.width, this.scale.height, THEMES.spring.sky, 0.7)
+      .setOrigin(0)
+      .setDepth(9);
+    let step = 0;
+    this.flicker = this.time.addEvent({
+      delay: FLICKER_STEP_MS,
+      repeat: FLICKER_SEASONS.length - 1,
+      callback: () => {
+        step += 1;
+        const season = FLICKER_SEASONS[step];
+        if (season) wash.setFillStyle(THEMES[season].sky, 0.7);
+        else wash.destroy();
+      },
+    });
+  }
+
+  /* ------------------------------------------------------------- layout */
+
+  private build(): void {
+    const w = this.scale.width;
+    const h = this.scale.height;
+    if (w < 10 || h < 10) return;
+
+    this.backdrop?.destroy();
+    this.backdrop = undefined;
+    this.text = undefined;
+    this.children.removeAll(true);
+    if (this.cutscene.backdrop) this.backdrop = new MenuBackdrop(this, w, h);
+
+    // Always interactive, so taps never reach the scenes underneath.
+    this.add
+      .rectangle(0, 0, w, h, 0x1b1208, this.cutscene.backdrop ? 0.001 : 0.5)
+      .setOrigin(0)
+      .setDepth(8)
+      .setInteractive();
+
+    const { insets } = safeAreaBounds(w, h);
+    new MenuButton(
+      this,
+      w - insets.right - fullscreenReservedWidth() - 56,
+      insets.top + 32,
+      'Skip',
+      {
+        width: 92,
+        height: 44,
+        fontSize: 11,
+        onClick: () => this.finish(),
+      },
+    ).setDepth(20);
+
+    const spoken = this.beats[this.index]?.say;
+    if (spoken) this.drawBox(w, h, SPEAKERS[spoken[0]]);
+  }
+
+  private drawBox(w: number, h: number, speaker: Speaker): void {
+    const compact = isCompactViewport(w, h);
+    const u = compact ? 1 : uiScale(w, h);
+    const { insets } = safeAreaBounds(w, h);
+    const popup = !speaker.texture;
+    const panelW = Math.min((popup ? 620 : 860) * u, w - insets.left - insets.right - 24);
+    const panelH = popup ? (compact ? 136 : 170 * u) : compact ? 164 : 220 * u;
+    const cx = w / 2;
+    const cy = popup ? h / 2 : h - insets.bottom - 12 * u - panelH / 2;
+    const rim = compact ? compactPanelRim(panelH) : creamPanelSlice(panelW, panelH);
+    if (compact) addCompactCreamPanel(this, cx, cy, panelW, panelH, rim, 10);
+    else addCreamPanel(this, cx, cy, panelW, panelH, 10);
+
+    const left = cx - panelW / 2 + rim + 16;
+    const right = cx + panelW / 2 - rim - 16;
+    const top = cy - panelH / 2 + rim + 8;
+    const bottom = cy + panelH / 2 - rim - 6;
+
+    const box = popup ? 0 : Math.min(104 * u, bottom - top);
+    const gap = popup ? 0 : 14 * u;
+    const textLeft = speaker.left ? left + box + gap : left;
+    const textWidth = right - left - box - gap;
+
+    if (speaker.texture) {
+      const x = speaker.left ? left + box / 2 : right - box / 2;
+      const y = (top + bottom) / 2;
+      this.add.rectangle(x, y, box, box, 0xffe7b8, 0.8).setStrokeStyle(3, 0xd2a45c, 1).setDepth(11);
+      const portrait = this.add.image(x, y, speaker.texture, 0).setDepth(12);
+      portrait.setScale((box * 0.85) / Math.max(portrait.width, portrait.height));
+      if (speaker.tint !== undefined) portrait.setTint(speaker.tint);
+    }
+
+    const font = (size: number) => `${compact ? size : Math.max(9, Math.round(size * u))}px`;
+    this.add
+      .text(textLeft, top, speaker.name, {
+        fontFamily: MENU_FONT,
+        fontSize: font(12),
+        color: '#93531a',
+      })
+      .setDepth(13);
+
+    this.text = this.add
+      .text(textLeft, top + 24 * u, this.line, {
+        fontFamily: MENU_FONT,
+        fontSize: font(popup ? 13 : 14),
+        color: speaker.color ?? MENU.ink,
+        wordWrap: { width: textWidth },
+        lineSpacing: 8 * u,
+      })
+      .setDepth(13);
+    // Centre popup text on its finished width so it does not slide while typing.
+    if (popup) this.text.setX(cx - this.text.width / 2);
+    this.text.setText(this.line.slice(0, this.shown));
+
+    this.add
+      .text(textLeft + textWidth, bottom, isTouchFirst() ? 'TAP  >' : 'ENTER  >', {
+        fontFamily: MENU_FONT,
+        fontSize: font(9),
+        color: MENU.inkSoft,
+      })
+      .setOrigin(1, 1)
+      .setDepth(13);
+  }
+}
