@@ -1,0 +1,142 @@
+/**
+ * Every cutscene line, as plain data (no Phaser), so the script can be edited
+ * and unit-tested without touching the scene that plays it.
+ */
+export interface Speaker {
+  name: string;
+  /** Portrait texture key. Speakers without one appear as a centred popup. */
+  texture?: string;
+  tint?: number;
+  /** Text colour; defaults to the menu ink. */
+  color?: string;
+  /** Portrait sits on the left (Patch) instead of the right. */
+  left?: boolean;
+}
+
+export const SPEAKERS = {
+  system: { name: 'System' },
+  patch: { name: 'Patch', texture: 'player-hero', left: true },
+  compiler: { name: 'Old Compiler', texture: 'npc-spring' },
+  daemon: { name: 'Sunny Daemon', texture: 'npc-summer' },
+  cloud: { name: 'Cloud Server', texture: 'npc-rainy' },
+  leaf: { name: 'Stack Leaf', texture: 'npc-autumn' },
+  thread: { name: 'Frozen Thread', texture: 'npc-winter' },
+  unknown: { name: '???', texture: 'asset-boss-main', tint: 0x4a1620, color: '#a83b2a' },
+  error: { name: 'The Error', texture: 'asset-boss-main', color: '#a83b2a' },
+  collector: { name: 'Garbage Collector', texture: 'npc', tint: 0x9a6cff },
+} satisfies Record<string, Speaker>;
+
+export type SpeakerId = keyof typeof SPEAKERS;
+export type CutsceneEffect = 'shake' | 'flicker';
+
+/** A spoken line, or (with no `say`) a wordless moment that plays effects. */
+export interface Beat {
+  say?: [SpeakerId, string];
+  effects?: CutsceneEffect[];
+}
+
+const say = (speaker: SpeakerId, line: string): Beat => ({ say: [speaker, line] });
+const fx = (...effects: CutsceneEffect[]): Beat => ({ effects });
+
+export const CUTSCENES = {
+  intro: [
+    say('system', 'Deploying v2.0… Friday, 5:59 PM.'),
+    say('system', '5 seasons OK. 1 season: undefined.'),
+    say('system', 'Deploy anyway? Y'),
+    fx('shake', 'flicker'),
+    say('compiler', "Wake up. You're the hotfix."),
+    say('patch', 'How bad is it?'),
+    say('compiler', 'Only spring still compiles. Start there.'),
+  ],
+  'chat-1-1': [
+    say('compiler', "Spring is holding. It's load-bearing."),
+    say('patch', 'What broke the rest?'),
+    say('compiler', "Something in Core.dll calls functions that don't exist."),
+  ],
+  'chat-1-2': [
+    say('daemon', 'The sun() loop finally yielded!'),
+    say('patch', 'You left the bottles?'),
+    say('daemon', "Hydration is memory management. You're welcome."),
+  ],
+  'chat-1-3': [
+    say('cloud', 'Leak sealed. The heap has stopped dripping.'),
+    say('patch', 'Who caused it?'),
+    say('cloud', 'Something took the water. Like it needed some.'),
+  ],
+  'chat-1-4': [
+    say('leaf', 'No more stray pointers. I can sit still!'),
+    say('patch', 'They all pointed downward.'),
+    say('leaf', 'Toward Core.dll. It signs its commits "undefined".'),
+  ],
+  'chat-1-5': [
+    say('thread', 'Deadlock cleared. I waited so long.'),
+    say('patch', 'For what?'),
+    say('thread', "For someone else to move first. It's still waiting too."),
+  ],
+  'first-contact': [
+    fx('shake'),
+    say('unknown', 'wh0 took… the h e a t'),
+    say('patch', "Who's there?"),
+    say('unknown', 'null'),
+  ],
+  echo: [
+    say('patch', "You're breaking the seasons."),
+    say('unknown', "You're… breaking… the seasons."),
+    say('patch', "No. I'm fixing them."),
+    say('unknown', 'Fix… ing.'),
+  ],
+  drop: [
+    fx('shake'),
+    say('compiler', "(static) Patch? That's Core.dll. I can't compile down there."),
+    say('patch', 'Then keep spring running.'),
+  ],
+  'boss-intro': [
+    say('error', 'ERROR 500. You fixed spring. Summer. All of them.'),
+    say('patch', "That's the job."),
+    say('error', 'Then fix me.'),
+    say('patch', "…You're not in the spec."),
+    say('error', 'I WAS.'),
+    fx('shake'),
+  ],
+  'boss-last-hp': [
+    fx('flicker'),
+    say('error', "If I take all of them, I'll be something."),
+    say('patch', "You'll be noise."),
+    say('error', 'Noise is better than nothing!'),
+  ],
+  definition: [
+    say('system', 'DELETE?'),
+    say('error', "Do it. That's what hotfixes do."),
+    say('patch', 'Some do. What were you meant to be?'),
+    say('error', '…The quiet one. After autumn. Before the cold.'),
+    say('patch', 'Lanterns. Long evenings.'),
+    say('system', 'season hush = defined'),
+    say('error', "Hush. That's… me?"),
+    say('patch', "That's you."),
+  ],
+  epilogue: [
+    say('collector', 'I came to collect an error. I find none.'),
+    say('patch', 'It just needed finishing.'),
+    say('collector', 'Who shipped it unfinished?'),
+    say('system', 'Last commit: Friday, 5:59 PM. Author:'),
+    say('collector', "Hm. I'm marking your branch unmerged. It's an honour."),
+    say('patch', 'Is it?'),
+    say('collector', 'Nobody can overwrite it.'),
+  ],
+} satisfies Record<string, Beat[]>;
+
+export type CutsceneId = keyof typeof CUTSCENES;
+
+/** The chat that follows a level, if it has one. */
+export function chatFor(levelId: string): CutsceneId | undefined {
+  const id = `chat-${levelId}`;
+  return id in CUTSCENES ? (id as CutsceneId) : undefined;
+}
+
+/** Boss taunts are toasts during the fight, not scenes. */
+export const BOSS_TAUNTS = {
+  autumn: "I'll take the wind.",
+  winter: 'Freeze. Like you left me.',
+  spring: 'Even spring had a name.',
+  rainy: 'Six seasons were planned. SIX.',
+} as const;

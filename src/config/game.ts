@@ -43,6 +43,7 @@ export const SCENES = {
   TUTORIAL: 'Tutorial',
   SETTINGS: 'Settings',
   HIGH_SCORE: 'HighScore',
+  CUTSCENE: 'Cutscene',
 } as const;
 
 export const SAVE_KEY = 'decoding-seasons.save.v1';

@@ -25,13 +25,15 @@ export interface SaveData {
   best: Record<string, BestEntry>;
   /** User settings (sound toggles). */
   settings: SaveSettings;
+  /** Cutscene ids already watched or skipped. */
+  seenScenes: string[];
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
 const DEFAULT_SETTINGS: SaveSettings = { music: true, sfx: true };
 
 function defaultSave(): SaveData {
-  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {}, settings: { ...DEFAULT_SETTINGS } };
+  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {}, settings: { ...DEFAULT_SETTINGS }, seenScenes: [] };
 }
 
 function detectStorage(): StorageLike | null {
@@ -78,6 +80,7 @@ export class SaveManager {
           ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
           : [...DEFAULT_UNLOCKED],
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      seenScenes: Array.isArray(raw.seenScenes) ? raw.seenScenes : [],
       settings: {
         music: typeof rawSettings?.music === 'boolean' ? rawSettings.music : DEFAULT_SETTINGS.music,
         sfx: typeof rawSettings?.sfx === 'boolean' ? rawSettings.sfx : DEFAULT_SETTINGS.sfx,
@@ -100,6 +103,7 @@ export class SaveManager {
       unlocked: [...this.data.unlocked],
       best: { ...this.data.best },
       settings: { ...this.data.settings },
+      seenScenes: [...this.data.seenScenes],
     };
   }
 
@@ -142,6 +146,16 @@ export class SaveManager {
       }
     }
     if (changed) this.persist();
+  }
+
+  hasSeen(sceneId: string): boolean {
+    return this.data.seenScenes.includes(sceneId);
+  }
+
+  markSeen(sceneId: string): void {
+    if (this.hasSeen(sceneId)) return;
+    this.data.seenScenes.push(sceneId);
+    this.persist();
   }
 
   bestFor(levelId: string): BestEntry | undefined {

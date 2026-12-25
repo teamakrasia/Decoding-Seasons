@@ -6,6 +6,7 @@ import { bindKeyOnce } from '@/systems/InputManager';
 import { gameState } from '@/systems/GameState';
 import { preparePlayPresentation } from '@/systems/MobileShell';
 import { isCompactViewport, isTouchFirst, prefersMobileLayout } from '@/systems/device';
+import { playCutscene } from '@/scenes/CutsceneScene';
 import { addHintBar } from '@/ui/CreamPanel';
 import { MenuButton } from '@/ui/MenuButton';
 import { MENU, uiScale } from '@/ui/menuTheme';
@@ -650,7 +651,9 @@ export class TitleScene extends Phaser.Scene {
     const first = selectableLevels(1)[0];
     const levelId = first?.id ?? '1-1';
     gameState.startRun(levelId);
-    this.scene.start(SCENES.GAME, { levelId });
+    playCutscene(this, 'intro', (from) => from.scene.start(SCENES.GAME, { levelId }), {
+      replay: true,
+    });
   }
 
   private exitGame(): void {

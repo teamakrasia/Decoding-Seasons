@@ -1,15 +1,15 @@
 import Phaser from 'phaser';
 import { SCENES } from '@/config/game';
-import { LORE, type LoreEntry } from '@/content/lore';
+import { chatFor } from '@/content/cutscenes';
 import { bus } from '@/core/EventBus';
-import { TEX } from '@/core/textures';
 import { getLevel, nextSelectableLevel } from '@/levels/worlds';
 import { resolveTheme } from '@/config/theme';
+import { overlayCutscene } from '@/scenes/CutsceneScene';
 import { bindKeyOnce } from '@/systems/InputManager';
 import { gameState } from '@/systems/GameState';
 import { preparePlayPresentation } from '@/systems/MobileShell';
 import { save } from '@/systems/SaveManager';
-import { isCompactViewport, isTouchFirst, safeAreaBounds } from '@/systems/device';
+import { isCompactViewport, safeAreaBounds } from '@/systems/device';
 import {
   addCompactCreamPanel,
   addCreamPanel,
@@ -26,26 +26,14 @@ import type { LevelDef, RunResult } from '@/types';
 /**
  * End-of-level and game-over screen, matching the Figma Level Complete card:
  * sky backdrop, cream/gold panel, score summary, best strip, and a keycap
- * footer. The post-level lore beat is shown as a second cream panel on top.
+ * footer. A season's post-level chat plays on top, the first time only.
  */
 export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
   private complete = false;
   private nextLevel?: LevelDef;
-  private mainButtons: MenuButton[] = [];
-  private footerObjects: Array<
-    Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible
-  > = [];
   private backdrop?: MenuBackdrop;
   private paintedBackdrop: Phaser.GameObjects.GameObject[] = [];
-
-  private loreEntry?: LoreEntry;
-  private loreActive = false;
-  private loreLine = 0;
-  private loreChars = 0;
-  private loreText?: Phaser.GameObjects.Text;
-  private loreTimer?: Phaser.Time.TimerEvent;
-  private loreObjects: Phaser.GameObjects.GameObject[] = [];
 
   constructor() {
     super(SCENES.RESULT);
@@ -57,43 +45,23 @@ export class ResultScene extends Phaser.Scene {
     this.nextLevel = this.complete ? nextSelectableLevel(data.levelId) : undefined;
 
     this.input.keyboard?.removeAllListeners();
-    this.input.off('pointerdown', this.handlePointer, this);
-    this.input.on('pointerdown', this.handlePointer, this);
 
     this.build();
-
-    const entry = this.complete ? LORE[data.levelId] : undefined;
-    if (entry) this.showLore(entry);
+    const chat = this.complete ? chatFor(data.levelId) : undefined;
 
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
 
     bindKeyOnce(this.input.keyboard, 'ENTER', () => {
-      if (this.loreActive) {
-        this.advanceLore();
-        return;
-      }
       if (this.complete && this.nextLevel) this.startNext(this.nextLevel.id);
       else if (this.complete) this.toSelect();
       else this.retry();
     });
-    bindKeyOnce(this.input.keyboard, 'SPACE', () => {
-      if (this.loreActive) this.advanceLore();
-    });
-    bindKeyOnce(this.input.keyboard, 'ESC', () => {
-      if (this.loreActive) {
-        this.closeLore();
-        return;
-      }
-      this.toSelect();
-    });
-    bindKeyOnce(this.input.keyboard, 'R', () => {
-      if (!this.loreActive) this.retry();
-    });
+    bindKeyOnce(this.input.keyboard, 'ESC', () => this.toSelect());
+    bindKeyOnce(this.input.keyboard, 'R', () => this.retry());
+    if (chat) overlayCutscene(this, chat);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
-      this.input.off('pointerdown', this.handlePointer, this);
-      this.loreTimer?.remove();
       this.destroyBackdrop();
     });
   }
@@ -107,29 +75,13 @@ export class ResultScene extends Phaser.Scene {
 
   private handleResize = (): void => {
     if (!this.scene.isActive()) return;
-    const wasLore = this.loreActive;
-    const entry = this.loreEntry;
-    const line = this.loreLine;
     this.build();
-    if (wasLore && entry) this.showLore(entry, line);
-  };
-
-  private handlePointer = (): void => {
-    if (this.loreActive) this.advanceLore();
   };
 
   private build(): void {
     const w = this.scale.width;
     const h = this.scale.height;
     if (w < 10 || h < 10) return;
-
-    this.loreTimer?.remove();
-    this.loreObjects.forEach((object) => object.destroy());
-    this.loreObjects = [];
-    this.loreText = undefined;
-    this.loreActive = false;
-    this.mainButtons = [];
-    this.footerObjects = [];
 
     this.destroyBackdrop();
     this.children.removeAll(true);
@@ -378,7 +330,6 @@ export class ResultScene extends Phaser.Scene {
         onClick,
       });
       button.setDepth(16);
-      this.mainButtons.push(button);
     };
 
     if (this.complete && this.nextLevel) {
@@ -458,7 +409,6 @@ export class ResultScene extends Phaser.Scene {
       onClick,
     });
     button.setDepth(16);
-    this.mainButtons.push(button);
   }
 
   private buildFooter(cx: number, y: number, maxWidth: number, u: number): void {
@@ -476,11 +426,11 @@ export class ResultScene extends Phaser.Scene {
       segments.push({ key: 'ESC', text: 'Level select' });
     }
 
-    this.footerObjects = addHintBar(this, cx, y, segments, u, {
+    addHintBar(this, cx, y, segments, u, {
       depth: 18,
       color: MENU.inkSoft,
       maxWidth,
-    }) as Array<Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible>;
+    });
   }
 
   private label(text: string, x: number, y: number, u: number, size: number): void {
@@ -503,211 +453,6 @@ export class ResultScene extends Phaser.Scene {
       })
       .setOrigin(1, 0.5)
       .setDepth(14);
-  }
-
-  /* -------------------------------------------------------------- lore */
-
-  private showLore(entry: LoreEntry, startLine = 0): void {
-    this.loreEntry = entry;
-    this.loreActive = true;
-    this.loreLine = startLine;
-    this.loreChars = 0;
-    this.mainButtons.forEach((button) => button.setVisible(false));
-    this.footerObjects.forEach((object) => object.setVisible(false));
-
-    const w = this.scale.width;
-    const h = this.scale.height;
-    if (isCompactViewport(w, h)) {
-      this.showLoreCompact(w, h, entry);
-      return;
-    }
-
-    const u = uiScale(w, h);
-    const cx = w / 2;
-    const cy = h / 2;
-    const panelW = Math.min(720 * u, w - 48);
-    const panelH = Math.min(270 * u, h - 80);
-
-    const scrim = this.add
-      .rectangle(0, 0, w, h, 0x1b1208, 0.62)
-      .setOrigin(0)
-      .setDepth(190)
-      .setInteractive();
-    const panel = addCreamPanel(this, cx, cy, panelW, panelH, 201);
-
-    const portrait = this.add
-      .image(cx - panelW / 2 + 90 * u, cy + 6 * u, TEX.npc)
-      .setScale(3.4 * u)
-      .setTint(entry.tint)
-      .setDepth(202);
-    const portraitBox = this.add
-      .rectangle(cx - panelW / 2 + 90 * u, cy + 6 * u, 120 * u, 120 * u, 0xffe7b8, 0.8)
-      .setStrokeStyle(Math.max(2, Math.round(3 * u)), 0xd2a45c, 1)
-      .setDepth(201);
-
-    const name = this.add
-      .text(cx - panelW / 2 + 172 * u, cy - 72 * u, entry.npc, {
-        fontFamily: MENU_FONT,
-        fontSize: `${Math.max(9, Math.round(15 * u))}px`,
-        color: '#93531a',
-      })
-      .setDepth(203);
-
-    this.loreText = this.add
-      .text(cx - panelW / 2 + 172 * u, cy - 42 * u, '', {
-        fontFamily: MENU_FONT,
-        fontSize: `${Math.max(8, Math.round(11 * u))}px`,
-        color: MENU.ink,
-        wordWrap: { width: panelW - 250 * u },
-        lineSpacing: Math.round(9 * u),
-      })
-      .setDepth(203);
-
-    const loreRim = creamPanelSlice(panelW, panelH);
-    const prompt = this.add
-      .text(
-        cx + panelW / 2 - loreRim - 16 * u,
-        cy + panelH / 2 - loreRim - 16 * u,
-        'ENTER / TAP  >',
-        {
-          fontFamily: MENU_FONT,
-          fontSize: `${Math.max(7, Math.round(9 * u))}px`,
-          color: MENU.inkSoft,
-        },
-      )
-      .setOrigin(1, 0.5)
-      .setDepth(203);
-
-    this.loreObjects.push(scrim, panel, portraitBox, portrait, name, this.loreText, prompt);
-    this.typeLine();
-  }
-
-  /** Compact lore beat: 84px portrait, readable dialogue, tap-anywhere prompt. */
-  private showLoreCompact(w: number, h: number, entry: LoreEntry): void {
-    const insets = safeAreaBounds(w, h).insets;
-    const left = insets.left + 12;
-    const right = Math.max(left + 200, w - insets.right - 12);
-    const top = insets.top + 8;
-    const bottom = h - insets.bottom - 8;
-    const cx = (left + right) / 2;
-    const cy = (top + bottom) / 2;
-    const panelW = Math.min(640, right - left);
-    const panelH = Math.min(232, bottom - top);
-    const rim = compactPanelRim(panelH);
-
-    const scrim = this.add
-      .rectangle(0, 0, w, h, 0x1b1208, 0.62)
-      .setOrigin(0)
-      .setDepth(190)
-      .setInteractive();
-    const panel = addCompactCreamPanel(this, cx, cy, panelW, panelH, rim, 201);
-
-    const innerLeft = cx - panelW / 2 + rim;
-    const innerRight = cx + panelW / 2 - rim;
-    const innerTop = cy - panelH / 2 + rim;
-    const innerBottom = cy + panelH / 2 - rim;
-
-    const boxSize = Math.min(84, innerBottom - innerTop - 24);
-    const boxX = innerLeft + 6 + boxSize / 2;
-    const boxY = innerTop + 6 + boxSize / 2;
-    const portraitBox = this.add
-      .rectangle(boxX, boxY, boxSize, boxSize, 0xffe7b8, 0.8)
-      .setStrokeStyle(3, 0xd2a45c, 1)
-      .setDepth(202);
-    const portrait = this.add
-      .image(boxX, boxY + 2, TEX.npc)
-      .setScale((boxSize / 120) * 3.4)
-      .setTint(entry.tint)
-      .setDepth(203);
-
-    const textX = boxX + boxSize / 2 + 12;
-    const wrapW = Math.max(120, innerRight - 8 - textX);
-    const name = this.add
-      .text(textX, innerTop + 12, entry.npc, {
-        fontFamily: MENU_FONT,
-        fontSize: '12px',
-        color: '#93531a',
-      })
-      .setOrigin(0, 0.5)
-      .setDepth(203);
-
-    this.loreText = this.add
-      .text(textX, innerTop + 26, '', {
-        fontFamily: MENU_FONT,
-        fontSize: '12px',
-        color: MENU.ink,
-        wordWrap: { width: wrapW },
-        lineSpacing: 6,
-      })
-      .setDepth(203);
-
-    const prompt = this.add
-      .text(
-        innerRight - 6,
-        innerBottom - 8,
-        isTouchFirst() ? 'TAP TO CONTINUE  >' : 'ENTER / SPACE  >',
-        {
-          fontFamily: MENU_FONT,
-          fontSize: '9px',
-          color: MENU.inkSoft,
-        },
-      )
-      .setOrigin(1, 0.5)
-      .setDepth(203);
-
-    this.loreObjects.push(scrim, panel, portraitBox, portrait, name, this.loreText, prompt);
-    this.typeLine();
-  }
-
-  private typeLine(): void {
-    const entry = this.loreEntry;
-    const text = this.loreText;
-    if (!entry || !text) return;
-
-    const line = entry.lines[this.loreLine] ?? '';
-    this.loreChars = 0;
-    text.setText('');
-    this.loreTimer?.remove();
-    this.loreTimer = this.time.addEvent({
-      delay: 18,
-      repeat: line.length - 1,
-      callback: () => {
-        this.loreChars += 1;
-        text.setText(line.slice(0, this.loreChars));
-      },
-    });
-  }
-
-  private advanceLore(): void {
-    const entry = this.loreEntry;
-    const text = this.loreText;
-    if (!entry || !text) return;
-
-    const line = entry.lines[this.loreLine] ?? '';
-    if (this.loreChars < line.length) {
-      this.loreTimer?.remove();
-      this.loreChars = line.length;
-      text.setText(line);
-      return;
-    }
-
-    this.loreLine += 1;
-    if (this.loreLine < entry.lines.length) {
-      this.typeLine();
-      return;
-    }
-
-    this.closeLore();
-  }
-
-  private closeLore(): void {
-    this.loreActive = false;
-    this.loreTimer?.remove();
-    this.loreObjects.forEach((object) => object.destroy());
-    this.loreObjects = [];
-    this.loreText = undefined;
-    this.mainButtons.forEach((button) => button.setVisible(true));
-    this.footerObjects.forEach((object) => object.setVisible(true));
   }
 
   /* ------------------------------------------------------------ routing */

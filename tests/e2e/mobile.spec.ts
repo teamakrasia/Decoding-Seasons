@@ -43,6 +43,9 @@ test.describe('mobile touch support', () => {
     ).toEqual({ paused: false, title: true, blocked: false });
 
     await page.keyboard.press('Enter');
+    // New Game opens with the intro cutscene; skip it.
+    await page.waitForFunction(() => (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Cutscene'));
+    await page.keyboard.press('Escape');
     await page.waitForFunction(() => (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Hint'), null, {
       timeout: 15000,
     });
