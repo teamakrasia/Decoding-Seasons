@@ -156,6 +156,7 @@ export class Boss extends Enemy {
     this.body.enable = false;
 
     const scene = this.scene as GameScene;
+    playSfx(this.scene, 'boss-defeat');
     scene.glitchBurst(this.x, this.y);
     this.scene.cameras.main.shake(320, 0.018);
 

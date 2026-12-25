@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { SCENES } from '@/config/game';
 import { chatFor } from '@/content/cutscenes';
+import { MUSIC, MUSIC_VOLUME, playMusic, unlockAudio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextSelectableLevel } from '@/levels/worlds';
 import { resolveTheme } from '@/config/theme';
@@ -45,6 +46,12 @@ export class ResultScene extends Phaser.Scene {
     this.nextLevel = this.complete ? nextSelectableLevel(data.levelId) : undefined;
 
     this.input.keyboard?.removeAllListeners();
+
+    // Started once per scene entry (never in build(), which also runs on resize).
+    // An overlay cutscene temporarily takes over the music and restores this on exit.
+    playMusic(this, this.complete ? MUSIC.resultClear : MUSIC.resultGameover, MUSIC_VOLUME.result);
+    this.input.once('pointerdown', () => unlockAudio(this));
+    this.input.keyboard?.once('keydown', () => unlockAudio(this));
 
     this.build();
     const chat = this.complete ? chatFor(data.levelId) : undefined;

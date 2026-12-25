@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { SEASON_ICON, SEASON_LABEL, SEASON_TUNING } from '@/config/seasons';
+import { playSfx } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { screenView } from '@/core/viewport';
@@ -9,6 +10,11 @@ import type { GameScene } from '@/scenes/GameScene';
 
 type MeterKind = 'none' | 'water' | 'freeze';
 type GustState = 'idle' | 'warning' | 'gust';
+
+/** Meter levels that trigger the low-meter warning chirp. */
+const METER_WARN_LOW = 0.25;
+const METER_WARN_HIGH = 0.75;
+const METER_WARN_INTERVAL_MS = 3200;
 
 /**
  * Owns the broken weather.
@@ -36,6 +42,8 @@ export class SeasonSystem {
   private gustAt = 0;
   private gustEndsAt = 0;
   private nextMeterAt = 0;
+  private nextMeterWarnAt = 0;
+  private meterDanger = false;
   private nextParticleAt = 0;
   private calm = false;
   private overlay?: Phaser.GameObjects.Rectangle;
@@ -144,6 +152,7 @@ export class SeasonSystem {
     this.windForce = 0;
     this.gust = 'idle';
     this.coffeeUntil = 0;
+    this.meterDanger = false;
 
     if (season === 'summer') {
       this.water = Math.max(this.water, 0.6);
@@ -163,6 +172,7 @@ export class SeasonSystem {
     this.gust = 'idle';
     this.gustAt = this.scene.time.now + 500;
     this.coffeeUntil = 0;
+    this.meterDanger = false;
     // Keep both meters in a visible range for the finale without risking a fail.
     this.water = Math.max(this.water, 0.6);
     this.freeze = Math.min(this.freeze, 0.4);
@@ -179,6 +189,7 @@ export class SeasonSystem {
     this.failed = false;
     this.gust = 'idle';
     this.windForce = 0;
+    this.meterDanger = false;
     this.overlay?.destroy();
     this.overlay = undefined;
   }
@@ -223,7 +234,10 @@ export class SeasonSystem {
   }
 
   private updateMeters(time: number, delta: number): void {
-    if (this.calm || this.immune) return;
+    if (this.calm || this.immune) {
+      this.meterDanger = false;
+      return;
+    }
     const dt = Math.min(delta, 50) / 1000;
 
     if (this.mixed) {
@@ -231,6 +245,7 @@ export class SeasonSystem {
       // the full-weather feel, but never take a life during the death tween.
       this.water = Math.max(0, this.water - SEASON_TUNING.summer.drainPerSec * dt);
       this.freeze = Math.min(1, this.freeze + SEASON_TUNING.winter.freezePerSec * dt);
+      this.meterDanger = false;
       return;
     }
 
@@ -243,6 +258,7 @@ export class SeasonSystem {
     } else if (this.season === 'winter') {
       if (time < this.coffeeUntil) {
         this.freeze = 0;
+        this.meterDanger = false;
         return;
       }
       this.freeze = Math.min(1, this.freeze + SEASON_TUNING.winter.freezePerSec * dt);
@@ -251,6 +267,18 @@ export class SeasonSystem {
         this.freeze = SEASON_TUNING.winter.loseReset;
       }
     }
+
+    // Low-meter warning: chirp when the meter first enters danger, then
+    // repeat gently every few seconds while it stays there.
+    const kind = this.meterKind;
+    const danger =
+      (kind === 'water' && this.water <= METER_WARN_LOW) ||
+      (kind === 'freeze' && this.freeze >= METER_WARN_HIGH);
+    if (danger && (!this.meterDanger || time >= this.nextMeterWarnAt)) {
+      playSfx(this.scene, 'meter-warn');
+      this.nextMeterWarnAt = time + METER_WARN_INTERVAL_MS;
+    }
+    this.meterDanger = danger;
   }
 
   private updateGusts(time: number): void {
@@ -264,6 +292,7 @@ export class SeasonSystem {
       this.gustDir = Math.random() < 0.5 ? -1 : 1;
       this.gustEndsAt = time + SEASON_TUNING.autumn.warningMs;
       this.scene.flashWind(this.gustDir);
+      playSfx(this.scene, 'wind-gust');
     } else if (this.gust === 'warning' && time >= this.gustEndsAt) {
       this.gust = 'gust';
       this.gustEndsAt = time + SEASON_TUNING.autumn.gustMs;

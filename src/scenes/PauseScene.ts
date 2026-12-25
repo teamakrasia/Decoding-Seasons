@@ -14,7 +14,7 @@ import {
 import { MenuButton } from '@/ui/MenuButton';
 import { ToggleSwitch } from '@/ui/ToggleSwitch';
 import { MENU, MENU_FONT, uiScale } from '@/ui/menuTheme';
-import { applyMusicSetting, MUSIC, playMusic, unlockAudio } from '@/core/audio';
+import { applyMusicSetting, playSfx, unlockAudio } from '@/core/audio';
 
 interface Focusable {
   focus(on: boolean): void;
@@ -145,13 +145,8 @@ export class PauseScene extends Phaser.Scene {
     this.addAudioRow(leftX, audioY, colW, u, 'Music', save.settings.music, (on) => {
       save.setMusic(on);
       unlockAudio(this);
-      if (on) {
-        // Resume/play the appropriate track for the current level.
-        const isBoss = this.levelId === '2-1';
-        playMusic(this, isBoss ? MUSIC.boss : MUSIC.level, isBoss ? 0.34 : 0.3);
-      } else {
-        applyMusicSetting(this);
-      }
+      // Resumes/pauses the current level track (boss or seasonal) at its mix volume.
+      applyMusicSetting(this);
     });
     this.addAudioRow(rightX, audioY, colW, u, 'SFX', save.settings.sfx, (on) => save.setSfx(on));
 
@@ -242,12 +237,8 @@ export class PauseScene extends Phaser.Scene {
     this.addCompactAudioRow(leftCol, audioY, colW, 'Music', save.settings.music, (on) => {
       save.setMusic(on);
       unlockAudio(this);
-      if (on) {
-        const isBoss = this.levelId === '2-1';
-        playMusic(this, isBoss ? MUSIC.boss : MUSIC.level, isBoss ? 0.34 : 0.3);
-      } else {
-        applyMusicSetting(this);
-      }
+      // Resumes/pauses the current level track (boss or seasonal) at its mix volume.
+      applyMusicSetting(this);
     });
     this.addCompactAudioRow(rightCol, audioY, colW, 'SFX', save.settings.sfx, (on) => save.setSfx(on));
 
@@ -363,7 +354,9 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private moveFocus(delta: number): void {
+    const before = this.focusIndex;
     this.setFocus(this.focusIndex + delta);
+    if (this.focusIndex !== before) playSfx(this, 'menu-move');
   }
 
   private activateFocus(): void {
@@ -373,6 +366,7 @@ export class PauseScene extends Phaser.Scene {
   private resume(): void {
     if (!this.scene.isActive()) return;
     if (!preparePlayPresentation()) return;
+    playSfx(this, 'unpause');
     this.scene.resume(SCENES.GAME);
     this.scene.stop();
   }

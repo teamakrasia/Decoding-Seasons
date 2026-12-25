@@ -49,6 +49,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpStartedAt = -Infinity;
   private invulnUntil = 0;
   private facing = 1;
+  private wasOnGround = false;
+  /** Fastest downward speed since leaving the ground, for the landing thump. */
+  private fallSpeed = 0;
+  private nextBumpAt = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -82,6 +86,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // Refill air jumps on solid ground, even while a jump is buffered.
     if (onGround) this.airJumps = this.maxAirJumps;
+
+    // Landing thump: only for real falls, not little hops or walking off a kerb.
+    if (onGround) {
+      if (!this.wasOnGround && this.fallSpeed > 170) playSfx(this.scene, 'land');
+      this.fallSpeed = 0;
+    } else {
+      this.fallSpeed = Math.max(this.fallSpeed, this.body.velocity.y);
+    }
+    this.wasOnGround = onGround;
 
     // Terminal velocity is enforced here so the tuning panel can change it.
     this.body.setMaxVelocity(Math.max(maxRun * 2.2, TUNING.maxRun * 2.2), TUNING.maxFall);
@@ -118,11 +131,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.coyote = 0;
         this.jumpCutDone = false;
         this.jumpStartedAt = time;
+        this.fallSpeed = 0;
         playSfx(this.scene, 'jump');
       } else if (this.tryAirJump()) {
         this.buffer = 0;
         this.jumpCutDone = false;
         this.jumpStartedAt = time;
+        this.fallSpeed = 0;
         playSfx(this.scene, 'jump');
       }
     }
@@ -133,6 +148,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (!input.jumpHeld && !this.jumpCutDone && this.body.velocity.y < 0 && time - this.jumpStartedAt > 90) {
       this.body.setVelocityY(this.body.velocity.y * TUNING.jumpCut);
       this.jumpCutDone = true;
+    }
+
+    // Soft bump when running into a wall. Rate-limited so holding a direction
+    // against a wall ticks occasionally instead of buzzing every frame.
+    const pushingWall =
+      onGround &&
+      ((dir > 0 && this.body.blocked.right) || (dir < 0 && this.body.blocked.left));
+    if (pushingWall && time >= this.nextBumpAt) {
+      playSfx(this.scene, 'bump');
+      this.nextBumpAt = time + 650;
     }
 
     // --- animation -------------------------------------------------------
@@ -153,6 +178,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   bounce(strength = TUNING.stompBounce): void {
     this.body.setVelocityY(-strength);
     this.jumpCutDone = true;
+    this.fallSpeed = 0;
   }
 
   /**
@@ -172,7 +198,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   springBounce(): void {
     this.body.setVelocityY(-TUNING.springVelocity);
     this.jumpCutDone = false;
-    playSfx(this.scene, 'jump');
+    this.fallSpeed = 0;
+    playSfx(this.scene, 'spring');
   }
 
   /**

@@ -9,6 +9,7 @@ import {
   type CutsceneId,
   type Speaker,
 } from '@/content/cutscenes';
+import { currentMusicRequest, MUSIC, MUSIC_VOLUME, playMusic, unlockAudio } from '@/core/audio';
 import { bindKeyOnce, input } from '@/systems/InputManager';
 import { fullscreenReservedWidth } from '@/systems/MobileShell';
 import { save } from '@/systems/SaveManager';
@@ -73,6 +74,9 @@ export function overlayCutscene(from: Phaser.Scene, id: CutsceneId): void {
     from.scene.stop(SCENES.CUTSCENE);
   };
 
+  // Snapshot the music under the overlay (e.g. result-clear or the boss level)
+  // so it can fade back in once the chat ends.
+  const resumeMusic = currentMusicRequest();
   setInput(false);
   from.events.once(Phaser.Scenes.Events.SHUTDOWN, release);
   from.scene.launch(SCENES.CUTSCENE, {
@@ -80,7 +84,10 @@ export function overlayCutscene(from: Phaser.Scene, id: CutsceneId): void {
     onDone: () => {
       from.events.off(Phaser.Scenes.Events.SHUTDOWN, release);
       // Next tick, so the closing key press is not handled a second time.
-      from.time.delayedCall(0, () => setInput(true));
+      from.time.delayedCall(0, () => {
+        setInput(true);
+        if (resumeMusic) playMusic(from, resumeMusic.key, resumeMusic.volume);
+      });
     },
   } satisfies CutsceneData);
 }
@@ -110,6 +117,14 @@ export class CutsceneScene extends Phaser.Scene {
     this.index = 0;
     this.closed = false;
     this.scene.bringToTop();
+
+    // Story underscore. For overlay chats the underlying scene restores its own
+    // track in `overlayCutscene`'s onDone; normal cutscenes hand off to the
+    // destination scene, which fades in its track.
+    unlockAudio(this);
+    playMusic(this, MUSIC.cutscene, MUSIC_VOLUME.cutscene);
+    this.input.once('pointerdown', () => unlockAudio(this));
+    this.input.keyboard?.once('keydown', () => unlockAudio(this));
 
     this.input.on('pointerup', this.handlePointer, this);
     bindKeyOnce(this.input.keyboard, 'ENTER', () => this.advance());

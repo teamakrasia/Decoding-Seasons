@@ -10,7 +10,7 @@ import { playCutscene } from '@/scenes/CutsceneScene';
 import { addHintBar } from '@/ui/CreamPanel';
 import { MenuButton } from '@/ui/MenuButton';
 import { MENU, uiScale } from '@/ui/menuTheme';
-import { MUSIC, playMusic, unlockAudio } from '@/core/audio';
+import { MUSIC, playMusic, playSfx, unlockAudio } from '@/core/audio';
 
 interface Cloud {
   container: Phaser.GameObjects.Container;
@@ -89,7 +89,7 @@ export class TitleScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#85d6e8');
 
     unlockAudio(this);
-    playMusic(this, MUSIC.level, 0.32);
+    playMusic(this, MUSIC.menu, 0.32);
     this.input.once('pointerdown', () => unlockAudio(this));
     this.input.keyboard?.once('keydown', () => unlockAudio(this));
 
@@ -606,8 +606,11 @@ export class TitleScene extends Phaser.Scene {
   private setMenuSelection(index: number): void {
     if (this.menuButtons.length === 0) return;
     const total = this.menuButtons.length;
-    this.selectedMenuIndex = ((index % total) + total) % total;
+    const next = ((index % total) + total) % total;
+    const changed = next !== this.selectedMenuIndex;
+    this.selectedMenuIndex = next;
     this.menuButtons.forEach((btn, i) => btn.setFocused(i === this.selectedMenuIndex));
+    if (changed) playSfx(this, 'menu-move');
   }
 
   private setupMenuKeyboardControls(): void {

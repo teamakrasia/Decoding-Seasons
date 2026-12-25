@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { MenuBackdrop } from '@/ui/menuBackdrop';
 import { MenuButton } from '@/ui/MenuButton';
 import { ToggleSwitch } from '@/ui/ToggleSwitch';
-import { applyMusicSetting, MUSIC, playMusic, unlockAudio } from '@/core/audio';
+import { applyMusicSetting, playSfx, unlockAudio } from '@/core/audio';
 import {
   addDivider,
   addTitleBar,
@@ -127,8 +127,7 @@ export class SettingsScene extends Phaser.Scene {
       onChange: (on) => {
         save.setMusic(on);
         unlockAudio(this);
-        if (on) playMusic(this, MUSIC.level, 0.32);
-        else applyMusicSetting(this);
+        applyMusicSetting(this);
         this.showStatus(on ? 'Music enabled.' : 'Music muted.');
       },
     });
@@ -272,8 +271,7 @@ export class SettingsScene extends Phaser.Scene {
       onChange: (on) => {
         save.setMusic(on);
         unlockAudio(this);
-        if (on) playMusic(this, MUSIC.level, 0.32);
-        else applyMusicSetting(this);
+        applyMusicSetting(this);
         this.showStatus(on ? 'Music enabled.' : 'Music muted.');
       },
     });
@@ -391,7 +389,9 @@ export class SettingsScene extends Phaser.Scene {
 
   private moveFocus(delta: number): void {
     if (this.dialogOpen) return;
+    const before = this.focusIndex;
     this.setFocus(this.focusIndex + delta);
+    if (this.focusIndex !== before) playSfx(this, 'menu-move');
   }
 
   private activateFocus(): void {

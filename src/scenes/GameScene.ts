@@ -14,7 +14,14 @@ import { BossBackdrop } from '@/core/bossBackdrop';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
-import { MUSIC, playMusic, playSfx, unlockAudio } from '@/core/audio';
+import {
+  musicForLevel,
+  musicVolumeForLevel,
+  playMusic,
+  playSfx,
+  unlockAudio,
+  type SfxKey,
+} from '@/core/audio';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import { Boss } from '@/entities/enemies/Boss';
@@ -159,8 +166,8 @@ export class GameScene extends Phaser.Scene {
       .getChildren()
       .find((child): child is Boss => child instanceof Boss);
 
-    const musicKey = this.boss ? MUSIC.boss : MUSIC.level;
-    const musicVolume = this.boss ? 0.34 : 0.3;
+    const musicKey = musicForLevel(def);
+    const musicVolume = musicVolumeForLevel(musicKey);
     playMusic(this, musicKey, musicVolume);
     this.input.once('pointerdown', () => {
       unlockAudio(this);
@@ -390,20 +397,23 @@ export class GameScene extends Phaser.Scene {
     // Mark this coin as collected so it does not reappear after death.
     if (coin.id) gameState.markCollected(coin.id);
 
+    let sfx: SfxKey = 'pickup';
     if (coin instanceof SeasonPickup) {
       if (coin.drink === 'bottle') {
         this.seasonSystem.drinkBottle();
         gameState.addScore(15);
         this.toast('Water restored +50%');
+        sfx = 'drink-water';
       } else {
         this.seasonSystem.drinkCoffee(this.time.now);
         gameState.addScore(15);
         this.toast('Coffee! Speed burst.');
+        sfx = 'drink-coffee';
       }
     }
 
     gameState.addCoin();
-    playSfx(this, 'pickup');
+    playSfx(this, sfx);
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
@@ -419,10 +429,11 @@ export class GameScene extends Phaser.Scene {
         player.bounce();
         gameState.addScore(150);
         this.burst(enemy.x, enemy.y, 0x9a6cff, 10);
-        playSfx(this, 'boss-hit');
         // Non-lethal hits map 5 HP -> 1 HP onto the five phases. The killing
-        // blow leaves the final mixed weather running through the defeat tween.
+        // blow leaves the final mixed weather running through the defeat tween
+        // and plays `boss-defeat` from Boss.defeat().
         if (boss.hp > 0) {
+          playSfx(this, 'boss-hit');
           const phase = BOSS_TUNING.phases[boss.maxHp - boss.hp - 1];
           if (phase) this.flipBossWeather(phase);
         }
@@ -481,7 +492,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     gameState.addScore(40);
-    playSfx(this, 'pickup');
+    playSfx(this, 'powerup');
     this.burst(powerup.x, powerup.y, 0x7ef2d0, 10);
     this.cameras.main.flash(80, 255, 255, 255);
     this.toast(`${kind.toUpperCase()} acquired`);
@@ -495,7 +506,6 @@ export class GameScene extends Phaser.Scene {
       projectile.poof();
       if (this.shieldCharges > 0) {
         this.consumeShield();
-        playSfx(this, 'hit');
         return;
       }
       // A thrown null is a normal hit: it costs one life, not the whole level.
@@ -505,7 +515,7 @@ export class GameScene extends Phaser.Scene {
 
     projectile.destroy();
     if (!this.player.hurt(projectile.x, this.time.now)) return;
-    playSfx(this, 'hit');
+    playSfx(this, 'hurt');
     this.burst(this.player.x, this.player.y, 0x7fd4ff, 5);
     if (!gameState.loseLife()) this.gameOver();
   }
@@ -516,7 +526,6 @@ export class GameScene extends Phaser.Scene {
     if (this.shieldCharges > 0) {
       this.consumeShield();
       this.player.hurt(fromX, this.time.now);
-      playSfx(this, 'hit');
       return;
     }
 
@@ -526,7 +535,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (!this.player.hurt(fromX, this.time.now)) return;
-    playSfx(this, 'hit');
+    playSfx(this, 'hurt');
     this.burst(this.player.x, this.player.y, 0xff6b6b, 5);
     if (!gameState.loseLife()) this.gameOver();
   }
@@ -534,7 +543,7 @@ export class GameScene extends Phaser.Scene {
   private handleSeasonFailure(): void {
     this.cameras.main.shake(180, 0.008);
     this.cameras.main.flash(120, 255, 160, 90);
-    playSfx(this, 'hit');
+    playSfx(this, 'hurt');
     const alive = gameState.loseLife();
     if (alive) {
       this.toast(`${SEASON_LABEL[this.seasonSystem.season]} meter emptied — one life lost.`);
@@ -555,6 +564,7 @@ export class GameScene extends Phaser.Scene {
       this.bossBackdrop?.setPhase(phase);
       this.toast(`THE ERROR corrupted the weather: ${SEASON_LABEL[phase]}`);
     }
+    playSfx(this, 'boss-phase');
     gameState.addScore(100);
   }
 
@@ -565,7 +575,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = true;
 
     this.player.kill();
-    playSfx(this, 'hit');
+    playSfx(this, 'hurt');
     const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
 
@@ -604,6 +614,7 @@ export class GameScene extends Phaser.Scene {
       lives: gameState.lives,
     });
 
+    playSfx(this, 'goal');
     playSfx(this, 'level-clear');
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
@@ -644,6 +655,7 @@ export class GameScene extends Phaser.Scene {
   private pauseGame(): void {
     if (this.finished || this.dying) return;
     if (this.scene.isActive(SCENES.PAUSE) || this.scene.isActive(SCENES.HINT)) return;
+    playSfx(this, 'pause');
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
@@ -710,7 +722,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private consumeShield(): void {
-    this.shieldCharges = 0;
+    this.shieldCharges = Math.max(0, this.shieldCharges - 1);
+    if (this.shieldCharges > 0) {
+      playSfx(this, 'shield-block');
+      this.cameras.main.flash(70, 150, 210, 255);
+      return;
+    }
     const ring = this.shieldRing;
     this.shieldRing = undefined;
     if (ring) {
@@ -722,6 +739,7 @@ export class GameScene extends Phaser.Scene {
         onComplete: () => ring.destroy(),
       });
     }
+    playSfx(this, 'shield-break');
     this.cameras.main.flash(90, 120, 200, 255);
     this.toast('Shield broke — that hit was absorbed.');
   }
