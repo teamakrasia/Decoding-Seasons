@@ -13,13 +13,17 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "validate": "tsx scripts/validate-levels.ts",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "audio": "node scripts/render-music.mjs",
+    "audio:verify": "node scripts/render-music.mjs --verify"
   },
   "dependencies": {
     "phaser": "3.90.0"
   },
   "devDependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@playwright/test": "^1.65.2",
+    "@strudel/web": "^1.4.0",
     "@types/node": "^26.6.11",
     "prettier": "^3.10.2",
     "tsx": "^4.23.15",

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SCENES } from '@/config/game';
+import { MUSIC, playMusic, unlockAudio } from '@/core/audio';
 import { WORLDS, getLevel } from '@/levels/worlds';
 import { bindKeyOnce } from '@/systems/InputManager';
 import { save } from '@/systems/SaveManager';
@@ -29,6 +30,8 @@ export class HighScoreScene extends Phaser.Scene {
   }
 
   create(): void {
+    unlockAudio(this);
+    playMusic(this, MUSIC.menu, 0.32);
     this.build();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.build, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

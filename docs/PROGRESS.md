@@ -12,6 +12,17 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-25 - Per-context music (Strudel) + SFX integration
+- **Changed**
+  - Added code-generated music pipeline (Option A): 10 Strudel `.strudel.js` sources in `audio-production/strudel/` rendered offline by `scripts/render-music.mjs` (headless Chromium `renderPatternAudio` -> WAV -> lookahead peak limiter/master to ~ -14 LUFS -> MP3 via `@breezystack/lamejs`) into `public/audio/`.
+  - New tracks: `menu.mp3`, `level-spring/summer/rainy/autumn/winter.mp3`, `boss.mp3` (replaces original; original recoverable via git), `result-clear.mp3`, `result-gameover.mp3`, `cutscene.mp3`; legacy `level.mp3` kept as fallback.
+  - Wired music by context: menu screens use `MUSIC.menu`; gameplay uses `musicForLevel()` (boss -> boss theme, seasonal level -> season theme, unknown -> legacy fallback); Result plays clear/gameover music; overlay cutscene plays cutscene underscore and restores the underlying result music on exit.
+  - Added timer-driven cross-fades, same-track no-op, and `currentMusicRequest()` for overlay restore (`src/core/audio.ts`, `src/core/musicMap.ts`).
+  - Added Phase 6 procedural SFX (WebAudio, no new files): `land`, `spring`, `shield-block`, `shield-break`, `hurt`, `enemy-shoot`, `wind-gust`, `drink-water`, `drink-coffee`, `powerup`, `boss-phase`, `boss-defeat`, `menu-move`, `pause`, `unpause`, `npc-talk`, `meter-warn`, `goal`, `bump`; hooked into player, enemies/boss, NPC, season system, and scenes.
+  - Added `tests/unit/musicMap.test.ts`; updated `public/audio/README.md` and `audio-production/documentation/audio-implementation.md`.
+- **Files**: `scripts/render-music.mjs`, `audio-production/strudel/*.strudel.js`, `public/audio/*.mp3`, `public/audio/README.md`, `src/core/audio.ts`, `src/core/musicMap.ts`, `src/scenes/BootScene.ts`, `src/scenes/GameScene.ts`, `src/scenes/ResultScene.ts`, `src/scenes/CutsceneScene.ts`, `src/scenes/PauseScene.ts`, `src/scenes/TitleScene.ts`, `src/scenes/LevelSelectScene.ts`, `src/scenes/SettingsScene.ts`, `src/scenes/TutorialScene.ts`, `src/scenes/HighScoreScene.ts`, `src/entities/Player.ts`, `src/entities/enemies/Shooter.ts`, `src/entities/enemies/Boss.ts`, `src/entities/Npc.ts`, `src/systems/SeasonSystem.ts`, `tests/unit/musicMap.test.ts`, `audio-production/documentation/audio-implementation.md`, `docs/audio-music-sfx-plan.md`, `docs/PROGRESS.md`, `package.json`, `package-lock.json`
+- **Verified**: `npm run audio:verify` (10/10 OK; decoded peaks -0.16 to -2.29 dBFS, ~ -14 LUFS, 0.0% silence); `npm run typecheck`; `npm test` (63 passing, incl. 8 music-map tests); `npm run build`; Playwright smoke/cutscene/fullscreen/mobile/boss-backdrop/regressions/all-levels specs (one mobile jump-floor assertion and one all-levels boot timeout seen during batched runs were flaky/unrelated; both passed on isolated rerun/all-levels rerun). Browser verification via agent-browser + `window.__DECODING_SEASONS__` confirmed menu/spring/cutscene/result-clear/result-gameover/boss track selection and no overlapping playing sounds. Audio was not listened to (programmatic verification only).
+
 ### 2026-12-25 — Cutscenes, portrait fix, New Game replay, agent docs
 - **Changed**
   - Added the cutscene system: story script (`src/content/cutscenes.ts`), `CutsceneScene` (portrait dialogue, typewriter, skip, shake/flicker effects), intro on New Game, and once-per-save seasonal chats overlaid on the Result screen (`save.seenScenes`).

@@ -10,7 +10,7 @@ import {
   selectableLevels,
   type World,
 } from '@/levels/worlds';
-import { MUSIC, playMusic, unlockAudio } from '@/core/audio';
+import { MUSIC, playMusic, playSfx, unlockAudio } from '@/core/audio';
 import { bindKeyOnce } from '@/systems/InputManager';
 import { fullscreenReservedWidth, preparePlayPresentation } from '@/systems/MobileShell';
 import {
@@ -119,7 +119,7 @@ export class LevelSelectScene extends Phaser.Scene {
       this.worldId === 2 ? WORLD2_MENU_BACKDROP : undefined,
     );
     unlockAudio(this);
-    playMusic(this, MUSIC.level, 0.32);
+    playMusic(this, MUSIC.menu, 0.32);
     this.input.once('pointerdown', () => unlockAudio(this));
     this.input.keyboard?.once('keydown', () => unlockAudio(this));
 
@@ -639,8 +639,11 @@ export class LevelSelectScene extends Phaser.Scene {
   private selectIndex(index: number): void {
     const levels = this.getWorldLevels();
     if (levels.length === 0) return;
-    this.selectedIndex = Phaser.Math.Clamp(index, 0, levels.length - 1);
+    const next = Phaser.Math.Clamp(index, 0, levels.length - 1);
+    const changed = next !== this.selectedIndex;
+    this.selectedIndex = next;
     this.build();
+    if (changed) playSfx(this, 'menu-move');
   }
 
   private moveSelection(delta: number): void {
@@ -648,6 +651,7 @@ export class LevelSelectScene extends Phaser.Scene {
     if (levels.length <= 1) return;
     this.selectedIndex = (this.selectedIndex + delta + levels.length) % levels.length;
     this.build();
+    playSfx(this, 'menu-move');
   }
 
   private switchWorld(delta: number): void {
@@ -658,6 +662,7 @@ export class LevelSelectScene extends Phaser.Scene {
     this.worldId = next;
     this.selectedIndex = 0;
     this.build();
+    playSfx(this, 'menu-move');
   }
 
   private startSelected(): void {

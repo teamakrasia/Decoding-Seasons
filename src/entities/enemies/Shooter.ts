@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playSfx } from '@/core/audio';
 import { TEX } from '@/core/textures';
 import { Enemy } from '@/entities/Enemy';
 import { Projectile } from '@/entities/Projectile';
@@ -81,6 +82,7 @@ export class Shooter extends Enemy {
       Math.cos(angle) * this.projectileSpeed,
       Math.sin(angle) * this.projectileSpeed,
     );
+    playSfx(this.scene, 'enemy-shoot');
     this.nextShotAt = time + this.fireCooldownMs;
   }
 }
