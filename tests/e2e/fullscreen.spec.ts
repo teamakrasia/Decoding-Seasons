@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('fullscreen button is hidden on desktop PC mode', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => {
-    const game = (window as { __DECODIN_SEASONS__?: { isBooted?: boolean } }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: { isBooted?: boolean } }).__DECODING_SEASONS__;
     return Boolean(game?.isBooted);
   });
 
@@ -21,7 +21,7 @@ test('Space does not re-activate the fullscreen button after clicking it (touch-
   const page = await context.newPage();
   await page.goto('/');
   await page.waitForFunction(() => {
-    const game = (window as { __DECODIN_SEASONS__?: { isBooted?: boolean } }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: { isBooted?: boolean } }).__DECODING_SEASONS__;
     return Boolean(game?.isBooted);
   });
 

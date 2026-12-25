@@ -22,7 +22,7 @@ export interface BackdropArt {
 }
 
 /**
- * World 1 gameplay backdrops, one per season. Derived from the DECODIN SEASONS Figma
+ * World 1 gameplay backdrops, one per season. Derived from the DECODING SEASONS Figma
  * file's "level bg" section (one 6580x922 frame per season, exported as SVG and
  * rasterised at 4096x574):
  *

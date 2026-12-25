@@ -473,7 +473,7 @@ export class TitleScene extends Phaser.Scene {
     const titleY = topY + titleBlockH / 2;
 
     const title = this.add
-      .text(startX, titleY, 'DECODIN SEASONS', {
+      .text(startX, titleY, 'DECODING SEASONS', {
         fontFamily: '"Jersey20", "Arial Black", Impact, sans-serif',
         fontSize: titleFontSize,
         color: '#fffcee',
@@ -549,7 +549,7 @@ export class TitleScene extends Phaser.Scene {
     const groupTop = areaTop + Math.max(0, (areaBottom - areaTop - groupH) / 2);
 
     const title = this.add
-      .text(w / 2, groupTop + titleH / 2, 'DECODIN SEASONS', {
+      .text(w / 2, groupTop + titleH / 2, 'DECODING SEASONS', {
         fontFamily: '"Jersey20", "Arial Black", Impact, sans-serif',
         fontSize: `${Math.round(titleFont)}px`,
         color: '#fffcee',
@@ -667,7 +667,7 @@ export class TitleScene extends Phaser.Scene {
       this.children.removeAll();
       this.cameras.main.setBackgroundColor('#0d1117');
       this.add
-        .text(w / 2, h / 2, 'Thanks for playing DECODIN SEASONS!\n\nYou can close this tab.', {
+        .text(w / 2, h / 2, 'Thanks for playing DECODING SEASONS!\n\nYou can close this tab.', {
           fontFamily: GAME.FONT,
           fontSize: '28px',
           color: '#fffcee',

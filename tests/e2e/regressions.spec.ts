@@ -12,14 +12,14 @@ function collectErrors(page: Page): string[] {
 async function bootToTitle(page: Page): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => {
-    const game = (window as { __DECODIN_SEASONS__?: { isBooted?: boolean } }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: { isBooted?: boolean } }).__DECODING_SEASONS__;
     return Boolean(game?.isBooted);
   });
   await page.waitForTimeout(700);
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+        const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
         return (game?.scene.getScenes(true) ?? []).map((scene: any) => scene.scene.key as string);
       }),
     )
@@ -28,7 +28,7 @@ async function bootToTitle(page: Page): Promise<void> {
 
 async function dismissHintIfPresent(page: Page): Promise<void> {
   const hintActive = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     return Boolean(game?.scene.isActive('Hint'));
   });
   if (hintActive) {
@@ -40,7 +40,7 @@ async function dismissHintIfPresent(page: Page): Promise<void> {
 async function startLevel(page: Page, levelId: string, opts?: { skipHint?: boolean }): Promise<void> {
   await page.evaluate(
     ({ id, skipHint }) => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       for (const key of ['Title', 'Result', 'LevelSelect', 'Hud', 'Hint', 'Pause', 'Game']) {
         try {
           game.scene.stop(key);
@@ -55,7 +55,7 @@ async function startLevel(page: Page, levelId: string, opts?: { skipHint?: boole
 
   await page.waitForFunction(
     (id) => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const scene = game.scene.getScene('Game');
       return game.scene.isActive('Game') && scene?.levelDef?.id === id;
     },
@@ -68,10 +68,10 @@ async function startLevel(page: Page, levelId: string, opts?: { skipHint?: boole
 test('boss HUD leaves room for toast and boss powerups/row-9 coins are collectable', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
-  await startLevel(page, '2-3', { skipHint: true });
+  await startLevel(page, '2-1', { skipHint: true });
 
   const layout = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     const hud = game.scene.getScene('Hud');
     const powerups = scene.groups.powerups.getChildren().map((p: any) => ({
@@ -103,7 +103,7 @@ test('boss HUD leaves room for toast and boss powerups/row-9 coins are collectab
   expect(layout.row9Coins.some((c: any) => c.id === '2-1:coin:15')).toBe(true);
 
   const pickup = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     scene.seasonSystem.water = 1;
     const target = scene.groups.powerups.getChildren().find((p: any) => p.kind === 'pepper');
@@ -113,7 +113,7 @@ test('boss HUD leaves room for toast and boss powerups/row-9 coins are collectab
   });
   await page.waitForTimeout(300);
   const afterPickup = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     return {
       remaining: scene.groups.powerups.getChildren().length,
@@ -124,7 +124,7 @@ test('boss HUD leaves room for toast and boss powerups/row-9 coins are collectab
   expect(afterPickup.toast).toContain('PEPPER');
 
   const coin = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     scene.seasonSystem.water = 1;
     const target = scene.groups.coins.getChildren().find((c: any) => c.id === '2-1:coin:15');
@@ -134,7 +134,7 @@ test('boss HUD leaves room for toast and boss powerups/row-9 coins are collectab
   });
   await page.waitForTimeout(300);
   const afterCoin = await page.evaluate((id) => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     return {
       remaining: scene.groups.coins.getChildren().length,
@@ -149,50 +149,50 @@ test('boss HUD leaves room for toast and boss powerups/row-9 coins are collectab
 test('collected coins do not reappear after death and are not counted again', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
-  await startLevel(page, '2-3', { skipHint: true });
+  await startLevel(page, '2-1', { skipHint: true });
 
   await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     scene.seasonSystem.water = 1;
-    const coin = scene.groups.coins.getChildren().find((c: any) => c.id === '2-3:coin:8');
+    const coin = scene.groups.coins.getChildren().find((c: any) => c.id === '2-1:coin:8');
     scene.player.body.reset(coin.x, coin.y);
     scene.player.body.setVelocity(0, 0);
   });
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+        const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
         return game.scene.getScene('Hud').coinsText.text;
       }),
     )
     .toBe('1');
 
   await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     scene.seasonSystem.water = 1;
     scene.killPlayer();
   });
   await page.waitForFunction(
     () => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const scene = game.scene.getScene('Game');
-      return game.scene.isActive('Game') && scene?.levelDef?.id === '2-3' && !scene?.dying;
+      return game.scene.isActive('Game') && scene?.levelDef?.id === '2-1' && !scene?.dying;
     },
     null,
     { timeout: 8000 },
   );
 
   const afterDeath = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     const hud = game.scene.getScene('Hud');
     const ids = scene.groups.coins.getChildren().map((c: any) => c.id);
     return {
       hudCoins: hud.coinsText.text,
       lives: hud.livesText.text,
-      hasCollected: ids.includes('2-3:coin:8'),
+      hasCollected: ids.includes('2-1:coin:8'),
       count: ids.length,
     };
   });
@@ -208,21 +208,21 @@ test('result screen uses the finished level backdrop', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
 
-  for (const levelId of ['1-2', '2-3'] as const) {
+  for (const levelId of ['1-2', '2-1'] as const) {
     await startLevel(page, levelId, { skipHint: true });
     await page.evaluate(() => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const scene = game.scene.getScene('Game');
-      if (scene.levelDef.id === '2-3') scene.onBossDefeated();
+      if (scene.levelDef.id === '2-1') scene.onBossDefeated();
       scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
     });
     await page.waitForFunction(
-      () => (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__.scene.isActive('Result'),
+      () => (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Result'),
       null,
       { timeout: 8000 },
     );
     const result = await page.evaluate(() => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const scene = game.scene.getScene('Result');
       const layers = scene.children.list
         .filter((object: any) => typeof object.depth === 'number' && object.depth < 0)
@@ -277,7 +277,7 @@ test('held key repeat does not auto-navigate title menu', async ({ page }) => {
   await bootToTitle(page);
 
   const before = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     return game.scene.getScene('Title').selectedMenuIndex;
   });
 
@@ -289,7 +289,7 @@ test('held key repeat does not auto-navigate title menu', async ({ page }) => {
   await page.waitForTimeout(200);
 
   const after = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     return game.scene.getScene('Title').selectedMenuIndex;
   });
 

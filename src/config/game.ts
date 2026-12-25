@@ -45,5 +45,5 @@ export const SCENES = {
   HIGH_SCORE: 'HighScore',
 } as const;
 
-export const SAVE_KEY = 'decodin-seasons.save.v1';
-export const TUNING_KEY = 'decodin-seasons.tuning.v1';
+export const SAVE_KEY = 'decoding-seasons.save.v1';
+export const TUNING_KEY = 'decoding-seasons.tuning.v1';

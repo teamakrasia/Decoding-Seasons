@@ -16,21 +16,23 @@ describe('level progression', () => {
     ]);
   });
 
-  it('presents World 2 as two remix levels plus the boss', () => {
+  it('presents World 2 as boss-only', () => {
     const levels = selectableLevels(2);
-    expect(levels).toHaveLength(3);
-    expect(levels.map((level) => level.id)).toEqual(['2-1', '2-2', '2-3']);
-    expect(isBossLevel(levels[0])).toBe(false);
-    expect(isBossLevel(levels[1])).toBe(false);
-    expect(levels[2].name).toBe('The Error');
-    expect(isBossLevel(levels[2])).toBe(true);
+    expect(levels).toHaveLength(1);
+    expect(levels[0].id).toBe('2-1');
+    expect(levels[0].name).toBe('The Error');
+    expect(isBossLevel(levels[0])).toBe(true);
   });
 
-  it('chains World 1 into World 2 and unlocks The Error last', () => {
+  it('unlocks The Error after the last seasonal level', () => {
     expect(nextSelectableLevel('1-1')?.id).toBe('1-2');
     expect(nextSelectableLevel('1-5')?.id).toBe('2-1');
-    expect(nextSelectableLevel('2-1')?.id).toBe('2-2');
-    expect(nextSelectableLevel('2-2')?.id).toBe('2-3');
-    expect(nextSelectableLevel('2-3')).toBeUndefined();
+    expect(nextSelectableLevel('2-1')).toBeUndefined();
+  });
+
+  it('never routes the carousel to the World 2 test arenas', () => {
+    const ids = selectableLevels(2).map((level) => level.id);
+    expect(ids).not.toContain('2-2');
+    expect(ids).not.toContain('2-3');
   });
 });

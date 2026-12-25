@@ -58,11 +58,11 @@ const game = new Phaser.Game(config);
 declare global {
   interface Window {
     /** Exposed for Playwright and for poking at the game in devtools. */
-    __DECODIN_SEASONS__?: Phaser.Game;
+    __DECODING_SEASONS__?: Phaser.Game;
   }
 }
 
-window.__DECODIN_SEASONS__ = game;
+window.__DECODING_SEASONS__ = game;
 initMobileShell(game);
 
 export default game;

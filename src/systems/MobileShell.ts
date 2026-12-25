@@ -11,7 +11,7 @@ import { fullscreen } from '@/systems/FullscreenController';
 import { input } from '@/systems/InputManager';
 
 /** Dispatched on `window` whenever controls must drop their pressed visuals. */
-export const RESET_TOUCH_EVENT = 'decodin-seasons:reset-touch';
+export const RESET_TOUCH_EVENT = 'decoding-seasons:reset-touch';
 
 /** CSS pixel footprint reserved at the top-right for the DOM fullscreen button. */
 export const FULLSCREEN_RESERVED_WIDTH =

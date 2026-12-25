@@ -21,7 +21,7 @@ function collectErrors(page: Page): string[] {
 
 async function activeScenes(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     return (game?.scene.getScenes(true) ?? []).map((scene: any) => scene.scene.key as string);
   });
 }
@@ -29,7 +29,7 @@ async function activeScenes(page: Page): Promise<string[]> {
 async function bootToTitle(page: Page): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => {
-    const game = (window as { __DECODIN_SEASONS__?: { isBooted?: boolean } }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: { isBooted?: boolean } }).__DECODING_SEASONS__;
     return Boolean(game?.isBooted);
   });
   await page.waitForTimeout(700);
@@ -38,7 +38,7 @@ async function bootToTitle(page: Page): Promise<void> {
 
 async function dismissHintIfPresent(page: Page): Promise<void> {
   const hintActive = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     return Boolean(game?.scene.isActive('Hint'));
   });
   if (hintActive) {
@@ -88,21 +88,21 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
   // tests the completion -> save -> next-level path without a long input
   // sequence that would be brittle.
   await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
   });
 
   await page.waitForFunction(
-    () => (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__.scene.isActive('Result'),
+    () => (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Result'),
     null,
     { timeout: 8000 },
   );
 
   const result = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Result');
-    const save = JSON.parse(localStorage.getItem('decodin-seasons.save.v1') ?? 'null');
+    const save = JSON.parse(localStorage.getItem('decoding-seasons.save.v1') ?? 'null');
     return {
       outcome: scene?.result?.outcome ?? null,
       unlocked: save?.unlocked ?? [],
@@ -124,7 +124,7 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
 
   await page.waitForFunction(
     () => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const scene = game.scene.getScene('Game');
       return game.scene.isActive('Game') && scene?.levelDef?.id === '1-2';
     },

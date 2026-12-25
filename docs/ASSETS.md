@@ -151,7 +151,7 @@ procedural hills, clouds and sun drawn in `src/core/background.ts`:
 | Autumn | `public/backgrounds/world1/autumn.png`  | `public/backgrounds/world1/autumn-clouds.png`  | `public/backgrounds/world1/sun-autumn.png` | `39:701` (sky `39:702`) |
 | Winter | `public/backgrounds/world1/winter.png`  | `public/backgrounds/world1/winter-clouds.png`  | —                                        | `39:707` (sky `39:708`) |
 
-Source: the DECODIN SEASONS Figma file's "level bg" section (one 6580×922 frame per
+Source: the DECODING SEASONS Figma file's "level bg" section (one 6580×922 frame per
 season). The frames were exported as SVG and rasterised at 4096×574 (about
 0.62× of the frame, roughly one artwork pixel per design pixel at the normal
 camera zoom).
@@ -209,7 +209,7 @@ other non-painted themes keep the themed `MenuBackdrop`.
 ## Boss arena backdrop (World 2)
 
 World 2's only level, **2-1 The Error**, replaces the procedural `dusk`
-backdrop with layered painted art from the DECODIN SEASONS Figma file's "Boss"
+backdrop with layered painted art from the DECODING SEASONS Figma file's "Boss"
 section (`40:768`). All layers are local 1645x922 RGBA PNGs under
 `public/backgrounds/world2/` and are declared in
 `src/config/bossBackdrop.ts`:
@@ -332,7 +332,7 @@ its license and credit here or in a `CREDITS.md` — "free" is not a license.
 
 ## Attribution and redistribution
 
-If you distribute Decodin Seasons:
+If you distribute Decoding Seasons:
 
 - the **code** is yours to adapt; add your own license if you publish it;
 - the **generated art** is produced by the code, so it carries no separate

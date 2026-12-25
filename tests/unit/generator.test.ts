@@ -50,7 +50,7 @@ describe('procedural generator', () => {
   });
 
   it('keeps boss arena handcrafted', () => {
-    const t = getLevel('2-3')!;
+    const t = getLevel('2-1')!;
     const g = generateLevel(t, 999);
     expect(g.map).toEqual(t.map);
   });

@@ -6,7 +6,7 @@
  * entities, and boss-goal wiring without brittle input sequences.
  */
 
-const LEVELS = ['1-1', '1-2', '1-3', '1-4', '1-5', '2-1', '2-2', '2-3'];
+const LEVELS = ['1-1', '1-2', '1-3', '1-4', '1-5', '2-1'];
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -20,14 +20,14 @@ function collectErrors(page: Page): string[] {
 async function boot(page: Page): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => {
-    const game = (window as { __DECODIN_SEASONS__?: { isBooted?: boolean } }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: { isBooted?: boolean } }).__DECODING_SEASONS__;
     return Boolean(game?.isBooted);
   });
   await page.waitForTimeout(700);
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+        const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
         return (game?.scene.getScenes(true) ?? []).map((scene: any) => scene.scene.key as string);
       }),
     )
@@ -36,7 +36,7 @@ async function boot(page: Page): Promise<void> {
 
 async function dismissHintIfPresent(page: Page): Promise<void> {
   const hintActive = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     return Boolean(game?.scene.isActive('Hint'));
   });
   if (hintActive) {
@@ -47,7 +47,7 @@ async function dismissHintIfPresent(page: Page): Promise<void> {
 
 async function startLevel(page: Page, levelId: string): Promise<void> {
   await page.evaluate((id) => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     game.scene.stop('Title');
     game.scene.stop('Result');
     game.scene.stop('LevelSelect');
@@ -58,7 +58,7 @@ async function startLevel(page: Page, levelId: string): Promise<void> {
 
   await page.waitForFunction(
     (id) => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const scene = game.scene.getScene('Game');
       return game.scene.isActive('Game') && scene?.levelDef?.id === id;
     },
@@ -68,7 +68,7 @@ async function startLevel(page: Page, levelId: string): Promise<void> {
   await dismissHintIfPresent(page);
 }
 
-test('dev unlock shows all cards across both worlds', async ({ page }) => {
+test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page);
 
@@ -79,7 +79,7 @@ test('dev unlock shows all cards across both worlds', async ({ page }) => {
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+        const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
         return (game?.scene.getScenes(true) ?? []).map((scene: any) => scene.scene.key as string);
       }),
     )
@@ -88,19 +88,19 @@ test('dev unlock shows all cards across both worlds', async ({ page }) => {
   await page.waitForTimeout(400);
 
   const unlocked = await page.evaluate(() => {
-    const save = JSON.parse(localStorage.getItem('decodin-seasons.save.v1') ?? 'null');
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const save = JSON.parse(localStorage.getItem('decoding-seasons.save.v1') ?? 'null');
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     return {
       ids: save?.unlocked ?? [],
       cards: game.scene.getScene('LevelSelect')?.cards?.length ?? 0,
     };
   });
-  expect(unlocked.ids).toHaveLength(8);
+  expect(unlocked.ids).toHaveLength(6);
   expect(unlocked.cards).toBe(5);
 
   const pagerLabels = () =>
     page.evaluate(() => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const scene = game.scene.getScene('LevelSelect');
       const labels: string[] = [];
       const visit = (objects: any[]): void => {
@@ -114,11 +114,11 @@ test('dev unlock shows all cards across both worlds', async ({ page }) => {
     });
   expect(await pagerLabels()).toHaveLength(2);
 
-  // World 2 shows both remix levels plus the boss arena.
+  // World 2 only exposes The Error, never the internal test arenas.
   await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(300);
   const worldTwo = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('LevelSelect');
     return {
       cards: scene?.cards?.length ?? 0,
@@ -126,11 +126,11 @@ test('dev unlock shows all cards across both worlds', async ({ page }) => {
       ids: (scene?.cards ?? []).map((card: any) => card.level.id),
     };
   });
-  expect(worldTwo.cards).toBe(3);
-  expect(worldTwo.ids).toEqual(['2-1', '2-2', '2-3']);
-  expect(worldTwo.names).toEqual(['Static Rain', 'Signal Wind', 'The Error']);
-  // A multi-level world has a pager to page through.
-  expect(await pagerLabels()).toHaveLength(2);
+  expect(worldTwo.cards).toBe(1);
+  expect(worldTwo.ids).toEqual(['2-1']);
+  expect(worldTwo.names).toEqual(['The Error']);
+  // A single-level world has nothing to page through.
+  expect(await pagerLabels()).toEqual([]);
 
   await page.keyboard.press('ArrowUp');
   await page.waitForTimeout(300);
@@ -138,7 +138,7 @@ test('dev unlock shows all cards across both worlds', async ({ page }) => {
   await startLevel(page, '1-2');
   await page.waitForTimeout(450);
   const before = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     const hud = game.scene.getScene('Hud');
     const bottle = scene.groups.coins.getChildren().find((coin: any) => coin.drink === 'bottle');
@@ -155,14 +155,14 @@ test('dev unlock shows all cards across both worlds', async ({ page }) => {
   expect(Math.abs(before.meterWidth - 166 * before.water)).toBeLessThan(6);
 
   await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     const bottle = scene.groups.coins.getChildren().find((coin: any) => coin.drink === 'bottle');
     scene.player.body.reset(bottle.x, bottle.y);
   });
   await page.waitForTimeout(250);
   const after = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     return { water: scene.seasonSystem.water, coins: scene.groups.coins.getChildren().length };
   });
@@ -170,7 +170,7 @@ test('dev unlock shows all cards across both worlds', async ({ page }) => {
   expect(after.coins).toBeLessThan(before.coins);
 
   const powerupBefore = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     const powerup = scene.groups.powerups.getChildren()[0] as any;
     return {
@@ -183,7 +183,7 @@ test('dev unlock shows all cards across both worlds', async ({ page }) => {
   expect(powerupBefore.total).toBeGreaterThan(0);
 
   await page.evaluate((kind: string) => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     const powerup =
       scene.groups.powerups.getChildren().find((item: any) => item.kind === kind) ??
@@ -192,7 +192,7 @@ test('dev unlock shows all cards across both worlds', async ({ page }) => {
   }, powerupBefore.kind);
   await page.waitForTimeout(250);
   const powerupAfter = await page.evaluate((kind: string) => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     return {
       active: scene.activePowerUps.has(kind),
@@ -215,10 +215,10 @@ test('dev unlock shows all cards across both worlds', async ({ page }) => {
 test('the boss takes six stunned stomps and unlocks hardcore', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page);
-  await startLevel(page, '2-3');
+  await startLevel(page, '2-1');
 
   await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     for (let i = 0; i < 6; i++) {
       scene.boss.mode = 'stunned';
@@ -229,7 +229,7 @@ test('the boss takes six stunned stomps and unlocks hardcore', async ({ page }) 
   // The defeat tween holds the mixed-weather finale before the exit opens.
   await page.waitForFunction(
     () => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const scene = game.scene.getScene('Game');
       return Boolean(scene.level.goal?.body?.enable);
     },
@@ -237,7 +237,7 @@ test('the boss takes six stunned stomps and unlocks hardcore', async ({ page }) 
     { timeout: 5000 },
   );
   const afterBoss = await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     return {
       hp: scene.boss?.hp ?? null,
@@ -248,18 +248,18 @@ test('the boss takes six stunned stomps and unlocks hardcore', async ({ page }) 
   expect(afterBoss.goalEnabled).toBe(true);
 
   await page.evaluate(() => {
-    const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
   });
   await page.waitForFunction(
-    () => (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__.scene.isActive('Result'),
+    () => (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Result'),
     null,
     { timeout: 8000 },
   );
 
   const hardcore = await page.evaluate(() => {
-    const raw = localStorage.getItem('decodin-seasons.hardcore.v1');
+    const raw = localStorage.getItem('decoding-seasons.hardcore.v1');
     return raw ? JSON.parse(raw) : null;
   });
   expect(hardcore?.unlocked).toBe(true);
@@ -273,28 +273,28 @@ test('every level boots, and every goal completes', async ({ page }) => {
   for (const levelId of LEVELS) {
     await startLevel(page, levelId);
 
-    if (levelId === '2-3') {
+    if (levelId === '2-1') {
       // The boss arena's goal is intentionally hidden until The Error dies.
       await page.evaluate(() => {
-        const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+        const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
         game.scene.getScene('Game').onBossDefeated();
       });
     }
 
     await page.evaluate(() => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const scene = game.scene.getScene('Game');
       scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
     });
 
     await page.waitForFunction(
-      () => (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__.scene.isActive('Result'),
+      () => (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Result'),
       null,
       { timeout: 8000 },
     );
 
     const outcome = await page.evaluate(() => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       return game.scene.getScene('Result')?.result?.outcome ?? null;
     });
     expect(outcome, levelId).toBe('complete');

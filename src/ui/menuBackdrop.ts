@@ -101,7 +101,7 @@ function paletteForTheme(theme?: Theme): BackdropPalette {
 }
 
 /**
- * The shared DECODIN SEASONS menu backdrop: sky gradient, soft sun, pixel clouds that
+ * The shared DECODING SEASONS menu backdrop: sky gradient, soft sun, pixel clouds that
  * drift left-to-right and wrap, two blocky ridge layers, and a grass/earth
  * strip. It fills the whole viewport, so menu screens never letterbox.
  *

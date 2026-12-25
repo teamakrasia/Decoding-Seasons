@@ -38,11 +38,11 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
-    // Menu art exported from the DECODIN SEASONS Figma file. These live in `public/`
+    // Menu art exported from the DECODING SEASONS Figma file. These live in `public/`
     // so the menus never depend on temporary remote asset URLs.
     // World 1 gameplay backdrops: a clean painted panorama, a seamless cloud
     // strip and (for Summer/Autumn) sun art per season, exported from the
-    // DECODIN SEASONS Figma file ("level bg"). Loaded once here so entering a level
+    // DECODING SEASONS Figma file ("level bg"). Loaded once here so entering a level
     // never decodes or uploads a texture mid-game.
     for (const art of Object.values(WORLD1_BACKDROPS)) {
       this.load.image(art.texture, art.path);

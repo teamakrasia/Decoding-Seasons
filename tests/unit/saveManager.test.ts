@@ -47,14 +47,14 @@ describe('SaveManager', () => {
 
   it('survives corrupt JSON', () => {
     const storage = memoryStorage();
-    storage.setItem('decodin-seasons.save.v1', '{not json');
+    storage.setItem('decoding-seasons.save.v1', '{not json');
     const save = new SaveManager(storage);
     expect(save.isUnlocked('1-1')).toBe(true);
   });
 
   it('discards saves from an unknown version', () => {
     const storage = memoryStorage();
-    storage.setItem('decodin-seasons.save.v1', JSON.stringify({ version: 99, unlocked: ['1-9'] }));
+    storage.setItem('decoding-seasons.save.v1', JSON.stringify({ version: 99, unlocked: ['1-9'] }));
     const save = new SaveManager(storage);
     expect(save.isUnlocked('1-9')).toBe(false);
   });

@@ -1,6 +1,6 @@
-# Decodin Seasons
+# Decoding Seasons
 
-An eight-level 2D platformer about a codebase whose weather broke, built with Phaser 3, TypeScript, and Vite.
+A six-level 2D platformer about a codebase whose weather broke, built with Phaser 3, TypeScript, and Vite.
 
 ![Phaser](https://img.shields.io/badge/Phaser-3.90-6a3fb5)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6)
@@ -33,9 +33,9 @@ An eight-level 2D platformer about a codebase whose weather broke, built with Ph
 
 ## Overview
 
-**Decodin Seasons** is a 2D platformer set inside a codebase where a bad patch broke the weather. You run, jump, and stomp through five seasons in `World 1 · Meadow.exe`, then work through two remix levels and a boss fight in `World 2 · Core.dll`.
+**Decoding Seasons** is a 2D platformer set inside a codebase where a bad patch broke the weather. You run, jump, and stomp through five seasons in `World 1 · Meadow.exe`, then take on the boss fight in `World 2 · Core.dll`.
 
-The game ships as a complete run: eight levels, seasonal hazards, a boss, power-ups, procedural level layouts, hardcore mode, and a post-level story panel.
+The game ships as a complete run: six levels, seasonal hazards, a boss, power-ups, procedural level layouts, hardcore mode, and a post-level story panel.
 
 It is for players who want a short, readable platformer with some weird compiler humor.
 
@@ -43,7 +43,7 @@ It is for players who want a short, readable platformer with some weird compiler
 
 ## Key features
 
-- **Eight levels across two worlds:** five seasonal stages, two remix levels, and one boss arena.
+- **Six levels across two worlds:** five seasonal stages and one boss arena.
 - **Seasonal hazards:** water loss, slippery ground, wind gusts, and freezing, each with its own counterplay.
 - **Boss fight:** The Error has six hit points, a stun window, projectiles, and weather phases that cycle all five seasons before a mixed-weather finale.
 - **Power-ups:** hotfix/pepper, double jump, shield, magnet, health, water bottles, and coffee.
@@ -66,9 +66,7 @@ It is for players who want a short, readable platformer with some weird compiler
 | `1-3` | Rainy | Rainy | Slippery ground, spike sections, and a shield. |
 | `1-4` | Autumn | Autumn | Wind gusts, shield, magnet, and pepper. |
 | `1-5` | Winter | Winter | Freeze meter, coffee, and double jump. |
-| `2-1` | Static Rain | Rainy | Remix room: slippery rain plus spike hallways. Shield helps before a slide. |
-| `2-2` | Signal Wind | Autumn | Remix room: wind plus springs. Use springs to reset momentum. |
-| `2-3` | The Error | Summer → Autumn → Winter → Spring → Rainy → Mixed | Boss arena. Six HP, seasonal weather flips, hidden exit. |
+| `2-1` | The Error | Summer → Autumn → Winter → Spring → Rainy → Mixed | Boss arena. Six HP, seasonal weather flips, hidden exit. |
 
 World names come from `src/levels/worlds.ts`:
 
@@ -109,17 +107,17 @@ Every 25 coins grants one extra life outside hardcore.
 - **Chaser:** follows the player but stops at walls and ledges.
 - **Jumper:** waits, then hops toward the player on a cooldown.
 - **Shooter:** fires aimed projectiles; the `mobile` variant patrols while shooting.
-- **The Error** (level `2-3`): six HP. It patrols and throws `null` / `NaN` projectiles, then stuns itself. A stomp only deals damage while it is stunned. The arena opens in summer, then each hit cycles the weather through autumn, winter, spring and rainy; at 1 HP all five seasons mix for the final phase, which fires faster and persists through the defeat sequence. Defeating it opens the hidden exit.
+- **The Error** (level `2-1`): six HP. It patrols and throws `null` / `NaN` projectiles, then stuns itself. A stomp only deals damage while it is stunned. The arena opens in summer, then each hit cycles the weather through autumn, winter, spring and rainy; at 1 HP all five seasons mix for the final phase, which fires faster and persists through the defeat sequence. Defeating it opens the hidden exit.
 
 ### Progression and modes
 
 - **Normal mode:** three lives. Death restarts the current level. Completing a level unlocks the next one.
-- **Saving:** unlocked levels and best coins/score per level are stored in `localStorage` under `decodin-seasons.save.v1`.
-- **Hardcore:** unlocks after clearing `2-3` (the boss). One life, no hints, and no extra life at 25 coins. Stored separately under `decodin-seasons.hardcore.v1`.
+- **Saving:** unlocked levels and best coins/score per level are stored in `localStorage` under `decoding-seasons.save.v1`.
+- **Hardcore:** unlocks after clearing `2-1` (the boss). One life, no hints, and no extra life at 25 coins. Stored separately under `decoding-seasons.hardcore.v1`.
 - **Dev shortcut:** press `U` on Level Select to unlock every level in the world list.
 - **Menu screens:** Tutorial shows the core controls. High Score lists the best coins and score for every seasonal level. Settings stores music and SFX toggles, resets scores, and deletes saved data.
 - **Result screen:** shows coins, score, lives, best score, and a post-level lore panel.
-- **Tuning:** press `` ` `` during play to edit physics values live; overrides persist under `decodin-seasons.tuning.v1`.
+- **Tuning:** press `` ` `` during play to edit physics values live; overrides persist under `decoding-seasons.tuning.v1`.
 - **Audio:** `public/audio/level.mp3` plays on normal stages/menus and `public/audio/boss.mp3` plays on the boss stage. Core SFX (jump, click, hit, stomp, boss attack, pickup, level clear, defeat) are synthesized in-browser and respect the SFX toggle.
 
 ## Controls
@@ -195,7 +193,7 @@ Gameplay screenshots are not committed yet. The images under `docs/images/` are 
 ### Install and run
 
 ```bash
-cd decodin-seasons
+cd decoding-seasons
 npm install
 npm run dev
 ```
@@ -340,7 +338,7 @@ There is no HTTP API in this repository. The game is a static client with no net
 | `src/utils/validateLevel.ts` | `validateLevel`, `assertValidLevel` | Structural level validation |
 | `src/systems/SaveManager.ts` | `save`, `SaveManager` | Progress, unlocks, and best scores |
 | `src/systems/Hardcore.ts` | `hardcore` | Separate hardcore unlock/active state |
-| `src/main.ts` | `game`, `window.__DECODIN_SEASONS__` | Phaser instance exposed for Playwright and devtools |
+| `src/main.ts` | `game`, `window.__DECODING_SEASONS__` | Phaser instance exposed for Playwright and devtools |
 
 ## Testing
 

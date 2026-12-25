@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 /**
- * Shared visual language for the DECODIN SEASONS menu screens.
+ * Shared visual language for the DECODING SEASONS menu screens.
  *
  * The Figma reference uses one warm palette across Levels, Tutorial, High
  * Score, Settings and Level Complete: a blue/green/cream sky, blocky clouds,

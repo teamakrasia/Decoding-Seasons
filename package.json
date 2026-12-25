@@ -1,9 +1,9 @@
 {
-  "name": "decodin-seasons",
+  "name": "decoding-seasons",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Decodin Seasons: a 2D platformer about a codebase whose weather broke.",
+  "description": "Decoding Seasons: a 2D platformer about a codebase whose weather broke.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

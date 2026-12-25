@@ -21,13 +21,13 @@ test.describe('mobile touch support', () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    await page.waitForFunction(() => (window as { __DECODIN_SEASONS__?: { isBooted?: boolean } }).__DECODIN_SEASONS__?.isBooted);
+    await page.waitForFunction(() => (window as { __DECODING_SEASONS__?: { isBooted?: boolean } }).__DECODING_SEASONS__?.isBooted);
 
     const gate = page.locator('#rotate-gate');
     await expect(gate).toBeVisible();
     await expect.poll(() =>
       page.evaluate(() => ({
-        paused: (window as { __DECODIN_SEASONS__?: { isPaused?: boolean } }).__DECODIN_SEASONS__?.isPaused,
+        paused: (window as { __DECODING_SEASONS__?: { isPaused?: boolean } }).__DECODING_SEASONS__?.isPaused,
         blocked: document.documentElement.classList.contains('rotate-blocked'),
       })),
     ).toEqual({ paused: true, blocked: true });
@@ -36,24 +36,24 @@ test.describe('mobile touch support', () => {
     await expect(gate).toBeHidden();
     await expect.poll(() =>
       page.evaluate(() => ({
-        paused: (window as { __DECODIN_SEASONS__?: { isPaused?: boolean } }).__DECODIN_SEASONS__?.isPaused,
-        title: (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__?.scene.isActive('Title'),
+        paused: (window as { __DECODING_SEASONS__?: { isPaused?: boolean } }).__DECODING_SEASONS__?.isPaused,
+        title: (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__?.scene.isActive('Title'),
         blocked: document.documentElement.classList.contains('rotate-blocked'),
       })),
     ).toEqual({ paused: false, title: true, blocked: false });
 
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__.scene.isActive('Hint'), null, {
+    await page.waitForFunction(() => (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Hint'), null, {
       timeout: 15000,
     });
     await page.keyboard.press('Escape');
-    await page.waitForFunction(() => (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__.scene.isActive('Game'), null, {
+    await page.waitForFunction(() => (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Game'), null, {
       timeout: 15000,
     });
     await page.waitForTimeout(400);
 
     const touchState = await page.evaluate(() => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const hud = game.scene.getScene('Hud');
       const buttons = hud.touch?.buttons ?? [];
       return {
@@ -72,7 +72,7 @@ test.describe('mobile touch support', () => {
     });
 
     const jumpPos = await page.evaluate(() => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const hud = game.scene.getScene('Hud');
       const jump = hud.touch.buttons.find((b: { action: string }) => b.action === 'jump');
       return { x: jump.container.x * hud.zoom, y: jump.container.y * hud.zoom };
@@ -80,7 +80,7 @@ test.describe('mobile touch support', () => {
     await page.touchscreen.tap(jumpPos.x, jumpPos.y);
     await page.waitForTimeout(220);
     const afterJump = await page.evaluate(() => {
-      const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const scene = game.scene.getScene('Game');
       return { y: Math.round(scene.player.y), onFloor: scene.player.body.blocked.down };
     });

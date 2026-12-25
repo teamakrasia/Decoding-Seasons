@@ -51,7 +51,7 @@ export const BOSS_SKY_STOPS: readonly { offset: number; color: string }[] = [
 ];
 
 /**
- * "The Error" boss arena backdrop, derived from the DECODIN SEASONS Figma file's Boss
+ * "The Error" boss arena backdrop, derived from the DECODING SEASONS Figma file's Boss
  * section (`40:768`). Every layer is a local 1645x922 PNG under
  * `public/backgrounds/world2/`:
  *
