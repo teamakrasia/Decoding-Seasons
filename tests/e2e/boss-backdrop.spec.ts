@@ -295,7 +295,7 @@ test('boss arena cycles every season, enters mixed at 1 HP, then reveals the vic
 }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
-  await startLevel(page, '2-1');
+  await startLevel(page, '2-3');
 
   // Keep the arena stable while the test drives the scripted phase sequence.
   await page.evaluate(() => {
@@ -400,7 +400,7 @@ test('boss arena cycles every season, enters mixed at 1 HP, then reveals the vic
 test('boss arena backdrop re-fits on desktop and compact resize', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
-  await startLevel(page, '2-1');
+  await startLevel(page, '2-3');
 
   expectBackdrop(await waitForPhaseFade(page, 'summer'), 'summer');
 
@@ -431,7 +431,7 @@ test('boss arena falls back to the classic backdrop when its art is missing', as
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     game.textures.remove('bg-boss-sky');
   });
-  await startLevel(page, '2-1');
+  await startLevel(page, '2-3');
 
   const before = await backdropState(page);
   expect(before.hasBackdrop).toBe(false);
@@ -503,31 +503,27 @@ test('level select uses the Error cover art only on the boss card', async ({ pag
     expect(card.art, card.id).toMatch(/^card-(spring|summer|rainy|autumn|winter)$/);
   }
 
-  // World 2 locked: the Error cover art sits behind the usual lock veil.
+  // World 2 locked: all three cards, each behind the usual lock veil. Only
+  // the boss arena (2-3) uses the Error cover art; the remix levels use
+  // their own seasonal card art.
   await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(400);
   const lockedWorld2 = await readCards();
   expect(lockedWorld2.worldId).toBe(2);
-  expect(lockedWorld2.cards).toHaveLength(1);
-  expect(lockedWorld2.cards[0]).toMatchObject({
-    id: '2-1',
-    art: 'card-error',
-    tinted: true,
-    locked: true,
-  });
+  expect(lockedWorld2.cards).toHaveLength(3);
+  expect(lockedWorld2.cards[0]).toMatchObject({ id: '2-1', art: 'card-rainy', tinted: true, locked: true });
+  expect(lockedWorld2.cards[1]).toMatchObject({ id: '2-2', art: 'card-autumn', tinted: true, locked: true });
+  expect(lockedWorld2.cards[2]).toMatchObject({ id: '2-3', art: 'card-error', tinted: true, locked: true });
 
   // Unlocked: clean cover art with no purple/seasonal tint.
   await page.keyboard.press('u');
   await page.waitForTimeout(400);
   const unlockedWorld2 = await readCards();
   expect(unlockedWorld2.worldId).toBe(2);
-  expect(unlockedWorld2.cards).toHaveLength(1);
-  expect(unlockedWorld2.cards[0]).toMatchObject({
-    id: '2-1',
-    art: 'card-error',
-    tinted: false,
-    locked: false,
-  });
+  expect(unlockedWorld2.cards).toHaveLength(3);
+  expect(unlockedWorld2.cards[0]).toMatchObject({ id: '2-1', art: 'card-rainy', tinted: false, locked: false });
+  expect(unlockedWorld2.cards[1]).toMatchObject({ id: '2-2', art: 'card-autumn', tinted: false, locked: false });
+  expect(unlockedWorld2.cards[2]).toMatchObject({ id: '2-3', art: 'card-error', tinted: false, locked: false });
 
   expect(errors, errors.join('\n')).toEqual([]);
 });

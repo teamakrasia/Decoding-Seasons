@@ -102,7 +102,7 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
   const result = await page.evaluate(() => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     const scene = game.scene.getScene('Result');
-    const save = JSON.parse(localStorage.getItem('decodin.save.v1') ?? 'null');
+    const save = JSON.parse(localStorage.getItem('decodin-seasons.save.v1') ?? 'null');
     return {
       outcome: scene?.result?.outcome ?? null,
       unlocked: save?.unlocked ?? [],

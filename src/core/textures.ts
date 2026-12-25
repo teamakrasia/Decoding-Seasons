@@ -2,12 +2,12 @@ import Phaser from 'phaser';
 import { seededRandom } from '@/utils/math';
 
 /**
- * All art in the project is **generated at runtime** with the canvas API.
+ * All base art is **generated at runtime** with the canvas API.
  *
  * That is a deliberate choice:
  *  - no external asset downloads, no licensing questions
  *  - every pixel is replaceable — see docs/ASSETS.md
- *  - developers can read exactly how a sprite is made
+ *  - each sprite is fully described in code
  *
  * To use your own art, drop a PNG in `public/assets/` and either load it in
  * PreloadScene or replace a generator here.

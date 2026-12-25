@@ -17,30 +17,6 @@ my drawing?” usually goes wrong.
 
 ---
 
-## Try the included demo characters first
-
-`public/assets/` ships with three ready-made examples. They are real, loadable
-files — not mockups. Use them to see the pipeline work before you draw anything.
-
-| File                           | Size   | What it is                         |
-| ------------------------------ | ------ | ---------------------------------- |
-
-
-**See the demo hero in game (30 seconds):**
-
-1. In `src/scenes/BootScene.ts` → `PreloadScene.preload()`, uncomment:
-   ```ts
-     frameWidth: 32,
-     frameHeight: 32,
-   });
-   ```
-3. Run `npm run dev`. The hero on the title screen and in every level is now
-   the teal demo character.
-   own drawing and repeat.
-
-
----
-
 ## Where files go
 
 ```
@@ -48,6 +24,7 @@ public/
   assets/        ← character art goes here (this folder exists now)
     hero.png
     npc-smith.png
+  audio/         ← optional sound
 ```
 
 `public/` is special in Vite: files inside it are served from the site **root**.
@@ -95,8 +72,9 @@ So the canvas is **256×32** (8 × 32) and the file is `public/assets/hero.png`.
 More frames than eight are fine _only_ if you also update the arrays in
 `PLAYER_SPEC.anims`; the animation names are data, not scene code.
 
-<img src="images/hero-sheet-guide.png" alt="The demo hero sheet enlarged: frame 0 idle, frames 1–4 run, 5 jump, 6 fall, 7 hurt." width="900">
+<img src="images/hero-sheet-guide.png" alt="The hero sheet enlarged: frame 0 idle, frames 1–4 run, 5 jump, 6 fall, 7 hurt." width="900">
 
+The guide shows an example hero sheet enlarged 3×. The grey checkerboard
 means “transparent”, and the order is exactly what the game expects. If your
 sheet does not look like this, the animation will be wrong even if the drawing
 is good.
@@ -106,7 +84,7 @@ is good.
 An NPC is a single **32×32** PNG, for example `public/assets/npc-smith.png`.
 The drawing can be any shape; the pink box is the collision body the game uses.
 
-<img src="images/npc-guide.png" alt="The demo NPC enlarged: a 32×32 transparent image with a 26×28 collision body offset by 3×4 pixels." width="660">
+<img src="images/npc-guide.png" alt="An example NPC enlarged: a 32×32 transparent image with a 26×28 collision body offset by 3×4 pixels." width="660">
 
 ---
 
@@ -227,6 +205,7 @@ Then the level only needs `{ "type": "npc.smith", "x": 12, "y": 14 }`.
 ## Enemies and other characters
 
 - **Recolour only?** Subclass `Walker` and call `this.setTint(0xff7a9c)`.
+  No image and no animation work.
 - **New enemy art?** Copy `Walker` to a new class, pass your texture key to
   `super(...)`, and create your own animation. The `walker-walk` animation is
   hard-wired to the built-in walker strip, so a new enemy needs its own
@@ -234,33 +213,41 @@ Then the level only needs `{ "type": "npc.smith", "x": 12, "y": 14 }`.
 - **Tiles and objects?** Same rule: load the image in `PreloadScene`, then point
   the entity/tile at the new key. See [ASSETS.md](ASSETS.md).
 
-complete example of "new enemy art", not just a concept:
+The example below adds a **64×32** two-frame enemy strip saved as
+`public/assets/slime.png`:
 
 ```ts
 // PreloadScene.preload()
+this.load.spritesheet('slime', 'assets/slime.png', {
   frameWidth: 32,
   frameHeight: 32,
 });
 ```
 
 ```ts
-// src/entities/enemies/DemoSlime.ts
+// src/entities/enemies/Slime.ts
 import { Enemy } from '@/entities/Enemy';
 import type { GameScene } from '@/scenes/GameScene';
 
-export class DemoSlime extends Enemy {
+export class Slime extends Enemy {
   private dir = -1;
 
   constructor(scene: GameScene, x: number, y: number) {
+    super(scene, x, y, 'slime', 0);
     this.body.setSize(24, 24).setOffset(4, 6);
     this.points = 150;
+    if (!scene.anims.exists('slime-hop')) {
       scene.anims.create({
+        key: 'slime-hop',
         frames: [
+          { key: 'slime', frame: 0 },
+          { key: 'slime', frame: 1 },
         ],
         frameRate: 4,
         repeat: -1,
       });
     }
+    this.play('slime-hop');
     scene.groups.enemies.add(this);
   }
 
@@ -274,7 +261,7 @@ export class DemoSlime extends Enemy {
 ```
 
 Register it in `src/content/index.ts` with
-`registerEntity('enemy.slime', (scene, spec) => new DemoSlime(scene, spec.x, spec.y));`
+`registerEntity('enemy.slime', (scene, spec) => new Slime(scene, spec.x, spec.y));`
 and place `{ "type": "enemy.slime", "x": 20, "y": 14 }` in a level.
 
 ---
@@ -290,6 +277,7 @@ If you do not want image files at all, edit the drawing functions in
 
 They use plain Canvas 2D: `fillRect`, paths, gradients, arcs. Change colours,
 add a hat, or replace the whole silhouette. Reload and it is in the game. This
+is the fastest path for quick iteration because there is nothing to export or
 preload.
 
 ---

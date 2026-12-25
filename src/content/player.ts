@@ -32,7 +32,7 @@ export interface PlayerSpec {
 }
 
 export const PLAYER_SPEC: PlayerSpec = {
-  texture: 'PLAYER-HERO',
+  texture: 'player-hero',
   // Bottom (offsetY + height = 30) matches the drawn shoe bottom in idle/fall frames.
   body: { width: 16, height: 25, offsetX: 8, offsetY: 5 },
   anims: {
@@ -47,6 +47,5 @@ export const PLAYER_SPEC: PlayerSpec = {
 
 /** Swap this for your own subclass to change how the hero moves. */
 export function createPlayer(scene: GameScene, x: number, y: number): Player {
-  // TODO(development): return your own Player subclass here (task 8).
   return new Player(scene, x, y, PLAYER_SPEC);
 }

@@ -1,7 +1,7 @@
 {
   "name": "Decodin Seasons",
   "short_name": "Decodin Seasons",
-  "description": "A playable, playable 2D platformer adventure. Best played in landscape.",
+  "description": "A 2D platformer about a codebase whose weather broke. Best played in landscape.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

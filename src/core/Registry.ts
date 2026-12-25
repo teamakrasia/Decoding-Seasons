@@ -35,7 +35,7 @@ export function registeredTypes(): string[] {
 
 /**
  * Build an object from a spawn spec. Unknown types are warned about (and
- * skipped) rather than crashing the level — a developer typo should never
+ * skipped) rather than crashing the level — an unknown object type should never
  * make the game unplayable.
  */
 export function createEntity(

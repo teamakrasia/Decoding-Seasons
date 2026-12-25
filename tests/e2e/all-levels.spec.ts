@@ -6,7 +6,7 @@
  * entities, and boss-goal wiring without brittle input sequences.
  */
 
-const LEVELS = ['1-1', '1-2', '1-3', '1-4', '1-5', '2-1'];
+const LEVELS = ['1-1', '1-2', '1-3', '1-4', '1-5', '2-1', '2-2', '2-3'];
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -68,7 +68,7 @@ async function startLevel(page: Page, levelId: string): Promise<void> {
   await dismissHintIfPresent(page);
 }
 
-test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) => {
+test('dev unlock shows all cards across both worlds', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page);
 
@@ -88,14 +88,14 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
   await page.waitForTimeout(400);
 
   const unlocked = await page.evaluate(() => {
-    const save = JSON.parse(localStorage.getItem('decodin.save.v1') ?? 'null');
+    const save = JSON.parse(localStorage.getItem('decodin-seasons.save.v1') ?? 'null');
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     return {
       ids: save?.unlocked ?? [],
       cards: game.scene.getScene('LevelSelect')?.cards?.length ?? 0,
     };
   });
-  expect(unlocked.ids).toHaveLength(6);
+  expect(unlocked.ids).toHaveLength(8);
   expect(unlocked.cards).toBe(5);
 
   const pagerLabels = () =>
@@ -114,7 +114,7 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
     });
   expect(await pagerLabels()).toHaveLength(2);
 
-  // World 2 only exposes The Error, never the internal test arenas.
+  // World 2 shows both remix levels plus the boss arena.
   await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(300);
   const worldTwo = await page.evaluate(() => {
@@ -126,11 +126,11 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
       ids: (scene?.cards ?? []).map((card: any) => card.level.id),
     };
   });
-  expect(worldTwo.cards).toBe(1);
-  expect(worldTwo.ids).toEqual(['2-1']);
-  expect(worldTwo.names).toEqual(['The Error']);
-  // A single-level world has nothing to page through.
-  expect(await pagerLabels()).toEqual([]);
+  expect(worldTwo.cards).toBe(3);
+  expect(worldTwo.ids).toEqual(['2-1', '2-2', '2-3']);
+  expect(worldTwo.names).toEqual(['Static Rain', 'Signal Wind', 'The Error']);
+  // A multi-level world has a pager to page through.
+  expect(await pagerLabels()).toHaveLength(2);
 
   await page.keyboard.press('ArrowUp');
   await page.waitForTimeout(300);
@@ -215,7 +215,7 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
 test('the boss takes six stunned stomps and unlocks hardcore', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page);
-  await startLevel(page, '2-1');
+  await startLevel(page, '2-3');
 
   await page.evaluate(() => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
@@ -259,7 +259,7 @@ test('the boss takes six stunned stomps and unlocks hardcore', async ({ page }) 
   );
 
   const hardcore = await page.evaluate(() => {
-    const raw = localStorage.getItem('decodin.hardcore.v1');
+    const raw = localStorage.getItem('decodin-seasons.hardcore.v1');
     return raw ? JSON.parse(raw) : null;
   });
   expect(hardcore?.unlocked).toBe(true);
@@ -273,7 +273,7 @@ test('every level boots, and every goal completes', async ({ page }) => {
   for (const levelId of LEVELS) {
     await startLevel(page, levelId);
 
-    if (levelId === '2-1') {
+    if (levelId === '2-3') {
       // The boss arena's goal is intentionally hidden until The Error dies.
       await page.evaluate(() => {
         const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;

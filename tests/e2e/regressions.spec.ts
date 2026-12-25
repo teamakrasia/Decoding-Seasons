@@ -68,7 +68,7 @@ async function startLevel(page: Page, levelId: string, opts?: { skipHint?: boole
 test('boss HUD leaves room for toast and boss powerups/row-9 coins are collectable', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
-  await startLevel(page, '2-1', { skipHint: true });
+  await startLevel(page, '2-3', { skipHint: true });
 
   const layout = await page.evaluate(() => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
@@ -149,13 +149,13 @@ test('boss HUD leaves room for toast and boss powerups/row-9 coins are collectab
 test('collected coins do not reappear after death and are not counted again', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
-  await startLevel(page, '2-1', { skipHint: true });
+  await startLevel(page, '2-3', { skipHint: true });
 
   await page.evaluate(() => {
     const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
     const scene = game.scene.getScene('Game');
     scene.seasonSystem.water = 1;
-    const coin = scene.groups.coins.getChildren().find((c: any) => c.id === '2-1:coin:8');
+    const coin = scene.groups.coins.getChildren().find((c: any) => c.id === '2-3:coin:8');
     scene.player.body.reset(coin.x, coin.y);
     scene.player.body.setVelocity(0, 0);
   });
@@ -178,7 +178,7 @@ test('collected coins do not reappear after death and are not counted again', as
     () => {
       const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
       const scene = game.scene.getScene('Game');
-      return game.scene.isActive('Game') && scene?.levelDef?.id === '2-1' && !scene?.dying;
+      return game.scene.isActive('Game') && scene?.levelDef?.id === '2-3' && !scene?.dying;
     },
     null,
     { timeout: 8000 },
@@ -192,7 +192,7 @@ test('collected coins do not reappear after death and are not counted again', as
     return {
       hudCoins: hud.coinsText.text,
       lives: hud.livesText.text,
-      hasCollected: ids.includes('2-1:coin:8'),
+      hasCollected: ids.includes('2-3:coin:8'),
       count: ids.length,
     };
   });
@@ -208,12 +208,12 @@ test('result screen uses the finished level backdrop', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
 
-  for (const levelId of ['1-2', '2-1'] as const) {
+  for (const levelId of ['1-2', '2-3'] as const) {
     await startLevel(page, levelId, { skipHint: true });
     await page.evaluate(() => {
       const game = (window as { __DECODIN_SEASONS__?: any }).__DECODIN_SEASONS__;
       const scene = game.scene.getScene('Game');
-      if (scene.levelDef.id === '2-1') scene.onBossDefeated();
+      if (scene.levelDef.id === '2-3') scene.onBossDefeated();
       scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
     });
     await page.waitForFunction(

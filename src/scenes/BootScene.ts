@@ -29,9 +29,8 @@ export class BootScene extends Phaser.Scene {
 /**
  * Preload: the place to load external files.
  *
- * The project has none, so this scene is instant. It is still here because
- * every development developer eventually adds a sprite, and this is where it
- * goes. See docs/CHARACTERS.md for the full draw → export → load walkthrough.
+ * Loads the painted backdrops, hero sprite strip, and audio before the menus
+ * and levels start. See docs/CHARACTERS.md for the full draw → export → load walkthrough.
  */
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -95,19 +94,12 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('asset-boss-glitch-white', 'assets/boss elements/glitch_white.png');
     this.load.image('asset-boss-trail', 'assets/boss elements/trail_dots.png');
 
-    // Demo hero strip (8 × 32×32 frames: idle, run ×4, jump, fall, hurt).
-    this.load.spritesheet('PLAYER-HERO', 'assets/hero.png', {
+    // Hero strip (8 × 32×32 frames: idle, run ×4, jump, fall, hurt).
+    this.load.spritesheet('player-hero', 'assets/hero.png', {
       frameWidth: 32,
       frameHeight: 32,
     });
 
-    // Ready-made examples live in public/assets/example-*.png. Uncomment to try
-    // them before drawing your own (see docs/CHARACTERS.md).
-    // this.load.image('npc', 'assets/npc.png');
-    // this.load.spritesheet('enemy', 'assets/enemy.png', {
-    //   frameWidth: 32,
-    //   frameHeight: 32,
-    // });
     //
     // Your hero: an 8-frame strip, 32×32 per frame (256×32 total).
     // this.load.spritesheet('my-hero', 'assets/hero.png', {

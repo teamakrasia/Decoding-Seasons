@@ -270,7 +270,8 @@ registerEntity('gem', (scene, spec) => new Gem(scene, spec.x, spec.y));
 that group with the player. The score is added by the existing coin handler, so
 new pickups work with zero scene changes.
 
-to the handler.
+To award extra score for special pickups, add a `bonusScore` field to `Coin`
+and two lines to the handler.
 
 If you want a pickup with _different_ behaviour (health, keys, power-ups), use
 a **new group**:
@@ -349,7 +350,7 @@ new art.
 ## 8. Audio
 
 The base game is silent: no `AudioManager`, no mute key, no files. Adding sound
-than a gap. The seams:
+is an optional extension rather than a gap. The seams:
 
 1. put files in `public/audio/`,
 2. load them in `PreloadScene`,
@@ -360,18 +361,3 @@ than a gap. The seams:
 
 The game must remain playable with every audio file deleted. If you ship a
 track, record its license.
-
----
-
-## 9. AI-generated content
-
-The optional AI seam is documented separately in **[AI.md](AI.md)**. The short
-version:
-
-- `.env.example` + `vite.config.ts` — a `/llm` dev proxy; no key in git.
-- `registerLevel()` in `src/levels/worlds.ts` — register a generated `LevelDef`
-  and start it with `scene.start('Game', { levelId })`.
-- `Npc.setLines()` — swap in generated dialogue over authored fallback lines.
-- `validateLevel()` — reject bad generated maps before they load.
-
-Keep authored content as the fallback; the game must play with the gateway

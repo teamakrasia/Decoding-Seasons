@@ -147,7 +147,7 @@ export class PauseScene extends Phaser.Scene {
       unlockAudio(this);
       if (on) {
         // Resume/play the appropriate track for the current level.
-        const isBoss = this.levelId === '2-1';
+        const isBoss = this.levelId === '2-3';
         playMusic(this, isBoss ? MUSIC.boss : MUSIC.level, isBoss ? 0.34 : 0.3);
       } else {
         applyMusicSetting(this);
@@ -243,7 +243,7 @@ export class PauseScene extends Phaser.Scene {
       save.setMusic(on);
       unlockAudio(this);
       if (on) {
-        const isBoss = this.levelId === '2-1';
+        const isBoss = this.levelId === '2-3';
         playMusic(this, isBoss ? MUSIC.boss : MUSIC.level, isBoss ? 0.34 : 0.3);
       } else {
         applyMusicSetting(this);

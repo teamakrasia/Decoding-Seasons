@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Decodin Seasons: a playable, playable 2D platformer adventure for the Decodin Seasons  release.",
+  "description": "Decodin Seasons: a 2D platformer about a codebase whose weather broke.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -13,7 +13,6 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "validate": "tsx scripts/validate-levels.ts",
-    "check": "tsx scripts/validate-levels.ts",
     "format": "prettier --write ."
   },
   "dependencies": {

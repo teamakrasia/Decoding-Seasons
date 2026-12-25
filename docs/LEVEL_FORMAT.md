@@ -166,6 +166,7 @@ Most objects are centred on their tile. Two useful exceptions:
 ### Unknown types do not crash
 
 If a level references a type that is not registered, the loader logs a warning
+and skips it. That keeps a typo from making the level
 unplayable. The warning lists every registered type.
 
 ---
@@ -251,5 +252,5 @@ you also add them to a world's `levels` array.
 
 **Always validate generated data first.** `validateLevel` is the same check the
 CLI runs; it catches ragged rows, unknown legend characters, spawns inside
-walls, and a missing goal. The AI walkthrough in [AI.md](AI.md) uses this as the
-type guard for a generated level.
+walls, and a missing goal. Use it as the type guard before registering a
+runtime level.

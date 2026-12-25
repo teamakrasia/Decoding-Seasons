@@ -53,8 +53,8 @@ const SEASON_ORDER: Season[] = ['spring', 'summer', 'rainy', 'autumn', 'winter']
  * Figma Levels screen: animated sky backdrop, world switch, and a seasonal
  * carousel of real card art. Selection is keyboard- and pointer-driven.
  *
- * World 2 is boss-only: it shows just The Error, never the internal test
- * arenas that still exist in the level files.
+ * World 2 has two remix levels (Static Rain, Signal Wind) plus the boss
+ * arena (The Error), all shown in the carousel.
  */
 export class LevelSelectScene extends Phaser.Scene {
   private worldId: WorldId = 1;

@@ -13,8 +13,8 @@ import { screenView } from '@/core/viewport';
 /**
  * Live physics tuning panel. Toggle with `~`.
  *
- * This is the single most useful tool in the project: you can dial in the jump
- * while playing, then copy the final numbers into src/config/physics.ts.
+ * Handy for dialing in the jump while playing: copy the final numbers into
+ * src/config/physics.ts when you are happy with them.
  *
  *   [ / ]  choose a value
  *   - / =  decrease / increase

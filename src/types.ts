@@ -29,7 +29,7 @@ export interface TilePoint {
 
 /**
  * One thing to place in a level. `type` is looked up in the entity registry,
- * so developers add new object types without touching the loader.
+ * so new object types can be added without touching the loader.
  */
 export interface SpawnSpec {
   type: string;

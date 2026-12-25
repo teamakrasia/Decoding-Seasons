@@ -1,5 +1,6 @@
 # Assets and art
 
+The game ships with **zero external asset files** for its base art. Every texture is drawn at
 boot with the Canvas 2D API in `src/core/textures.ts`. That means:
 
 - `npm install` cannot fail on a missing image;
@@ -150,6 +151,7 @@ procedural hills, clouds and sun drawn in `src/core/background.ts`:
 | Autumn | `public/backgrounds/world1/autumn.png`  | `public/backgrounds/world1/autumn-clouds.png`  | `public/backgrounds/world1/sun-autumn.png` | `39:701` (sky `39:702`) |
 | Winter | `public/backgrounds/world1/winter.png`  | `public/backgrounds/world1/winter-clouds.png`  | —                                        | `39:707` (sky `39:708`) |
 
+Source: the DECODIN SEASONS Figma file's "level bg" section (one 6580×922 frame per
 season). The frames were exported as SVG and rasterised at 4096×574 (about
 0.62× of the frame, roughly one artwork pixel per design pixel at the normal
 camera zoom).
@@ -207,6 +209,7 @@ other non-painted themes keep the themed `MenuBackdrop`.
 ## Boss arena backdrop (World 2)
 
 World 2's only level, **2-1 The Error**, replaces the procedural `dusk`
+backdrop with layered painted art from the DECODIN SEASONS Figma file's "Boss"
 section (`40:768`). All layers are local 1645x922 RGBA PNGs under
 `public/backgrounds/world2/` and are declared in
 `src/config/bossBackdrop.ts`:
@@ -281,7 +284,8 @@ seasonal covers.
 
 ## Where to get license-safe art
 
-placeholders, these are reliable starting points:
+If you want to replace the generated placeholder art, these are reliable
+starting points:
 
 | Source                                                  | License             | Good for                          |
 | ------------------------------------------------------- | ------------------- | --------------------------------- |
@@ -291,11 +295,12 @@ placeholders, these are reliable starting points:
 | [Google Fonts](https://fonts.google.com)                | OFL                 | UI fonts (if you want one)        |
 
 **Always check the license on the individual asset page.** “Free” is not a
+license. CC0 is the safest option because it requires no attribution;
 CC-BY requires credit, and you must include that credit in your README or an
 in-game credits screen.
 
-bundle. If you add a webfont, put the `.woff2` in `public/fonts/`, load it with
-`@font-face` in `index.html`, and use the family name in `GAME.FONT`.
+Fonts live in `public/fonts/`. To add a webfont, put the `.woff2` there, load it
+with `@font-face` in `index.html`, and use the family name in `GAME.FONT`.
 
 ### A safe upgrade path
 
@@ -308,27 +313,26 @@ bundle. If you add a webfont, put the `.woff2` in `public/fonts/`, load it with
 
 ---
 
+## Audio
 
-is deliberate: browser autoplay policies and audio licensing are common
-time-sinks, and the base game's job is to teach structure, not mixing.
+Music lives in `public/audio/` (`level.mp3`, `boss.mp3`) and is loaded in
+`BootScene.preload()`. Sound effects (jump, click, hit, stomp, boss attack,
+pickup, level clear, defeat) are synthesized in-browser rather than loaded
+from files — see `src/core/audio.ts`.
 
-It is an opt-in, not a missing file. The seams are:
+Music starts on the first user gesture, not in `create()`, to respect browser
+autoplay policies. The Settings/Pause screens expose separate music and SFX
+toggles, persisted the same way as the tuning overrides.
 
-1. `public/audio/` for files;
-2. `PreloadScene.preload()` for `this.load.audio(...)`;
-3. a guarded `this.sound.play('key')` at the event site (`Player` jump,
-   `Coin.collect`, `GameScene.completeLevel`);
-4. music started on the first user gesture, not in `create()`;
-5. a mute toggle persisted like the tuning overrides.
-
-Keep it optional. The game must boot, play, and complete with every audio file
-deleted. If you add a track or a pack, record its license and credit here or in
-a `CREDITS.md` — “free” is not a license.
+The game must boot, play, and complete with every audio file deleted; the SFX
+layer has no file dependency at all. If you add a music track or pack, record
+its license and credit here or in a `CREDITS.md` — "free" is not a license.
 
 ---
 
 ## Attribution and redistribution
 
+If you distribute Decodin Seasons:
 
 - the **code** is yours to adapt; add your own license if you publish it;
 - the **generated art** is produced by the code, so it carries no separate

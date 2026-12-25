@@ -160,7 +160,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
    *
    * The default does nothing. Override it in a `Player` subclass, apply your
    * own upward velocity, and return `true` when you have handled the press.
-   * See docs/taskS.md, task 8.
+   * See docs/EXTENDING.md.
    */
   protected tryAirJump(): boolean {
     if (this.airJumps <= 0) return false;

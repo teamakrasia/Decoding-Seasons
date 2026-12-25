@@ -14,7 +14,7 @@ export interface NpcOptions {
  * A friendly NPC with a speech bubble.
  *
  * This is the smallest possible "my own content" example: give it a name and
- * some lines in level JSON and it is alive. See docs/taskS.md.
+ * some lines in level JSON and it is alive. See docs/EXTENDING.md.
  */
 export class Npc extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.StaticBody;
@@ -57,7 +57,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
    * Replace the dialogue and restart at the first line.
    *
    * Use this for dynamic dialogue: give the NPC fallback lines in level JSON,
-   * then swap in generated lines when (and if) they arrive. See docs/ASSETS.md.
+   * then swap in generated lines when (and if) they arrive. See docs/AI.md.
    */
   setLines(lines: string[]): void {
     if (lines.length === 0) return;

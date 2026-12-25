@@ -39,10 +39,11 @@ TUNING PANEL   ~ to close
 | `0`       | reset everything to defaults   |
 | `~`       | close the panel                |
 
-Changes are saved to `localStorage` under `decodin.tuning.v1`, so they
+Changes are saved to `localStorage` under `decodin-seasons.tuning.v1`, so they
 survive a reload. `0` clears the overrides and restores the defaults in code.
 
-> The panel is a development tool. It is available in production builds too —
+> The panel is a development tool. It is available in production builds too -
+> harmless, and useful for demos. Remove the key binding in
 > `GameScene.bindKeys()` if you do not want players finding it.
 
 ### The workflow that actually works

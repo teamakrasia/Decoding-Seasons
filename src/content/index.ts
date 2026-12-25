@@ -17,13 +17,14 @@ const SEASON_DRINKS = ['bottle', 'coffee'] as const;
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
- * │  YOUR GAME LIVES HERE                                            │
+ * │  ENTITY REGISTRATIONS                                            │
  * └──────────────────────────────────────────────────────────────────┘
  *
  * Every object in a level JSON is created by a factory registered below.
  * `"type": "coin"` in JSON -> the coin factory -> `new Coin(...)`.
  *
- * The built-ins are registered first. Add your own in the developer ZONE.
+ * The built-ins are registered first. Add new object types below the built-in
+ * section.
  *
  * The factory receives pixel coordinates (the level loader has already
  * converted the tile position for you).
@@ -68,7 +69,7 @@ registerEntity('npc.keeper', (scene, spec) => {
   });
 });
 
-/* ------------------------------------------------- developer ZONE ___ */
+/* ------------------------------------------------------ game-specific types */
 
 registerEntity('pickup.bottle', (scene, spec) => {
   const pickup = new SeasonPickup(scene, spec.x, spec.y, 'bottle');
@@ -159,18 +160,14 @@ registerEntity('enemy.boss', (scene, spec) => {
 export const SEASONS: Season[] = ['spring', 'summer', 'rainy', 'autumn', 'winter'];
 export const DRINKS = SEASON_DRINKS;
 
-// TODO(development): register your NPC here (task 1).
-// TODO(development): register your enemy here (task 2).
-// TODO(development): register your collectible here (task 6).
-//
-// One line each. The walkthroughs are in docs/taskS.md.
+// Add more registrations here. See docs/EXTENDING.md for a walkthrough.
 //
 // Pattern:
 //   import { MyThing } from '@/entities/MyThing';
 //   registerEntity('my.thing', (scene, spec) => new MyThing(scene, spec.x, spec.y));
 
 /**
- * A second NPC type. Copy this pattern for your own characters.
+ * Example additional NPC type:
  *
  *   import { Npc } from '@/entities/Npc';
  *
@@ -187,7 +184,7 @@ export const DRINKS = SEASON_DRINKS;
  */
 
 /**
- * Your first enemy. Copy `Walker` (src/entities/enemies/Walker.ts) to a new
+ * Example enemy: copy `Walker` (src/entities/enemies/Walker.ts) to a new
  * file, change how it moves, then register it here.
  *
  *   import { MySlime } from '@/entities/enemies/MySlime';

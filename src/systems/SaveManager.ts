@@ -48,7 +48,7 @@ function detectStorage(): StorageLike | null {
  * Progress persistence. Deliberately boring: one JSON blob, one version field.
  *
  * If you add fields later, bump `version` and extend `migrate()` so old saves
- * keep working instead of silently resetting a developer's progress.
+ * keep working instead of silently resetting player progress.
  */
 export class SaveManager {
   private data: SaveData;
@@ -132,7 +132,7 @@ export class SaveManager {
     this.persist();
   }
 
-  /** Unlock every provided level id (used by the Level Select unlock shortcut). */
+  /** Unlock every provided level id (used by the Level Select unlock-all shortcut). */
   unlockAll(levelIds: string[]): void {
     let changed = false;
     for (const id of levelIds) {

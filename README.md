@@ -1,6 +1,6 @@
 # Decodin Seasons
 
-A six-level 2D platformer about a codebase whose weather broke, built with Phaser 3, TypeScript, and Vite.
+An eight-level 2D platformer about a codebase whose weather broke, built with Phaser 3, TypeScript, and Vite.
 
 ![Phaser](https://img.shields.io/badge/Phaser-3.90-6a3fb5)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6)
@@ -19,7 +19,7 @@ A six-level 2D platformer about a codebase whose weather broke, built with Phase
   - [Progression and modes](#progression-and-modes)
 - [Controls](#controls)
 - [Tech stack](#tech-stack)
-- [Screenshots and demo](#screenshots-and-demo)
+- [Screenshots](#screenshots)
 - [Getting started](#getting-started)
 - [Usage](#usage)
 - [Project structure](#project-structure)
@@ -33,15 +33,17 @@ A six-level 2D platformer about a codebase whose weather broke, built with Phase
 
 ## Overview
 
-**Decodin Seasons** is a 2D platformer set inside a codebase where a bad patch broke the weather. You run, jump, and stomp through five seasons in `World 1 · Meadow.exe`, then fight **The Error** in `World 2 · Core.dll`.
+**Decodin Seasons** is a 2D platformer set inside a codebase where a bad patch broke the weather. You run, jump, and stomp through five seasons in `World 1 · Meadow.exe`, then work through two remix levels and a boss fight in `World 2 · Core.dll`.
 
+The game ships as a complete run: eight levels, seasonal hazards, a boss, power-ups, procedural level layouts, hardcore mode, and a post-level story panel.
 
+It is for players who want a short, readable platformer with some weird compiler humor.
 
-**Status:** playable end to end. Normal mode has three lives; hardcore unlocks after the boss. The game makes no network requests. Audio is implemented (music tracks + synthesized SFX) and the Settings/Pause toggles control it. The optional AI client is present but not wired in.
+**Status:** playable end to end. Normal mode has three lives; hardcore unlocks after the boss. The game makes no network requests. Audio is implemented (music tracks + synthesized SFX) and the Settings/Pause toggles control it.
 
 ## Key features
 
-- **Six levels across two worlds:** five seasonal stages and one boss arena.
+- **Eight levels across two worlds:** five seasonal stages, two remix levels, and one boss arena.
 - **Seasonal hazards:** water loss, slippery ground, wind gusts, and freezing, each with its own counterplay.
 - **Boss fight:** The Error has six hit points, a stun window, projectiles, and weather phases that cycle all five seasons before a mixed-weather finale.
 - **Power-ups:** hotfix/pepper, double jump, shield, magnet, health, water bottles, and coffee.
@@ -64,7 +66,9 @@ A six-level 2D platformer about a codebase whose weather broke, built with Phase
 | `1-3` | Rainy | Rainy | Slippery ground, spike sections, and a shield. |
 | `1-4` | Autumn | Autumn | Wind gusts, shield, magnet, and pepper. |
 | `1-5` | Winter | Winter | Freeze meter, coffee, and double jump. |
-| `2-1` | The Error | Summer → Autumn → Winter → Spring → Rainy → Mixed | Boss arena. Six HP, seasonal weather flips, hidden exit. |
+| `2-1` | Static Rain | Rainy | Remix room: slippery rain plus spike hallways. Shield helps before a slide. |
+| `2-2` | Signal Wind | Autumn | Remix room: wind plus springs. Use springs to reset momentum. |
+| `2-3` | The Error | Summer → Autumn → Winter → Spring → Rainy → Mixed | Boss arena. Six HP, seasonal weather flips, hidden exit. |
 
 World names come from `src/levels/worlds.ts`:
 
@@ -105,16 +109,17 @@ Every 25 coins grants one extra life outside hardcore.
 - **Chaser:** follows the player but stops at walls and ledges.
 - **Jumper:** waits, then hops toward the player on a cooldown.
 - **Shooter:** fires aimed projectiles; the `mobile` variant patrols while shooting.
-- **The Error:** six HP. It patrols and throws `null` / `NaN` projectiles, then stuns itself. A stomp only deals damage while it is stunned. The arena opens in summer, then each hit cycles the weather through autumn, winter, spring and rainy; at 1 HP all five seasons mix for the final phase, which fires faster and persists through the defeat sequence. Defeating it opens the hidden exit.
+- **The Error** (level `2-3`): six HP. It patrols and throws `null` / `NaN` projectiles, then stuns itself. A stomp only deals damage while it is stunned. The arena opens in summer, then each hit cycles the weather through autumn, winter, spring and rainy; at 1 HP all five seasons mix for the final phase, which fires faster and persists through the defeat sequence. Defeating it opens the hidden exit.
 
 ### Progression and modes
 
 - **Normal mode:** three lives. Death restarts the current level. Completing a level unlocks the next one.
-- **Saving:** unlocked levels and best coins/score per level are stored in `localStorage` under `decodin.save.v1`.
-- **Hardcore:** unlocks after clearing `2-1`. One life, no hints, and no extra life at 25 coins. Stored separately under `decodin.hardcore.v1`.
+- **Saving:** unlocked levels and best coins/score per level are stored in `localStorage` under `decodin-seasons.save.v1`.
+- **Hardcore:** unlocks after clearing `2-3` (the boss). One life, no hints, and no extra life at 25 coins. Stored separately under `decodin-seasons.hardcore.v1`.
+- **Dev shortcut:** press `U` on Level Select to unlock every level in the world list.
 - **Menu screens:** Tutorial shows the core controls. High Score lists the best coins and score for every seasonal level. Settings stores music and SFX toggles, resets scores, and deletes saved data.
 - **Result screen:** shows coins, score, lives, best score, and a post-level lore panel.
-- **Tuning:** press `` ` `` during play to edit physics values live; overrides persist under `decodin.tuning.v1`.
+- **Tuning:** press `` ` `` during play to edit physics values live; overrides persist under `decodin-seasons.tuning.v1`.
 - **Audio:** `public/audio/level.mp3` plays on normal stages/menus and `public/audio/boss.mp3` plays on the boss stage. Core SFX (jump, click, hit, stomp, boss attack, pickup, level clear, defeat) are synthesized in-browser and respect the SFX toggle.
 
 ## Controls
@@ -175,14 +180,9 @@ Every 25 coins grants one extra life outside hardcore.
 
 The game is a static client. There is no server, database, or account system.
 
-## Screenshots and demo
+## Screenshots
 
-> **Screenshot placeholder.** No gameplay screenshot is committed yet.
-> TODO: add `docs/images/gameplay.png` and replace this block with:
-> `![Decodin Seasons gameplay](docs/images/gameplay.png)`
-
-
-The images currently under `docs/images/` are art-pipeline guides, not gameplay screenshots.
+Gameplay screenshots are not committed yet. The images under `docs/images/` are art-pipeline guides, not gameplay captures.
 
 ## Getting started
 
@@ -195,6 +195,7 @@ The images currently under `docs/images/` are art-pipeline guides, not gameplay 
 ### Install and run
 
 ```bash
+cd decodin-seasons
 npm install
 npm run dev
 ```
@@ -206,28 +207,9 @@ On Windows PowerShell, if npm scripts are blocked, use `npm.cmd`:
 ```powershell
 npm.cmd install
 npm.cmd run dev
-npm.cmd run check
 ```
 
-### Environment variables
-
-The base game does not need environment variables. They are only for the optional AI client.
-
-```bash
-cp .env.example .env.local
-```
-
-```powershell
-Copy-Item .env.example .env.local
-```
-
-| Variable | Default | Purpose |
-| :--- | :--- | :--- |
-| `VITE_AI_BASE_URL` | `/llm/v1` | Browser-facing base path for the AI gateway |
-| `VITE_AI_API_KEY` | empty | Optional gateway key. `VITE_` values are exposed to the browser. |
-| `VITE_AI_MODEL` | `auto` | Model name passed to the gateway |
-
-`.env.local` is ignored by git. Never commit real keys or put a provider key in a `VITE_` variable for a public build.
+The base game needs no environment variables.
 
 ## Usage
 
@@ -307,39 +289,18 @@ registerEntity('enemy.my-enemy', (scene, spec) => new MyEnemy(scene, spec.x, spe
 
 Unknown object types are warned about and skipped, not treated as a crash.
 
-### Use the optional AI client
-
-
-
-```ts
-import { Npc } from '@/entities/Npc';
-
-const npc = this.groups.npcs.getChildren()[0] as Npc | undefined;
-
-if (npc) {
-  void askLines('Write three short lines for a trapped compiler.').then((lines) => {
-    if (lines && npc.active) npc.setLines(lines);
-  });
-}
-```
-
-Keep authored dialogue or levels as the fallback. The game must remain playable when the gateway is off.
-
-
-**Production note:** the Vite proxy exists only during `npm run dev`. A static build has no proxy. If you add AI to a deployed build, use a serverless function that holds the key.
-
 ## Project structure
 
 ```text
 .
-├── docs/                     Guides, format docs, problem-statement PDF, art references
+├── docs/                     Guides, format docs, art references
 │   └── images/               Character and asset pipeline images
 ├── public/
-│   ├── assets/               Seasonal NPCs, power-up art, boss art, demo sprites
+│   ├── assets/               Seasonal NPCs, power-up art, boss art, hero sprite
 │   └── audio/                Music tracks (level.mp3, boss.mp3)
 ├── scripts/
 │   ├── generate-levels.mjs   Draft level JSON generator (manual use)
-│   ├── validate-levels.ts    Level validator used by npm run validate
+│   └── validate-levels.ts    Level validator used by npm run validate
 ├── src/
 │   ├── config/               Game, physics, seasons, boss, power-ups, themes, hardcore
 │   ├── content/              Player spec, lore, entity registrations
@@ -368,7 +329,7 @@ Keep authored dialogue or levels as the fallback. The game must remain playable 
 
 ### HTTP API
 
-There is no HTTP API in this repository. The game is a static client. The only network path is the optional Vite `/llm` dev proxy described above.
+There is no HTTP API in this repository. The game is a static client with no network requests.
 
 ### Internal module reference
 
@@ -379,6 +340,7 @@ There is no HTTP API in this repository. The game is a static client. The only n
 | `src/utils/validateLevel.ts` | `validateLevel`, `assertValidLevel` | Structural level validation |
 | `src/systems/SaveManager.ts` | `save`, `SaveManager` | Progress, unlocks, and best scores |
 | `src/systems/Hardcore.ts` | `hardcore` | Separate hardcore unlock/active state |
+| `src/main.ts` | `game`, `window.__DECODIN_SEASONS__` | Phaser instance exposed for Playwright and devtools |
 
 ## Testing
 
@@ -390,7 +352,6 @@ There is no HTTP API in this repository. The game is a static client. The only n
 | `npm run test:e2e` | Build, preview on port `4317`, and run Playwright |
 | `npm run validate` | Validate every level JSON file |
 | `npm run typecheck` | Run `tsc --noEmit` |
-| `npm run check` | Identity check, secret scan, validate, typecheck, test, and build |
 | `npm run format` | Run Prettier across the project |
 
 Unit tests cover math helpers, the entity registry, save migration, progression, level validation, and the procedural generator. End-to-end tests cover the title menu, level completion and unlocking, every level, the boss and hardcore flow, and seasonal pickups.
@@ -406,26 +367,27 @@ npm run preview
 
 `npm run build` type-checks and writes static files to `dist/`. `vite.config.ts` sets `base: './'`, so the build works on static hosts and subpaths. The repository does not contain a live URL; deploy `dist/` to Vercel, Netlify, GitHub Pages, or any static host.
 
-If you add AI features later, remember that the dev proxy is not included in a production build.
-
 ## Asset credits
 
+- **Code and level content:** Team Akrasia.
 - **Runtime art:** generated procedurally by `src/core/textures.ts`; no external files are required for the base look.
 - **Custom PNGs:** `public/assets/npc_assets/`, `public/assets/power ups/`, and `public/assets/boss elements/` contain seasonal NPC portraits, power-up icons, and boss art.
   **TODO:** the source and license for these PNGs are not recorded in the repository. Add the artist/source and license here or in a `CREDITS.md`.
-- **Documentation images:** `docs/images/*.png` are art-pipeline guides.
+ `docs/images/*.png` are art-pipeline guides.
   **TODO:** record their source and license.
 - **Audio:** music uses `public/audio/level.mp3` and `public/audio/boss.mp3`. SFX are synthesized in-browser (no separate SFX asset files). **TODO:** if you replace SFX with recorded assets, document their source/license in `public/audio/README.md`.
 
 ## Contributing
 
+There is no `CONTRIBUTING.md` or issue template yet. If you find a bug, open an issue with the steps to reproduce it and the browser you used.
 
-Keep `.env.local`, real API keys, `node_modules/`, and `dist/` out of commits.
+Keep `node_modules/` and `dist/` out of commits.
 
-**TODO:** add contribution guidelines if the project continues after the event.
+**TODO:** add contribution guidelines as the project grows.
 
 ## License
 
+**No license file is included in this repository.** No `LICENSE` file was found, so no license is granted by default.
 
 **TODO:** add a `LICENSE` file before distributing or accepting contributions.
 
@@ -433,7 +395,6 @@ Keep `.env.local`, real API keys, `node_modules/`, and `dist/` out of commits.
 
 Built by **Team Akrasia**.
 
-- GitHub organization: [github.com/teamakrasia](https://github.com/teamakrasia)
 - Contact: open an issue in the repository.
 
-**TODO:** add a contact email or preferred contact channel if one should be public.
+**TODO:** add a contact email, repository link, or preferred contact channel once the project has a new home.
