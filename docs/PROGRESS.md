@@ -12,6 +12,11 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-26 - Scene 4, the echo
+- **Changed**: `echo` plays after the 1-4 chat; new `shadow` and `vanish` effects draw a window-shaped silhouette.
+- **Files**: `src/content/cutscenes.ts`, `src/scenes/CutsceneScene.ts`, `tests/unit/cutscenes.test.ts`
+- **Verified**: typecheck, unit tests, cutscene and smoke e2e specs.
+
 ### 2026-12-26 - Scene 3, first contact
 - **Changed**: `first-contact` plays after the 1-2 chat; `overlayCutscene` accepts a queue; new `tear` effect; slower typing for `???`.
 - **Files**: `src/content/cutscenes.ts`, `src/scenes/CutsceneScene.ts`, `src/scenes/ResultScene.ts`, `tests/unit/cutscenes.test.ts`, `tests/e2e/cutscene.spec.ts`

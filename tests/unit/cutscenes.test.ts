@@ -54,8 +54,9 @@ describe('cutscene script', () => {
 });
 
 describe('story after a level', () => {
-  it('plays first contact after the 1-2 chat only', () => {
+  it('adds a story beat after the 1-2 and 1-4 chats', () => {
     expect(scenesAfter('1-2')).toEqual(['chat-1-2', 'first-contact']);
+    expect(scenesAfter('1-4')).toEqual(['chat-1-4', 'echo']);
     expect(scenesAfter('1-1')).toEqual(['chat-1-1']);
     expect(scenesAfter('2-1')).toEqual([]);
   });
