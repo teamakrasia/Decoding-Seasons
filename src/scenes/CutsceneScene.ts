@@ -112,6 +112,7 @@ export class CutsceneScene extends Phaser.Scene {
   private wordless?: Phaser.Time.TimerEvent;
   private flicker?: Phaser.Time.TimerEvent;
   private backdrop?: MenuBackdrop;
+  private shadow?: Phaser.GameObjects.Graphics;
 
   constructor() {
     super(SCENES.CUTSCENE);
@@ -210,6 +211,13 @@ export class CutsceneScene extends Phaser.Scene {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     if (effects.includes('shake')) this.cameras.main.shake(420, 0.01);
     if (effects.includes('tear')) this.tear();
+    if (effects.includes('shadow') && this.shadow) {
+      this.tweens.add({ targets: this.shadow, alpha: { from: 0, to: this.shadow.alpha }, duration: 700 });
+    }
+    // It lingers a moment too long, then goes.
+    if (effects.includes('vanish') && this.shadow) {
+      this.tweens.add({ targets: this.shadow, alpha: 0, delay: 1100, duration: 500 });
+    }
     if (!effects.includes('flicker')) return;
 
     const wash = this.add
@@ -259,6 +267,7 @@ export class CutsceneScene extends Phaser.Scene {
     this.backdrop?.destroy();
     this.backdrop = undefined;
     this.text = undefined;
+    this.shadow = undefined;
     this.children.removeAll(true);
     if (this.cutscene.backdrop) this.backdrop = new MenuBackdrop(this, w, h);
 
@@ -283,8 +292,37 @@ export class CutsceneScene extends Phaser.Scene {
       },
     ).setDepth(20);
 
+    // The shadow stays for every beat after the one that brings it in.
+    if (this.beats.slice(0, this.index + 1).some((beat) => beat.effects?.includes('shadow'))) {
+      this.drawShadow(w, h);
+    }
+
     const spoken = this.beats[this.index]?.say;
     if (spoken) this.drawBox(w, h, SPEAKERS[spoken[0]]);
+  }
+
+  /** A broken error window in silhouette, above the dialogue box. */
+  private drawShadow(w: number, h: number): void {
+    const width = Math.min(h * 0.6, w * 0.5);
+    const height = width * 0.66;
+    const bar = height * 0.2;
+    const x = (w - width) / 2;
+    const y = h * 0.32 - height / 2;
+    const g = this.add.graphics().setDepth(9).setAlpha(0.9);
+    g.fillStyle(0x1a070c).fillRect(x, y, width, height);
+    g.fillStyle(0x4a1620).fillRect(x + 6, y + 6, width - 12, bar);
+    // Close button.
+    const c = bar * 0.55;
+    const cx = x + width - 6 - c;
+    const cy = y + 6 + bar / 2;
+    g.lineStyle(3, 0xa83b2a).lineBetween(cx - c / 2, cy - c / 2, cx + c / 2, cy + c / 2);
+    g.lineBetween(cx - c / 2, cy + c / 2, cx + c / 2, cy - c / 2);
+    // Broken lines where the message should be.
+    [0.62, 0.4, 0.51].forEach((length, i) => {
+      g.fillStyle(0x4a1620);
+      g.fillRect(x + width * 0.12, y + height * (0.42 + i * 0.17), width * length, height * 0.07);
+    });
+    this.shadow = g;
   }
 
   private drawBox(w: number, h: number, speaker: Speaker): void {
