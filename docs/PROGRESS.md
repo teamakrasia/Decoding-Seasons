@@ -12,6 +12,11 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-26 - Scene 3, first contact
+- **Changed**: `first-contact` plays after the 1-2 chat; `overlayCutscene` accepts a queue; new `tear` effect; slower typing for `???`.
+- **Files**: `src/content/cutscenes.ts`, `src/scenes/CutsceneScene.ts`, `src/scenes/ResultScene.ts`, `tests/unit/cutscenes.test.ts`, `tests/e2e/cutscene.spec.ts`
+- **Verified**: typecheck, unit tests, cutscene and smoke e2e specs.
+
 ### 2026-12-25 - Per-context music (Strudel) + SFX integration
 - **Changed**
   - Added code-generated music pipeline (Option A): 10 Strudel `.strudel.js` sources in `audio-production/strudel/` rendered offline by `scripts/render-music.mjs` (headless Chromium `renderPatternAudio` -> WAV -> lookahead peak limiter/master to ~ -14 LUFS -> MP3 via `@breezystack/lamejs`) into `public/audio/`.
