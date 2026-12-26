@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CUTSCENES, SPEAKERS, chatFor, type Beat } from '@/content/cutscenes';
+import { CUTSCENES, SPEAKERS, chatFor, scenesAfter, type Beat } from '@/content/cutscenes';
 import { SaveManager, type StorageLike } from '@/systems/SaveManager';
 
 function memoryStorage(): StorageLike {
@@ -50,6 +50,14 @@ describe('cutscene script', () => {
         if (beat.say) expect(SPEAKERS[beat.say[0]], id).toBeTruthy();
       }
     }
+  });
+});
+
+describe('story after a level', () => {
+  it('plays first contact after the 1-2 chat only', () => {
+    expect(scenesAfter('1-2')).toEqual(['chat-1-2', 'first-contact']);
+    expect(scenesAfter('1-1')).toEqual(['chat-1-1']);
+    expect(scenesAfter('2-1')).toEqual([]);
   });
 });
 

@@ -79,7 +79,7 @@ test('a season chat plays once, and its keys and taps do not reach the results',
     );
     return { x: button.x as number, y: button.y as number };
   });
-  for (let i = 0; i < 12 && (await isActive(page, 'Cutscene')); i++) {
+  for (let i = 0; i < 24 && (await isActive(page, 'Cutscene')); i++) {
     await page.mouse.click(next.x, next.y);
     await page.waitForTimeout(150);
   }

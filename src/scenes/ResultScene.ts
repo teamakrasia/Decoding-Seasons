@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { SCENES } from '@/config/game';
-import { chatFor } from '@/content/cutscenes';
+import { scenesAfter } from '@/content/cutscenes';
 import { MUSIC, MUSIC_VOLUME, playMusic, unlockAudio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextSelectableLevel } from '@/levels/worlds';
@@ -54,7 +54,7 @@ export class ResultScene extends Phaser.Scene {
     this.input.keyboard?.once('keydown', () => unlockAudio(this));
 
     this.build();
-    const chat = this.complete ? chatFor(data.levelId) : undefined;
+    const story = this.complete ? scenesAfter(data.levelId) : [];
 
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
 
@@ -65,7 +65,7 @@ export class ResultScene extends Phaser.Scene {
     });
     bindKeyOnce(this.input.keyboard, 'ESC', () => this.toSelect());
     bindKeyOnce(this.input.keyboard, 'R', () => this.retry());
-    if (chat) overlayCutscene(this, chat);
+    overlayCutscene(this, ...story);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);

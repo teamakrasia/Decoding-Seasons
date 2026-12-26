@@ -60,11 +60,12 @@ export function playCutscene(
 }
 
 /**
- * Play an unseen cutscene on top of `from`, which keeps drawing but ignores
- * keys and taps until the cutscene ends.
+ * Play the unseen cutscenes in `ids`, one after another, on top of `from`,
+ * which keeps drawing but ignores keys and taps until the last one ends.
  */
-export function overlayCutscene(from: Phaser.Scene, id: CutsceneId): void {
-  if (save.hasSeen(id)) return;
+export function overlayCutscene(from: Phaser.Scene, ...ids: CutsceneId[]): void {
+  const queue = ids.filter((id) => !save.hasSeen(id));
+  if (queue.length === 0) return;
   const setInput = (enabled: boolean): void => {
     from.input.enabled = enabled;
     if (from.input.keyboard) from.input.keyboard.enabled = enabled;
@@ -74,22 +75,26 @@ export function overlayCutscene(from: Phaser.Scene, id: CutsceneId): void {
     from.scene.stop(SCENES.CUTSCENE);
   };
 
-  // Snapshot the music under the overlay (e.g. result-clear or the boss level)
-  // so it can fade back in once the chat ends.
+  // Snapshot once, before the first scene swaps the track.
   const resumeMusic = currentMusicRequest();
+  const playNext = (): void => {
+    const id = queue.shift();
+    if (!id) {
+      from.events.off(Phaser.Scenes.Events.SHUTDOWN, release);
+      setInput(true);
+      if (resumeMusic) playMusic(from, resumeMusic.key, resumeMusic.volume);
+      return;
+    }
+    from.scene.launch(SCENES.CUTSCENE, {
+      id,
+      // Next tick, so the closing key press is not handled a second time.
+      onDone: () => from.time.delayedCall(0, playNext),
+    } satisfies CutsceneData);
+  };
+
   setInput(false);
   from.events.once(Phaser.Scenes.Events.SHUTDOWN, release);
-  from.scene.launch(SCENES.CUTSCENE, {
-    id,
-    onDone: () => {
-      from.events.off(Phaser.Scenes.Events.SHUTDOWN, release);
-      // Next tick, so the closing key press is not handled a second time.
-      from.time.delayedCall(0, () => {
-        setInput(true);
-        if (resumeMusic) playMusic(from, resumeMusic.key, resumeMusic.volume);
-      });
-    },
-  } satisfies CutsceneData);
+  playNext();
 }
 
 /**
@@ -163,7 +168,7 @@ export class CutsceneScene extends Phaser.Scene {
       return;
     }
     this.typing = this.time.addEvent({
-      delay: TYPE_MS,
+      delay: (beat.say && (SPEAKERS[beat.say[0]] as Speaker).typeMs) || TYPE_MS,
       repeat: this.line.length - 1,
       callback: () => {
         this.shown += 1;
@@ -204,6 +209,7 @@ export class CutsceneScene extends Phaser.Scene {
   private runEffects(effects: CutsceneEffect[]): void {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     if (effects.includes('shake')) this.cameras.main.shake(420, 0.01);
+    if (effects.includes('tear')) this.tear();
     if (!effects.includes('flicker')) return;
 
     const wash = this.add
@@ -220,6 +226,26 @@ export class CutsceneScene extends Phaser.Scene {
         if (season) wash.setFillStyle(THEMES[season].sky, 0.7);
         else wash.destroy();
       },
+    });
+  }
+
+  /** Red strips that slide in from alternate sides, like a torn frame. */
+  private tear(): void {
+    const { width, height } = this.scale;
+    [0.18, 0.37, 0.55, 0.71, 0.86].forEach((at, i) => {
+      const bar = this.add
+        .rectangle(i % 2 ? width : -width, height * at, width, 6 + (i % 3) * 8, 0x7a1220, 0.85)
+        .setOrigin(0, 0.5)
+        .setDepth(9);
+      this.tweens.add({
+        targets: bar,
+        x: 0,
+        duration: 260,
+        delay: i * 90,
+        hold: 500,
+        yoyo: true,
+        onComplete: () => bar.destroy(),
+      });
     });
   }
 

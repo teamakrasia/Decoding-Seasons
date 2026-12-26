@@ -11,6 +11,8 @@ export interface Speaker {
   color?: string;
   /** Portrait sits on the left (Patch) instead of the right. */
   left?: boolean;
+  /** Typewriter delay per character, for slower voices. */
+  typeMs?: number;
 }
 
 export const SPEAKERS = {
@@ -21,13 +23,13 @@ export const SPEAKERS = {
   cloud: { name: 'Cloud Server', texture: 'npc-rainy' },
   leaf: { name: 'Stack Leaf', texture: 'npc-autumn' },
   thread: { name: 'Frozen Thread', texture: 'npc-winter' },
-  unknown: { name: '???', texture: 'asset-boss-main', tint: 0x4a1620, color: '#a83b2a' },
+  unknown: { name: '???', texture: 'asset-boss-main', tint: 0x4a1620, color: '#a83b2a', typeMs: 70 },
   error: { name: 'The Error', texture: 'asset-boss-main', color: '#a83b2a' },
   collector: { name: 'Garbage Collector', texture: 'npc', tint: 0x9a6cff },
 } satisfies Record<string, Speaker>;
 
 export type SpeakerId = keyof typeof SPEAKERS;
-export type CutsceneEffect = 'shake' | 'flicker';
+export type CutsceneEffect = 'shake' | 'flicker' | 'tear';
 
 /** A spoken line, or (with no `say`) a wordless moment that plays effects. */
 export interface Beat {
@@ -74,7 +76,7 @@ export const CUTSCENES = {
     say('thread', "For someone else to move first. It's still waiting too."),
   ],
   'first-contact': [
-    fx('shake'),
+    fx('shake', 'tear'),
     say('unknown', 'wh0 took… the h e a t'),
     say('patch', "Who's there?"),
     say('unknown', 'null'),
@@ -131,6 +133,14 @@ export type CutsceneId = keyof typeof CUTSCENES;
 export function chatFor(levelId: string): CutsceneId | undefined {
   const id = `chat-${levelId}`;
   return id in CUTSCENES ? (id as CutsceneId) : undefined;
+}
+
+/** Story beats that follow a level's chat. */
+const STORY_AFTER: Partial<Record<string, CutsceneId>> = { '1-2': 'first-contact' };
+
+/** Everything that plays over the results screen after a level, in order. */
+export function scenesAfter(levelId: string): CutsceneId[] {
+  return [chatFor(levelId), STORY_AFTER[levelId]].filter((id): id is CutsceneId => Boolean(id));
 }
 
 /** Boss taunts are toasts during the fight, not scenes. */
