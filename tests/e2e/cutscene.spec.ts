@@ -90,3 +90,24 @@ test('a season chat plays once, and its keys and taps do not reach the results',
   await page.keyboard.press('Escape');
   await expect.poll(() => isActive(page, 'LevelSelect')).toBe(true);
 });
+
+test('1-5 ends with its chat and then the drop into Core.dll', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await openTitle(page);
+  await finishLevel(page, '1-5');
+  const seen = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem('decoding-seasons.save.v1') ?? '{}').seenScenes ?? [],
+    );
+  for (let i = 0; i < 30 && !(await seen()).includes('drop'); i++) {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(100);
+  }
+  expect(await seen()).toEqual(['chat-1-5', 'drop']);
+  await page.waitForTimeout(300);
+  expect(await isActive(page, 'Cutscene')).toBe(false);
+  expect(await isActive(page, 'Result')).toBe(true);
+  expect(errors).toEqual([]);
+});
