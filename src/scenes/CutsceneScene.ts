@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { SCENES } from '@/config/game';
+import { GAME, SCENES } from '@/config/game';
 import { THEMES } from '@/config/theme';
 import {
   CUTSCENES,
@@ -9,7 +9,15 @@ import {
   type CutsceneId,
   type Speaker,
 } from '@/content/cutscenes';
-import { currentMusicRequest, MUSIC, MUSIC_VOLUME, playMusic, unlockAudio } from '@/core/audio';
+import { PLAYER_SPEC } from '@/content/player';
+import {
+  currentMusicRequest,
+  MUSIC,
+  MUSIC_VOLUME,
+  playMusic,
+  playSfx,
+  unlockAudio,
+} from '@/core/audio';
 import { bindKeyOnce, input } from '@/systems/InputManager';
 import { fullscreenReservedWidth } from '@/systems/MobileShell';
 import { save } from '@/systems/SaveManager';
@@ -36,6 +44,22 @@ const TYPE_MS = 18;
 const FLICKER_STEP_MS = 360; // slow enough to stay under three flashes a second
 const FLICKER_SEASONS = ['spring', 'summer', 'rainy', 'autumn', 'winter'] as const;
 const WORDLESS_MS = FLICKER_STEP_MS * FLICKER_SEASONS.length;
+const CORE_DARK = 0x12040a;
+const CODE_ROWS = 18;
+/** What Patch falls past on the way into Core.dll. */
+const CORE_LINES = [
+  'call heat()  // undefined',
+  'season[5] = undefined;',
+  'wind.take();',
+  'return null;',
+  'ERROR 500',
+  'freeze(patch);',
+  'import rain from null;',
+  'deploy("v2.0", Friday);',
+];
+
+const reducedMotion = (): boolean =>
+  Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 export interface PlayCutsceneOptions {
   /** Play the cutscene even if the player has already seen it (e.g. New Game). */
@@ -113,6 +137,9 @@ export class CutsceneScene extends Phaser.Scene {
   private flicker?: Phaser.Time.TimerEvent;
   private backdrop?: MenuBackdrop;
   private shadow?: Phaser.GameObjects.Graphics;
+  private ice: Phaser.GameObjects.Graphics[] = [];
+  private faller?: Phaser.GameObjects.Image;
+  private codeRain: Phaser.GameObjects.Text[] = [];
 
   constructor() {
     super(SCENES.CUTSCENE);
@@ -207,8 +234,15 @@ export class CutsceneScene extends Phaser.Scene {
     if (!over.some((object) => object instanceof MenuButton)) this.advance();
   }
 
+  override update(time: number): void {
+    if (this.codeRain.length > 0 && !reducedMotion()) this.moveFall(time);
+  }
+
   private runEffects(effects: CutsceneEffect[]): void {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (effects.includes('crack')) playSfx(this, 'shield-break');
+    if (reducedMotion()) return;
+    if (effects.includes('crack')) this.openGround();
+    if (effects.includes('fall')) this.cameras.main.fadeIn(350, 18, 4, 10);
     if (effects.includes('shake')) this.cameras.main.shake(420, 0.01);
     if (effects.includes('tear')) this.tear();
     if (effects.includes('shadow') && this.shadow) {
@@ -268,6 +302,9 @@ export class CutsceneScene extends Phaser.Scene {
     this.backdrop = undefined;
     this.text = undefined;
     this.shadow = undefined;
+    this.ice = [];
+    this.faller = undefined;
+    this.codeRain = [];
     this.children.removeAll(true);
     if (this.cutscene.backdrop) this.backdrop = new MenuBackdrop(this, w, h);
 
@@ -296,6 +333,11 @@ export class CutsceneScene extends Phaser.Scene {
     if (this.beats.slice(0, this.index + 1).some((beat) => beat.effects?.includes('shadow'))) {
       this.drawShadow(w, h);
     }
+    if (this.beats[this.index]?.effects?.includes('crack')) this.drawIce(w, h);
+    // Like the shadow, the fall carries on behind every later line.
+    if (this.beats.slice(0, this.index + 1).some((beat) => beat.effects?.includes('fall'))) {
+      this.drawFall(w, h);
+    }
 
     const spoken = this.beats[this.index]?.say;
     if (spoken) this.drawBox(w, h, SPEAKERS[spoken[0]]);
@@ -323,6 +365,91 @@ export class CutsceneScene extends Phaser.Scene {
       g.fillRect(x + width * 0.12, y + height * (0.42 + i * 0.17), width * length, height * 0.07);
     });
     this.shadow = g;
+  }
+
+  private addPatch(x: number, y: number, h: number, frame: number): Phaser.GameObjects.Image {
+    return this.add
+      .image(x, y, SPEAKERS.patch.texture, frame)
+      .setScale(Math.max(2, Math.round(h / 180)))
+      .setDepth(9);
+  }
+
+  /** An ice floor, already cracked down the middle beneath Patch. */
+  private drawIce(w: number, h: number): void {
+    const top = h * 0.55;
+    const seam = [0, -14, 10, -8, 16, -10, 0].map(
+      (dx, i, all) => new Phaser.Math.Vector2(w / 2 + dx, top + ((h - top) * i) / (all.length - 1)),
+    );
+    // The dark that shows once the halves slide apart.
+    this.add.rectangle(0, top, w, h - top, CORE_DARK).setOrigin(0).setDepth(9);
+    this.ice = [-1, 1].map((side) => {
+      const edge = side < 0 ? 0 : w;
+      const g = this.add.graphics().setDepth(9);
+      g.fillStyle(0xbcdcee).fillPoints(
+        [new Phaser.Math.Vector2(edge, top), ...seam, new Phaser.Math.Vector2(edge, h)],
+        true,
+      );
+      g.fillStyle(0xf2fbff).fillRect(side < 0 ? 0 : w / 2, top, w / 2, 8);
+      g.lineStyle(3, 0x4d7f9e).strokePoints(seam);
+      [1, 3, 5].forEach((i) => {
+        const from = seam[i]!;
+        const reach = side * (40 + i * 18);
+        g.lineBetween(from.x, from.y, from.x + reach * 0.5, from.y - 12);
+        g.lineBetween(from.x + reach * 0.5, from.y - 12, from.x + reach, from.y + 6);
+      });
+      return g;
+    });
+    this.faller = this.addPatch(w / 2, top, h, 0).setOrigin(0.5, 1);
+  }
+
+  /** The halves part, then Patch drops through. */
+  private openGround(): void {
+    this.ice.forEach((half, i) => {
+      this.tweens.add({
+        targets: half,
+        x: (i ? 1 : -1) * this.scale.width * 0.2,
+        delay: 700,
+        duration: 500,
+        ease: 'Quad.easeIn',
+      });
+    });
+    this.tweens.add({
+      targets: this.faller,
+      y: this.scale.height + 120,
+      delay: 1000,
+      duration: 650,
+      ease: 'Quad.easeIn',
+    });
+  }
+
+  private drawFall(w: number, h: number): void {
+    this.add.rectangle(0, 0, w, h, CORE_DARK).setOrigin(0).setDepth(9);
+    const size = Math.max(12, Math.round(h / 50));
+    this.codeRain = Array.from({ length: CODE_ROWS }, (_, i) => {
+      const line = this.add
+        .text(0, 0, CORE_LINES[i % CORE_LINES.length]!, {
+          fontFamily: GAME.MONO,
+          fontSize: `${size + (i % 3) * 2}px`,
+          color: '#e0564a',
+        })
+        .setAlpha(0.35 + (i % 4) * 0.15)
+        .setDepth(9);
+      // Golden-ratio steps spread the columns evenly without randomness.
+      return line.setX(((i * 0.618) % 1) * Math.max(0, w - line.width - 16) + 8);
+    });
+    this.faller = this.addPatch(w / 2, h * 0.3, h, PLAYER_SPEC.anims.fall[0]!);
+    this.moveFall(reducedMotion() ? 0 : this.time.now);
+  }
+
+  /** Positions depend only on the clock, so a new line of dialogue causes no jump. */
+  private moveFall(time: number): void {
+    const h = this.scale.height;
+    // One row each and one speed, so lines never run into each other.
+    const step = (h + 48) / CODE_ROWS;
+    this.codeRain.forEach((line, i) => {
+      line.y = Phaser.Math.Wrap(i * step - time * 0.25, -24, h + 24);
+    });
+    this.faller?.setY(h * 0.3 + Math.sin(time / 260) * 6).setAngle(Math.sin(time / 420) * 9);
   }
 
   private drawBox(w: number, h: number, speaker: Speaker): void {

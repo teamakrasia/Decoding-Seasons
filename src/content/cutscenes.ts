@@ -29,7 +29,7 @@ export const SPEAKERS = {
 } satisfies Record<string, Speaker>;
 
 export type SpeakerId = keyof typeof SPEAKERS;
-export type CutsceneEffect = 'shake' | 'flicker' | 'tear' | 'shadow' | 'vanish';
+export type CutsceneEffect = 'shake' | 'flicker' | 'tear' | 'shadow' | 'vanish' | 'crack' | 'fall';
 
 /** A spoken line, or (with no `say`) a wordless moment that plays effects. */
 export interface Beat {
@@ -90,7 +90,8 @@ export const CUTSCENES = {
     fx('vanish'),
   ],
   drop: [
-    fx('shake'),
+    fx('shake', 'crack'),
+    fx('fall'),
     say('compiler', "(static) Patch? That's Core.dll. I can't compile down there."),
     say('patch', 'Then keep spring running.'),
   ],
@@ -141,6 +142,7 @@ export function chatFor(levelId: string): CutsceneId | undefined {
 const STORY_AFTER: Partial<Record<string, CutsceneId>> = {
   '1-2': 'first-contact',
   '1-4': 'echo',
+  '1-5': 'drop',
 };
 
 /** Everything that plays over the results screen after a level, in order. */
