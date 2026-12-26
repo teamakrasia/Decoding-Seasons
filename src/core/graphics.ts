@@ -150,7 +150,7 @@ export function createScenery(
         g.fillStyle(color).fillRect(x, y - s, s * 1.6, s).fillTriangle(x - 4, y - s, x + s * 0.8, y - s * 1.8, x + s * 1.6 + 4, y - s);
         g.fillStyle(0xffd27a).fillRect(x + s * 0.3, y - s * 0.7, 4, 5).fillRect(x + s, y - s * 0.7, 4, 5);
       }
-    decorate(g, season, i, surface, view.x - hash(i, 99) * 300, end);
+    decorate(g, season, i, surface, view.x - hash(i, 99) * 300, end, out);
     // mist at the foot of each layer separates the depths
     g.fillGradientStyle(theme.sky, theme.sky, theme.sky, theme.sky, 0, 0, 0.45, 0.45);
     g.fillRect(view.x - 60, bottom - view.height * base, end - view.x + 60, view.height * base);
@@ -221,7 +221,7 @@ type G = Phaser.GameObjects.Graphics;
 type Ridge = (x: number) => number;
 
 /** Seasonal props standing on the middle ridges (layers 1-3). */
-function decorate(g: G, season: string, i: number, ridge: Ridge, from: number, end: number): void {
+function decorate(g: G, season: string, i: number, ridge: Ridge, from: number, end: number, out: Phaser.GameObjects.GameObject[]): void {
   if (i < 1 || i > 3) return;
   const s = 0.5 + i * 0.25;
   const dot = (color: number, x: number, y: number, r: number) => g.fillStyle(color).fillCircle(x, y, r);
@@ -269,9 +269,12 @@ function decorate(g: G, season: string, i: number, ridge: Ridge, from: number, e
       const y = ridge(x) + 6;
       if (season === 'spring' || season === 'rainy') {
         g.fillStyle(0x5a4a72).fillTriangle(x - 16, y, x, y - 80, x + 16, y);
-        g.lineStyle(5, 0xf4ecd8);
-        for (let k = 0; k < 4; k++)
-          g.lineBetween(x, y - 76, x + Math.cos(k * 1.57 + 0.6) * 38, y - 76 + Math.sin(k * 1.57 + 0.6) * 38);
+        const blades = g.scene.add.graphics({ x, y: y - 76 }).setScrollFactor(g.scrollFactorX, 0).setDepth(g.depth);
+        blades.lineStyle(5, 0xf4ecd8);
+        for (let k = 0; k < 4; k++) blades.lineBetween(0, 0, Math.cos(k * 1.57) * 38, Math.sin(k * 1.57) * 38);
+        g.scene.tweens.add({ targets: blades, angle: 360, duration: season === 'rainy' ? 2500 : 6000, repeat: -1 });
+        blades.once('destroy', () => blades.scene.tweens.killTweensOf(blades));
+        out.push(blades);
       }
       if (season === 'rainy' || season === 'winter') {
         const foot = ridge(x + 92) + 10;
