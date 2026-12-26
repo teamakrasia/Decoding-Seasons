@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { seededRandom } from '@/utils/math';
+import { bakeMaterial, createObstacleSkins } from '@/core/graphics';
 
 /**
  * All base art is **generated at runtime** with the canvas API.
@@ -892,6 +893,12 @@ export function createGameTextures(scene: Phaser.Scene): void {
 
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.enemyBody, 2, 32);
+
+  createObstacleSkins(scene);
+  const flat: string[] = [TEX.particle, TEX.rain, TEX.snow, TEX.leaf, TEX.dust];
+  for (const key of scene.textures.getTextureKeys()) {
+    if (!flat.includes(key)) bakeMaterial(scene, key);
+  }
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

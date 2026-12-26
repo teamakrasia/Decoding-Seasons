@@ -1,3 +1,4 @@
+import { createScenery } from '@/core/graphics';
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { screenView, type ScreenView } from '@/core/viewport';
@@ -56,7 +57,10 @@ export function createBackground(
   // A missing base texture falls through to the drawn backdrop so the level is
   // still playable.
   if (theme.backdrop && scene.textures.exists(theme.backdrop.texture)) {
-    return createBackdrop(scene, theme.backdrop, widthPx, view);
+    return [
+      ...createBackdrop(scene, theme.backdrop, widthPx, view),
+      ...createScenery(scene, theme, widthPx, view),
+    ];
   }
 
   const objects: Phaser.GameObjects.GameObject[] = [];
@@ -107,7 +111,7 @@ export function createBackground(
     clouds.fillEllipse(x + 50, y - 12, 100, 30);
   }
 
-  objects.push(far, near, clouds);
+  objects.push(far, near, clouds, ...createScenery(scene, theme, widthPx, view));
   return objects;
 }
 

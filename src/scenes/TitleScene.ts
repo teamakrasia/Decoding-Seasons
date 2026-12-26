@@ -1,4 +1,5 @@
-﻿import Phaser from 'phaser';
+﻿import { createMenuScenery } from '@/core/graphics';
+import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
 import { PLAYER_SPEC } from '@/content/player';
 import { selectableLevels } from '@/levels/worlds';
@@ -97,6 +98,7 @@ export class TitleScene extends Phaser.Scene {
     this.drawSunGlow(w, h);
     this.createClouds(w, h);
     this.drawDistantLandscape(w, h);
+    createMenuScenery(this, w, h);
     this.drawGround(w, h);
     this.createPlatformsAndWalkers(w, h);
     this.createHero(w, h);

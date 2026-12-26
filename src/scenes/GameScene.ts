@@ -1,3 +1,4 @@
+import { attachShadows } from '@/core/graphics';
 import Phaser from 'phaser';
 import { BOSS_TUNING } from '@/config/boss';
 import { bossPhaseForSeason } from '@/config/bossBackdrop';
@@ -146,6 +147,7 @@ export class GameScene extends Phaser.Scene {
     // Camera first: the ambient overlays and screen-space effects below need
     // the final zoom in order to fill the viewport correctly.
     this.setupCamera();
+    attachShadows(this, () => [this.player, ...this.groups.enemies.getChildren()], this.level.solids);
     // Boss arenas use the painted Boss section backdrop ("The Error") when its
     // art loaded; any other level keeps the painted/procedural backdrop.
     if (isBossLevel(def)) {

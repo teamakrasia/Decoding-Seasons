@@ -1,3 +1,4 @@
+import { createMenuScenery } from '@/core/graphics';
 import Phaser from 'phaser';
 import { MENU, groundHeight, uiScale } from '@/ui/menuTheme';
 import { THEMES } from '@/config/theme';
@@ -148,6 +149,7 @@ export class MenuBackdrop {
     } else {
       this.drawSky();
       this.drawSun();
+      createMenuScenery(scene, w, h);
       this.drawGround();
     }
     this.createClouds();

@@ -1,0 +1,351 @@
+import Phaser from 'phaser';
+import { resolveTheme } from '@/config/theme';
+import { screenView, type ScreenView } from '@/core/viewport';
+import type { Theme } from '@/types';
+
+/* Seeded value noise; `p` makes it repeat so tiles stay seamless. */
+let salt = 0;
+const salts = new WeakMap<Phaser.Scene, number>();
+const hash = (x: number, y: number) => {
+  const n = Math.sin((x + salt) * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+};
+export function noise(x: number, y: number, p = 256): number {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const u = (x - xi) ** 2 * (3 - 2 * (x - xi)), v = (y - yi) ** 2 * (3 - 2 * (y - yi));
+  const h = (a: number, b: number) => hash(((a % p) + p) % p, ((b % p) + p) % p);
+  const top = h(xi, yi) * (1 - u) + h(xi + 1, yi) * u;
+  const bottom = h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u;
+  return top * (1 - v) + bottom * v;
+}
+
+/** Bakes normal lighting, roughness and AO into a canvas texture. Scales RGB evenly, so hue and saturation hold. */
+export function bakeMaterial(scene: Phaser.Scene, key: string): void {
+  const tex = scene.textures.get(key);
+  if (!(tex instanceof Phaser.Textures.CanvasTexture)) return;
+  const { width: w, height: h } = tex;
+  const ctx = tex.getContext();
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const height = new Float32Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      height[y * w + x] = ((d[i]! + d[i + 1]! + d[i + 2]!) / 765) * 0.5 + noise(x / 4, y / 4, 8) * 0.5;
+    }
+  const at = (x: number, y: number) => height[((y + h) % h) * w + ((x + w) % w)]!;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (!d[i + 3]) continue;
+      const nx = at(x - 1, y) - at(x + 1, y), ny = at(x, y - 1) - at(x, y + 1);
+      const light = -nx * 0.6 - ny * 0.8; // sun from upper left
+      const rough = noise(x / 8, y / 8, 4);
+      const around = (at(x - 2, y) + at(x + 2, y) + at(x, y - 2) + at(x, y + 2)) / 4;
+      const ao = 1 - Math.max(0, around - at(x, y)) * 0.5;
+      const k = (1 + light * (0.35 - rough * 0.2)) * ao;
+      for (let c = 0; c < 3; c++) d[i + c] = d[i + c]! * k;
+    }
+  ctx.putImageData(img, 0, 0);
+  tex.refresh();
+}
+
+/* Seasonal obstacle looks. Same 32px size, so hitboxes are unchanged. */
+const SPIKES: Record<string, [string, string]> = {
+  summer: ['#2f9e57', '#eaffb0'],
+  rainy: ['#4a6cf0', '#c4f1ff'],
+  autumn: ['#a8481f', '#ffc15e'],
+  winter: ['#6fc8f5', '#ffffff'],
+};
+
+export function createObstacleSkins(scene: Phaser.Scene): void {
+  for (const [season, [base, tip]] of Object.entries(SPIKES)) {
+    const key = `spike-${season}`;
+    if (scene.textures.exists(key)) continue;
+    const tex = scene.textures.createCanvas(key, 32, 32)!;
+    const ctx = tex.getContext();
+    [2, 12, 22].forEach((x, i) => {
+      const top = 14 + (i % 2) * 3;
+      const g = ctx.createLinearGradient(0, top, 0, 32);
+      g.addColorStop(0, tip);
+      g.addColorStop(1, base);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x, 32);
+      ctx.lineTo(x + 4, top);
+      ctx.lineTo(x + 8, 32);
+      ctx.fill();
+      // summer cactus arms, autumn thorn barbs
+      if (season === 'summer') ctx.fillRect(x, 22 + i, 8, 2);
+      if (season === 'autumn') ctx.fillRect(x + 5, 23, 4, 1);
+    });
+    tex.refresh();
+  }
+}
+
+export const spikeKey = (theme?: string): string => (theme && theme in SPIKES ? `spike-${theme}` : 'spike');
+
+const mix = (a: number, b: number, t: number): number =>
+  [16, 8, 0].reduce((out, n) => out | (Math.round(((a >> n) & 255) * (1 - t) + ((b >> n) & 255) * t) << n), 0);
+
+/** Alto-style depth: peaks, forests, cabins, mist, birds, glow. All behind tiles. */
+export function createScenery(
+  scene: Phaser.Scene,
+  theme: Theme,
+  widthPx: number,
+  view: ScreenView = screenView(scene),
+): Phaser.GameObjects.GameObject[] {
+  if (!salts.has(scene)) {
+    salts.set(scene, 1 + Math.floor(Math.random() * 10000));
+    scene.events.once('shutdown', () => salts.delete(scene));
+  }
+  salt = salts.get(scene)!;
+  const scroll = Math.max(0, widthPx - view.width);
+  const bottom = view.y + view.height;
+  const out: Phaser.GameObjects.GameObject[] = [];
+  const season = theme.backdrop?.texture.split('-').pop() ?? '';
+  const layer = (i: number, factor: number, base: number, amp: number, wave: number, trees: number) => {
+    const depth = -49 + i * 2;
+    const color = mix(theme.sky, mix(theme.hillNear, 0x14102a, i * 0.1), 0.35 + i * 0.16);
+    const g = scene.add.graphics().setScrollFactor(factor, 0).setDepth(depth);
+    const ridge = (x: number) => {
+      const n = noise(x / wave, i * 9) * 0.75 + noise(x / (wave / 4), i * 5) * 0.25;
+      return bottom - view.height * (base + amp * (i ? n : n * n * 1.6));
+    };
+    const end = view.x + view.width + scroll * factor + 60;
+    for (let x = view.x - 60; x < end; x += 12) {
+      g.fillStyle(color).fillPoints([{ x, y: ridge(x) }, { x: x + 13, y: ridge(x + 12) }, { x: x + 13, y: bottom }, { x, y: bottom }] as Phaser.Math.Vector2[], true);
+    }
+    // surface as actually drawn, so props sit on it
+    const start = view.x - 60;
+    const surface: Ridge = (x) => {
+      const x0 = start + Math.floor((x - start) / 12) * 12;
+      return ridge(x0) + ((ridge(x0 + 12) - ridge(x0)) * (x - x0)) / 12;
+    };
+    if (season === 'winter') {
+      const line = bottom - view.height * (base + amp * 0.55);
+      const thick = (x: number) => (i ? 4 : 4 + Math.max(0, line - ridge(x)) * (0.45 + noise(x / 45, 3) * 0.3));
+      g.fillStyle(mix(color, 0xffffff, 0.6));
+      for (let x = start; x < end; x += 12)
+        g.fillPoints([{ x, y: ridge(x) }, { x: x + 12, y: ridge(x + 12) }, { x: x + 12, y: ridge(x + 12) + thick(x + 12) }, { x, y: ridge(x) + thick(x) }] as Phaser.Math.Vector2[], true);
+    }
+    if (trees)
+      for (let x = view.x - 40; x < end; x += trees) {
+        const r = hash(x, i);
+        if (noise(x / 130, i + 3) < 0.35) continue;
+        const px = x + r * trees, y = ridge(px) + 5, h = (14 + r * 30) * (0.6 + i * 0.25);
+        g.fillStyle(color);
+        if (hash(i, x) < 0.75) {
+          for (let t = 0; t < 3; t++)
+            g.fillTriangle(px - h * (0.34 - t * 0.07), y - h * t * 0.3, px, y - h * (0.6 + t * 0.3), px + h * (0.34 - t * 0.07), y - h * t * 0.3);
+        } else {
+          g.fillRect(px - 1, y - h * 0.6, 3, h * 0.6);
+          g.fillCircle(px, y - h * 0.75, h * 0.3).fillCircle(px - h * 0.18, y - h * 0.6, h * 0.22);
+        }
+      }
+    // cabins with lit windows on the middle ridges
+    if (i === 2 || i === 3)
+      for (let x = view.x + 200; x < end; x += 520) {
+        const y = ridge(x) + 8, s = 12 + i * 4;
+        g.fillStyle(color).fillRect(x, y - s, s * 1.6, s).fillTriangle(x - 4, y - s, x + s * 0.8, y - s * 1.8, x + s * 1.6 + 4, y - s);
+        g.fillStyle(0xffd27a).fillRect(x + s * 0.3, y - s * 0.7, 4, 5).fillRect(x + s, y - s * 0.7, 4, 5);
+      }
+    decorate(g, season, i, surface, view.x - hash(i, 99) * 300, end);
+    // mist at the foot of each layer separates the depths
+    g.fillGradientStyle(theme.sky, theme.sky, theme.sky, theme.sky, 0, 0, 0.45, 0.45);
+    g.fillRect(view.x - 60, bottom - view.height * base, end - view.x + 60, view.height * base);
+    out.push(g);
+  };
+  layer(0, 0.08, 0.4, 0.3, 260, 0);
+  layer(1, 0.16, 0.34, 0.16, 210, 26);
+  layer(2, 0.28, 0.22, 0.15, 180, 30);
+  layer(3, 0.42, 0.11, 0.12, 150, 36);
+  layer(4, 0.6, 0.02, 0.09, 120, 48);
+
+  // Bloom lives here: additive glow on sun and fireflies, so pickups stay crisp.
+  const glow = (x: number, y: number, r: number, color: number, depth: number) => {
+    const g = scene.add.graphics({ x, y }).setScrollFactor(0).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD);
+    for (let k = 4; k > 0; k--) g.fillStyle(color, 0.05).fillCircle(0, 0, (r * k) / 4);
+    out.push(g);
+    return g;
+  };
+  if (theme.sun.visible) glow(view.x + view.width * 0.8, view.y + view.height * 0.16, 120, theme.sun.color, -50);
+  const drift = (target: Phaser.GameObjects.Graphics, dx: number, dy: number, duration: number) => {
+    scene.tweens.add({ targets: target, x: target.x + dx, y: target.y + dy, duration, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    target.once('destroy', () => scene.tweens.killTweensOf(target));
+  };
+  for (let n = 0; n < 14; n++) {
+    const f = glow(view.x + hash(n, 1) * view.width, view.y + view.height * (0.5 + hash(n, 2) * 0.35), 7, 0xffe9a0, -40);
+    drift(f, 20 - hash(n, 3) * 40, -18, 2000 + hash(n, 4) * 2500);
+  }
+  for (let n = 0; n < 6; n++) {
+    const b = scene.add.graphics({ x: view.x + view.width * (0.1 + hash(0, 6) * 0.6 + n * 0.05), y: view.y + view.height * (0.2 + hash(n, 5) * 0.1) });
+    b.setScrollFactor(0).setDepth(-42).lineStyle(2, 0x241c38, 0.8);
+    b.beginPath().moveTo(-5, -3).lineTo(0, 0).lineTo(5, -3).strokePath();
+    drift(b, 180, 14, 14000 + n * 300);
+    out.push(b);
+  }
+  out.push(...skyLife(scene, season, view));
+  salt = 0;
+  return out;
+}
+
+/** Soft angled shadows cast on solid ground only; they fade with height. */
+export function attachShadows(
+  scene: Phaser.Scene,
+  targets: () => Phaser.GameObjects.GameObject[],
+  solids: Phaser.Physics.Arcade.StaticGroup,
+): void {
+  const g = scene.add.graphics().setDepth(4);
+  const draw = () => {
+    g.clear();
+    for (const target of targets()) {
+      const body = target.body as Phaser.Physics.Arcade.Body | null;
+      if (!target.active || !body) continue;
+      const x = body.center.x + 6;
+      const hits = scene.physics
+        .overlapRect(x - 1, body.bottom - 2, 2, 162, false, true)
+        .filter((b) => solids.contains(b.gameObject!));
+      if (!hits.length) continue;
+      const ground = Math.min(...hits.map((b) => b.y));
+      const fade = 1 - Math.max(0, ground - body.bottom) / 160;
+      for (let i = 0; i < 3; i++)
+        g.fillStyle(0x10081c, 0.1 * fade).fillEllipse(x, ground + 2, body.width * (1.5 - i * 0.3), 9 - i * 2);
+    }
+  };
+  scene.events.on('postupdate', draw);
+  scene.events.once('shutdown', () => scene.events.off('postupdate', draw));
+}
+
+type G = Phaser.GameObjects.Graphics;
+type Ridge = (x: number) => number;
+
+/** Seasonal props standing on the middle ridges (layers 1-3). */
+function decorate(g: G, season: string, i: number, ridge: Ridge, from: number, end: number): void {
+  if (i < 1 || i > 3) return;
+  const s = 0.5 + i * 0.25;
+  const dot = (color: number, x: number, y: number, r: number) => g.fillStyle(color).fillCircle(x, y, r);
+
+  // canopy trees: blossom in spring, fire colours in autumn
+  const canopy: Record<string, number[]> = { spring: [0xff9ec4, 0xffc4dc, 0xf57fb0], summer: [0x3fae5a, 0x6fcf5f, 0x2f8f55], autumn: [0xe8622c, 0xf5a623, 0xc23b32] };
+  const leaves = canopy[season];
+  if (leaves)
+    for (let x = from + i * 40; x < end; x += 150) {
+      const y = ridge(x) + 6, h = (30 + hash(x, i) * 22) * s;
+      g.fillStyle(0x4a2f35).fillRect(x - 2, y - h, 5, h);
+      for (let k = 0; k < 7; k++)
+        dot(leaves[k % 3]!, x + (hash(x, k) - 0.5) * h, y - h - (hash(k, x) - 0.3) * h * 0.6, h * 0.25);
+    }
+
+  for (let x = from + 60; x < end; x += 34) {
+    const r = hash(x, i + 20), y = ridge(x) + 6;
+    if (season === 'summer' && hash(x, 77) > 0.25) continue;
+    if (season === 'spring' || season === 'summer') {
+      const h = (8 + r * 8) * s;
+      g.lineStyle(2, 0x2f7d46).lineBetween(x, y, x, y - h);
+      if (season === 'summer' && r > 0.5) {
+        dot(0xffd23f, x, y - h, 5 * s);
+        dot(0x6b3f1d, x, y - h, 2 * s);
+      } else dot([0xff6fa5, 0xffffff, 0xffe066][Math.floor(r * 3)]!, x, y - h, 2.6 * s);
+    } else if (season === 'autumn' && r > 0.6) {
+      g.fillStyle(0xf2761e).fillEllipse(x, y - 5 * s, 15 * s, 11 * s);
+      g.fillStyle(0x3f6b2a).fillRect(x - 1, y - 13 * s, 3, 4 * s);
+    } else if (season === 'winter' && i === 3 && r > 0.86) {
+      g.fillStyle(0xe8f2fa).fillEllipse(x, y + 1, 30 * s, 9 * s);
+      dot(0xffffff, x, y - 6 * s, 8 * s);
+      dot(0xffffff, x, y - 17 * s, 5.5 * s);
+      g.fillStyle(0xf28c28).fillTriangle(x, y - 18 * s, x + 9 * s, y - 16 * s, x, y - 15 * s);
+      g.fillStyle(0xd93a4a).fillRect(x - 5 * s, y - 13 * s, 10 * s, 3);
+    } else if (season === 'rainy') {
+      g.lineStyle(2, 0x1f4d52);
+      for (let k = -1; k < 2; k++) g.lineBetween(x, y, x + k * 5, y - (10 + r * 14) * s);
+      if (r > 0.9) g.fillStyle(0x8fd0ff, 0.5).fillEllipse(x, y + 3, 46 * s, 6);
+    }
+  }
+
+  // one landmark per stretch: windmill (spring, rainy), lamp posts (rainy, winter)
+  if (i === 2)
+    for (let x = from + 420; x < end; x += 760) {
+      const y = ridge(x) + 6;
+      if (season === 'spring' || season === 'rainy') {
+        g.fillStyle(0x5a4a72).fillTriangle(x - 16, y, x, y - 80, x + 16, y);
+        g.lineStyle(5, 0xf4ecd8);
+        for (let k = 0; k < 4; k++)
+          g.lineBetween(x, y - 76, x + Math.cos(k * 1.57 + 0.6) * 38, y - 76 + Math.sin(k * 1.57 + 0.6) * 38);
+      }
+      if (season === 'rainy' || season === 'winter') {
+        const foot = ridge(x + 92) + 10;
+        g.fillStyle(mix(0x221c36, 0xffffff, season === 'winter' ? 0.8 : 0.1)).fillEllipse(x + 92, foot, 26, 8);
+        g.fillStyle(0x221c36).fillRect(x + 90, y - 46, 4, foot - y + 46);
+        g.fillStyle(0xffd27a, 0.25).fillCircle(x + 92, y - 48, 18);
+        dot(0xffd27a, x + 92, y - 48, 5);
+      }
+    }
+}
+
+/** Seasonal sky and drifting life, pinned to the camera. */
+function skyLife(scene: Phaser.Scene, season: string, view: ScreenView): G[] {
+  const out: G[] = [];
+  const add = (x: number, y: number, depth: number) => {
+    const g = scene.add.graphics({ x, y }).setScrollFactor(0).setDepth(depth);
+    g.once('destroy', () => scene.tweens.killTweensOf(g));
+    out.push(g);
+    return g;
+  };
+  const px = (f: number) => view.x + view.width * f;
+  const py = (f: number) => view.y + view.height * f;
+  const tween = (g: G, props: object, duration: number, yoyo = false) =>
+    scene.tweens.add({ targets: g, ...props, duration, yoyo, repeat: -1 });
+
+  if (season === 'winter') {
+    // aurora ribbons
+    [0x5dffc0, 0x6fd8ff, 0xb48cff].forEach((color, k) => {
+      const g = add(view.x, py(0.08 + k * 0.05), -51);
+      for (let x = 0; x < view.width; x += 14)
+        g.fillStyle(color, 0.14).fillRect(x, Math.sin(x / 110 + k * 2) * 24, 14, 50 + noise(x / 60, k) * 50);
+      tween(g, { alpha: 0.35 }, 3000 + k * 900, true);
+    });
+  }
+  if (season === 'rainy') {
+    const bolt = add(px(0.1 + hash(5, 43) * 0.7), py(0.05), -50).lineStyle(3, 0xeaf4ff);
+    bolt.beginPath().moveTo(0, 0).lineTo(-16, 50).lineTo(2, 54).lineTo(-22, 118).strokePath();
+    bolt.setAlpha(0);
+    tween(bolt, { alpha: { from: 0, to: 1 }, repeatDelay: 6000 }, 90, true);
+  }
+  if (season === 'summer')
+    [0xff5d5d, 0x4db8ff].forEach((color, k) => {
+      const g = add(px(0.1 + k * 0.4 + hash(k, 41) * 0.3), py(0.15 + hash(k, 42) * 0.2), -47);
+      g.fillStyle(color).fillCircle(0, 0, 22 - k * 6);
+      g.fillStyle(0xffffff, 0.7).fillEllipse(0, 0, 14 - k * 4, 44 - k * 12);
+      g.fillStyle(0x6b3f1d).fillRect(-5, 30 - k * 7, 10, 7);
+      g.lineStyle(1, 0x6b3f1d).lineBetween(-12 + k * 4, 16 - k * 4, -5, 30 - k * 7).lineBetween(12 - k * 4, 16 - k * 4, 5, 30 - k * 7);
+      tween(g, { y: g.y - 22, x: g.x + 40 }, 6000 + k * 1500, true);
+    });
+
+  // falling petals / leaves / flakes, or fluttering butterflies
+  const falling: Record<string, number[]> = { spring: [0xffb7d5, 0xffffff], autumn: [0xf5a623, 0xd9482b], winter: [0xffffff, 0xdff2ff] };
+  const colors = falling[season] ?? (season === 'summer' ? [0xffd23f, 0xff8a3d] : undefined);
+  if (!colors) return out;
+  const flutter = season === 'summer';
+  for (let n = 0; n < (flutter ? 6 : 24); n++) {
+    const g = add(px(hash(n, 31)), flutter ? py(0.5 + hash(n, 32) * 0.25) : view.y - 10, -41);
+    g.fillStyle(colors[n % 2]!, 0.85);
+    if (flutter) g.fillEllipse(-3, 0, 6, 8).fillEllipse(3, 0, 6, 8);
+    else g.fillEllipse(0, 0, season === 'winter' ? 4 : 7, 4);
+    if (flutter) {
+      tween(g, { x: g.x + 50, y: g.y - 30 }, 2200 + n * 200, true);
+      tween(g, { scaleX: 0.3 }, 140, true);
+    } else
+      scene.tweens.add({ targets: g, x: g.x - 90, y: py(1), angle: 360, duration: 7000 + hash(n, 33) * 6000, delay: hash(n, 34) * 7000, repeat: -1 });
+  }
+  return out;
+}
+
+/** Spring scenery for the menus, packed between their sky and ground layers. */
+export function createMenuScenery(scene: Phaser.Scene, w: number, h: number): void {
+  const view = { x: 0, y: 0, width: w, height: h } as ScreenView;
+  for (const object of createScenery(scene, resolveTheme('spring'), w, view)) {
+    const layer = object as Phaser.GameObjects.Graphics;
+    layer.setDepth(3 + (layer.depth + 51) / 100);
+  }
+}

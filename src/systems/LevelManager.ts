@@ -1,3 +1,4 @@
+import { spikeKey } from '@/core/graphics';
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { createEntity } from '@/core/Registry';
@@ -105,7 +106,7 @@ export class LevelManager {
               .setDepth(DEPTH.oneway);
             break;
           case 'spike':
-            this.spawned.push(new Spikes(this.scene, px, py));
+            this.spawned.push(new Spikes(this.scene, px, py, spikeKey(this.def.theme)));
             break;
           case 'spring':
             this.spawned.push(new Spring(this.scene, px, py));
