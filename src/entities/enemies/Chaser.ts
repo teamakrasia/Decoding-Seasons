@@ -1,4 +1,3 @@
-import { TEX } from '@/core/textures';
 import { Enemy } from '@/entities/Enemy';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -19,14 +18,14 @@ export interface ChaserOptions {
  */
 export class Chaser extends Enemy {
   private dir = -1;
+  private nextSnapAt = 0;
 
   constructor(scene: GameScene, x: number, y: number, options: ChaserOptions = {}) {
-    super(scene, x, y, options.texture ?? TEX.enemyBody, 0);
+    super(scene, x, y, options.texture ?? 'foe-bug', 0);
     this.body.setSize(24, 26);
-    this.body.setOffset(4, 6);
+    this.body.setOffset(20, 22);
     this.speed = (options.speed ?? 62) * (options.speedMultiplier ?? 1);
-    this.setTint(options.tint ?? 0xc7a1ff);
-    this.play('enemy-walk');
+    this.play('foe-bug-walk');
     scene.groups.enemies.add(this);
   }
 
@@ -43,5 +42,13 @@ export class Chaser extends Enemy {
 
     this.setVelocityX(blocked || ledge ? 0 : this.dir * this.speed);
     this.setFlipX(this.dir > 0);
+
+    // Visual only: snap the mandibles when the player is close.
+    const near = player && Math.abs(player.x - this.x) < 48 && Math.abs(player.y - this.y) < 40;
+    if (this.anims.currentAnim?.key === 'foe-bug-attack' && this.anims.isPlaying) return;
+    if (near && scene.time.now >= this.nextSnapAt) {
+      this.nextSnapAt = scene.time.now + 600;
+      this.play('foe-bug-attack');
+    } else this.play(blocked || ledge ? 'foe-bug-idle' : 'foe-bug-walk', true);
   }
 }

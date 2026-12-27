@@ -1,6 +1,5 @@
 import { ENEMIES } from '@/config/enemies';
 import { playSfx } from '@/core/audio';
-import { TEX } from '@/core/textures';
 import { Enemy } from '@/entities/Enemy';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -21,11 +20,12 @@ export class NullPointer extends Enemy {
   private dashStopped = true;
 
   constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, TEX.nullOutline, 0);
+    super(scene, x, y, 'foe-null', 0);
     this.body.setSize(CFG.body.width, CFG.body.height);
     this.body.setOffset(CFG.body.offsetX, CFG.body.offsetY);
     this.points = CFG.points;
     this.setAlpha(CFG.outlineAlpha);
+    this.play('foe-null-ghost');
     scene.groups.enemies.add(this);
   }
 
@@ -49,7 +49,6 @@ export class NullPointer extends Enemy {
     if (this.mode === 'flicker') {
       this.setVelocityX(0);
       const solidFlash = Math.floor(this.stateMs / CFG.flickerStepMs) % 2 === 1;
-      this.setTexture(solidFlash ? TEX.nullSolid : TEX.nullOutline);
       this.setAlpha(solidFlash ? CFG.flickerMaxAlpha : CFG.flickerMinAlpha);
       if (this.stateMs >= CFG.flickerMs) this.enter('solid');
       return;
@@ -64,7 +63,7 @@ export class NullPointer extends Enemy {
     this.stateMs = 0;
 
     if (state === 'outline') {
-      this.setTexture(TEX.nullOutline);
+      this.play('foe-null-ghost');
       this.setAlpha(CFG.outlineAlpha);
       this.setVelocityX(0);
       this.dashStopped = true;
@@ -72,7 +71,7 @@ export class NullPointer extends Enemy {
     }
 
     if (state === 'flicker') {
-      this.setTexture(TEX.nullOutline);
+      this.play('foe-null-warn');
       this.setAlpha(CFG.flickerMinAlpha);
       this.setVelocityX(0);
       this.dashStopped = true;
@@ -82,7 +81,7 @@ export class NullPointer extends Enemy {
     const scene = this.scene as GameScene;
     const player = scene.player;
     this.dashDir = player && player.x < this.x ? -1 : 1;
-    this.setTexture(TEX.nullSolid);
+    this.play('foe-null-dash');
     this.setAlpha(1);
     this.setFlipX(this.dashDir > 0);
     this.dashStopped = false;
@@ -100,6 +99,7 @@ export class NullPointer extends Enemy {
     if (blocked || ledge) {
       this.dashStopped = true;
       this.setVelocityX(0);
+      this.play('foe-null-idle', true);
     } else {
       this.setVelocityX(this.dashDir * CFG.dashSpeed);
     }

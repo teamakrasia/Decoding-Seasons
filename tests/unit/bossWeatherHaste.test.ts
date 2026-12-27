@@ -13,30 +13,11 @@ describe('boss-only weather haste', () => {
     expect(seasonMeterRate('winter')).toBe(SEASON_TUNING.winter.freezePerSec);
   });
 
-  it('starts the boss arena closer to danger and doubles both harmful meters', () => {
+  it('gives every boss weather phase a fresh meter at the normal rate', () => {
     const haste = BOSS_TUNING.weatherHaste;
-    expect(haste.drainMul).toBe(2);
-    expect(haste.freezeMul).toBe(2);
-    expect(haste.summerStart).toBeLessThan(0.6);
-    expect(haste.winterStart).toBeGreaterThan(0.4);
-
-    expect(seasonMeterStart('summer', 1, haste)).toBe(haste.summerStart);
-    expect(seasonMeterStart('winter', 0, haste)).toBe(haste.winterStart);
-    expect(seasonMeterRate('summer', haste)).toBe(
-      SEASON_TUNING.summer.drainPerSec * haste.drainMul,
-    );
-    expect(seasonMeterRate('winter', haste)).toBe(
-      SEASON_TUNING.winter.freezePerSec * haste.freezeMul,
-    );
-    expect(seasonMeterRate('summer', haste)).toBeGreaterThan(seasonMeterRate('summer'));
-    expect(seasonMeterRate('winter', haste)).toBeGreaterThan(seasonMeterRate('winter'));
-  });
-
-  it('still resets a repeated season to its dangerous starting level', () => {
-    const haste = BOSS_TUNING.weatherHaste;
-    // applySeason feeds the current meter back into the start helper; boss
-    // haste ignores it and restores the phase's lower starting pressure.
-    expect(seasonMeterStart('summer', 0.9, haste)).toBe(haste.summerStart);
-    expect(seasonMeterStart('winter', 0.1, haste)).toBe(haste.winterStart);
+    expect(seasonMeterStart('summer', 0.2, haste)).toBe(1);
+    expect(seasonMeterStart('winter', 0.9, haste)).toBe(0);
+    expect(seasonMeterRate('summer', haste)).toBe(SEASON_TUNING.summer.drainPerSec);
+    expect(seasonMeterRate('winter', haste)).toBe(SEASON_TUNING.winter.freezePerSec);
   });
 });

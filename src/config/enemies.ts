@@ -11,7 +11,7 @@ export const ENEMIES = {
     type: 'enemy.leak',
     points: 100,
     speed: 40,
-    body: { width: 24, height: 24, offsetX: 4, offsetY: 4 },
+    body: { width: 24, height: 24, offsetX: 20, offsetY: 24 },
     /** Time between puddle drops, ms. */
     puddleIntervalMs: 1200,
     /** Telegraph time before a dropped puddle becomes harmful, ms. */
@@ -21,9 +21,9 @@ export const ENEMIES = {
     /** At most this many live puddles per blob. */
     maxPuddles: 3,
     puddle: {
-      body: { width: 28, height: 8, offsetX: 10, offsetY: 6 },
+      body: { width: 28, height: 8, offsetX: 2, offsetY: 23 },
       /** How far above the blob's feet the puddle centre sits, px. */
-      groundLift: 4,
+      groundLift: 14,
       /** How far behind the blob's centre the puddle is dropped, px. */
       dropOffsetX: 20,
       /** Fade-out used when the blob dies, ms. */
@@ -50,7 +50,7 @@ export const ENEMIES = {
     afterimageAlpha: 0.4,
     /** Height of the sine centre above the spawn point (ground stand row), px. */
     hoverHeight: 84,
-    body: { width: 24, height: 20, offsetX: 4, offsetY: 6 },
+    body: { width: 24, height: 20, offsetX: 20, offsetY: 22 },
     /** Only whoosh when the player is this close, px. */
     sfxCueRange: 360,
   },
@@ -62,7 +62,7 @@ export const ENEMIES = {
   null: {
     type: 'enemy.null',
     points: 100,
-    body: { width: 22, height: 24, offsetX: 5, offsetY: 4 },
+    body: { width: 22, height: 24, offsetX: 21, offsetY: 24 },
     outlineMs: 2000,
     flickerMs: 400,
     solidMs: 1500,

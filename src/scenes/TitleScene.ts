@@ -359,11 +359,11 @@ export class TitleScene extends Phaser.Scene {
     const dir: 1 | -1 = index % 2 === 0 ? 1 : -1;
     const speed = Phaser.Math.Between(28, 48);
 
-    const sprite = this.add.sprite(startX, platform.y +6, 'walker', 0);
+    const sprite = this.add.sprite(startX, platform.y +6, 'foe-bug', 0);
     sprite.setOrigin(0.5, 1);
     sprite.setScale(1.6);
     sprite.setDepth(8);
-    sprite.play('walker-walk');
+    sprite.play('foe-bug-walk');
     sprite.setFlipX(dir > 0);
 
     this.walkers.push({ sprite, left, right, speed, dir });

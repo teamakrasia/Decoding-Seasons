@@ -1,5 +1,7 @@
 import { attachShadows } from '@/core/graphics';
 import Phaser from 'phaser';
+import { overlayCutscene } from '@/scenes/CutsceneScene';
+import type { CutsceneId } from '@/content/cutscenes';
 import { BOSS_TUNING } from '@/config/boss';
 import { bossPhaseForSeason } from '@/config/bossBackdrop';
 import type { BossWeatherPhase } from '@/config/bossBackdrop';
@@ -87,6 +89,8 @@ export class GameScene extends Phaser.Scene {
   private dying = false;
   private tuning?: TuningPanel;
   private boss?: Boss;
+  private storyActive = false;
+  private afterStory?: () => void;
   private bossDrops?: BossDrops;
   private shieldCharges = 0;
   private shieldRing?: Phaser.GameObjects.Arc;
@@ -213,9 +217,13 @@ export class GameScene extends Phaser.Scene {
       score: gameState.score,
     });
 
-    if (hint) {
-      this.scene.launch(SCENES.HINT, { levelId: def.id, levelName: def.name, hint });
-    }
+    const showHint = (): void => {
+      if (hint) this.scene.launch(SCENES.HINT, { levelId: def.id, levelName: def.name, hint });
+    };
+    // The boss intro comes first; the hint follows it so one key press cannot close both.
+    this.afterStory = undefined;
+    if (!this.boss || data.skipHint || save.hasSeen('boss-intro')) showHint();
+    else this.afterStory = showHint;
 
     if (this.boss) {
       const boss = this.boss;
@@ -227,6 +235,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.bindKeys();
+
+    this.storyActive = false;
+    if (this.boss && !data.skipHint) this.story('boss-intro');
 
     this.events.once('shutdown', () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
@@ -252,6 +263,18 @@ export class GameScene extends Phaser.Scene {
     // Live-tunable gravity.
     this.physics.world.gravity.y = TUNING.gravity;
 
+    if (this.storyActive) {
+      // overlayCutscene re-enables input when its last scene closes.
+      if (this.input.enabled) {
+        this.storyActive = false;
+        this.physics.resume();
+        this.tweens.resumeAll();
+        this.boss?.resetTimers();
+        this.afterStory?.();
+        this.afterStory = undefined;
+      }
+      return;
+    }
     if (this.finished || this.dying) return;
 
     this.seasonSystem.update(time, delta);
@@ -463,6 +486,7 @@ export class GameScene extends Phaser.Scene {
           playSfx(this, 'boss-hit');
           const phase = BOSS_TUNING.phases[boss.maxHp - boss.hp - 1];
           if (phase) this.flipBossWeather(phase);
+          if (boss.hp === 1) this.story('boss-last-hp');
         }
         return;
       }
@@ -802,6 +826,16 @@ export class GameScene extends Phaser.Scene {
     this.toast('THE ERROR crashed. The exit is open.');
     gameState.addScore(500);
     this.glitchBurst(this.player.x, this.player.y - 30);
+    this.story('definition');
+  }
+
+  /** Play an unseen story scene over a frozen fight. */
+  private story(id: CutsceneId): void {
+    if (save.hasSeen(id)) return;
+    this.storyActive = true;
+    this.physics.pause();
+    this.tweens.pauseAll();
+    overlayCutscene(this, id);
   }
 
   glitchBurst(x: number, y: number): void {

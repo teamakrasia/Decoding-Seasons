@@ -32,9 +32,9 @@ export interface PlayerSpec {
 }
 
 export const PLAYER_SPEC: PlayerSpec = {
-  texture: 'player-hero',
+  texture: 'hero-v2',
   // Bottom (offsetY + height = 30) matches the drawn shoe bottom in idle/fall frames.
-  body: { width: 16, height: 25, offsetX: 8, offsetY: 5 },
+  body: { width: 16, height: 25, offsetX: 24, offsetY: 21 },
   anims: {
     idle: [0],
     run: [1, 2, 3, 4],

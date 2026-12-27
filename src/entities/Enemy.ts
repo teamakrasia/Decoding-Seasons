@@ -49,13 +49,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.body.checkCollision.none = true;
     this.body.setVelocity(0, 0);
     this.body.setAllowGravity(false);
-    this.scene.tweens.add({
-      targets: this,
-      scaleY: 0.15,
-      alpha: 0,
-      y: this.y + 10,
-      duration: 160,
-      onComplete: () => this.destroy(),
-    });
+    this.setAlpha(1);
+    this.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.destroy());
+    this.play(`${this.texture.key}-death`);
   }
 }

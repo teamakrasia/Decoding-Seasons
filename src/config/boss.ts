@@ -15,6 +15,8 @@ export const BOSS_TUNING = {
   jumpCooldownMs: 650,
   /** Fraction of the boss's theoretical jump height treated as a safe reach. */
   jumpReachFactor: 0.86,
+  /** Longest sideways leap from the edge of one deck to another, px. */
+  maxLeapPx: 170,
   /** How far above the boss the player must be before it climbs after them, px. */
   climbTriggerPx: 20,
   /** Clearance kept beside solid moving platforms before jumping to their top, px. */
@@ -58,14 +60,14 @@ export const BOSS_TUNING = {
   defeatMs: 2200,
 
   /**
-   * Boss-only weather danger. Regular levels keep `src/config/seasons.ts`;
-   * these values make the arena's summer/winter phases approach harm faster.
+   * Meter starts for the arena. Each summer/winter phase begins fresh and
+   * drains at the normal level rate (about 20 s to fail without a drink).
    */
   weatherHaste: {
-    drainMul: 2,
-    freezeMul: 2,
-    summerStart: 0.55,
-    winterStart: 0.55,
+    drainMul: 1,
+    freezeMul: 1,
+    summerStart: 1,
+    winterStart: 0,
   },
 
   /** Dropped power-ups: no starting items, everything arrives during the fight. */
@@ -80,6 +82,8 @@ export const BOSS_TUNING = {
     seasonDelayMs: 450,
     /** Re-drop interval while a harmful season continues, ms. */
     seasonRefreshMs: 3500,
+    /** Preferred distance from the player for water/coffee, tiles. */
+    seasonRangeTiles: [3, 14] as [number, number],
     /** Keep drops away from the player and boss when choosing a spot, tiles. */
     minPlayerDistanceTiles: 3,
     minBossDistanceTiles: 2,

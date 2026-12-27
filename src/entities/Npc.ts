@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { playSfx } from '@/core/audio';
-import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
 export interface NpcOptions {
@@ -24,11 +23,13 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   private lines: string[];
   private lineIndex = 0;
   private nextTalkAt = 0;
+  private idle: () => void;
+  private greeted = false;
   private bubble?: Phaser.GameObjects.Text;
   private label: Phaser.GameObjects.Text;
 
   constructor(scene: GameScene, x: number, y: number, options: NpcOptions) {
-    super(scene, x, y, options.texture ?? TEX.npc);
+    super(scene, x, y, options.texture ?? 'keeper-spring', 0);
     this.npcName = options.name;
     this.lines = options.lines.length > 0 ? options.lines : ['...'];
 
@@ -36,7 +37,12 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     scene.physics.add.existing(this, true);
     this.setDepth(DEPTH.npcs);
     this.body.setSize(26, 28);
-    this.body.setOffset(3, 4);
+    this.body.setOffset(19, 20);
+    this.idle = () => {
+      const key = `${this.texture.key}-idle`;
+      if (scene.anims.exists(key)) this.play(key, true);
+    };
+    this.idle();
     scene.groups.npcs.add(this);
 
     this.label = scene.add
@@ -74,6 +80,12 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     const line = this.lines[this.lineIndex % this.lines.length];
     this.lineIndex += 1;
     playSfx(this.scene, 'npc-talk');
+    const clip = `${this.texture.key}-${this.greeted ? 'talk' : 'wave'}`;
+    this.greeted = true;
+    if (this.scene.anims.exists(clip)) {
+      this.play(clip);
+      this.scene.time.delayedCall(1100, () => this.active && this.idle());
+    }
     this.showBubble(line);
   }
 

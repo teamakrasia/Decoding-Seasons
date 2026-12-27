@@ -18,13 +18,13 @@ export interface Speaker {
 export const SPEAKERS = {
   system: { name: 'System' },
   patch: { name: 'Patch', texture: 'player-hero', left: true },
-  compiler: { name: 'Old Compiler', texture: 'npc-spring' },
-  daemon: { name: 'Sunny Daemon', texture: 'npc-summer' },
-  cloud: { name: 'Cloud Server', texture: 'npc-rainy' },
-  leaf: { name: 'Stack Leaf', texture: 'npc-autumn' },
-  thread: { name: 'Frozen Thread', texture: 'npc-winter' },
-  unknown: { name: '???', texture: 'asset-boss-main', tint: 0x4a1620, color: '#a83b2a', typeMs: 70 },
-  error: { name: 'The Error', texture: 'asset-boss-main', color: '#a83b2a' },
+  compiler: { name: 'Old Compiler', texture: 'keeper-spring' },
+  daemon: { name: 'Sunny Daemon', texture: 'keeper-summer' },
+  cloud: { name: 'Cloud Server', texture: 'keeper-rainy' },
+  leaf: { name: 'Stack Leaf', texture: 'keeper-autumn' },
+  thread: { name: 'Frozen Thread', texture: 'keeper-winter' },
+  unknown: { name: '???', texture: 'foe-boss', tint: 0x4a1620, color: '#a83b2a', typeMs: 70 },
+  error: { name: 'The Error', texture: 'foe-boss', color: '#a83b2a' },
   collector: { name: 'Garbage Collector', texture: 'npc', tint: 0x9a6cff },
 } satisfies Record<string, Speaker>;
 
@@ -143,6 +143,7 @@ const STORY_AFTER: Partial<Record<string, CutsceneId>> = {
   '1-2': 'first-contact',
   '1-4': 'echo',
   '1-5': 'drop',
+  '2-1': 'epilogue',
 };
 
 /** Everything that plays over the results screen after a level, in order. */

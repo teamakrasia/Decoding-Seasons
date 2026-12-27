@@ -61,7 +61,7 @@ registerEntity('platform.moving', (scene, spec) => {
 
 registerEntity('npc.keeper', (scene, spec) => {
   const season = scene.levelDef?.season;
-  const seasonTexture = season ? `npc-${season}` : undefined;
+  const seasonTexture = season ? `keeper-${season}` : undefined;
   const texture =
     typeof spec.texture === 'string'
       ? spec.texture

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { HeroMotion } from '@/art/heroMotion';
 import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { SEASON_TUNING } from '@/config/seasons';
@@ -53,6 +54,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /** Fastest downward speed since leaving the ground, for the landing thump. */
   private fallSpeed = 0;
   private nextBumpAt = 0;
+  private readonly motion: HeroMotion;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -66,6 +68,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setOffset(spec.body.offsetX, spec.body.offsetY);
     this.body.setCollideWorldBounds(false);
     this.play(PLAYER_ANIM.idle);
+    this.motion = new HeroMotion(this);
   }
 
   /** Facing direction: 1 = right, -1 = left. */
@@ -121,6 +124,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.setFlipX(dir < 0);
     }
 
+    let airJumped = false;
+
     // --- jump ------------------------------------------------------------
     // A grounded jump wins. If there is no coyote time left, the subclass gets
     // a chance to spend the press on an air jump instead.
@@ -134,6 +139,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.fallSpeed = 0;
         playSfx(this.scene, 'jump');
       } else if (this.tryAirJump()) {
+        airJumped = true;
         this.buffer = 0;
         this.jumpCutDone = false;
         this.jumpStartedAt = time;
@@ -161,14 +167,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // --- animation -------------------------------------------------------
-    const vx = Math.abs(this.body.velocity.x);
-    if (!onGround) {
-      this.play(this.body.velocity.y < 0 ? PLAYER_ANIM.jump : PLAYER_ANIM.fall, true);
-    } else if (vx > 18) {
-      this.play(PLAYER_ANIM.run, true);
-    } else {
-      this.play(PLAYER_ANIM.idle, true);
-    }
+    this.motion.update({ onGround, vx: this.body.velocity.x, vy: this.body.velocity.y, airJumped, time });
 
     // --- invulnerability blink -------------------------------------------
     this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
@@ -179,6 +178,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setVelocityY(-strength);
     this.jumpCutDone = true;
     this.fallSpeed = 0;
+    this.motion.stomp(this.scene.time.now);
   }
 
   /**
@@ -211,7 +211,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.invulnUntil = time + TUNING.invulnMs;
     const away = this.x < fromX ? -1 : 1;
     this.body.setVelocity(away * TUNING.knockbackX, -TUNING.knockbackY);
-    this.play(PLAYER_ANIM.hurt, true);
+    this.motion.hurt(time);
 
     this.setTint(0xff8a8a);
     this.scene.time.delayedCall(150, () => this.clearTint());
@@ -225,7 +225,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.checkCollision.none = true;
     this.body.setVelocity(0, -260);
     this.body.setAllowGravity(true);
-    this.play(PLAYER_ANIM.hurt, true);
+    this.play('player-death', true);
     this.setTint(0xff6b6b);
     this.scene.tweens.add({
       targets: this,

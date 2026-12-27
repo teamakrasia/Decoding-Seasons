@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { playSfx } from '@/core/audio';
-import { TEX } from '@/core/textures';
 import { Enemy } from '@/entities/Enemy';
 import { Projectile } from '@/entities/Projectile';
 import type { GameScene } from '@/scenes/GameScene';
@@ -32,18 +31,15 @@ export class Shooter extends Enemy {
   private readonly projectileSpeed: number;
 
   constructor(scene: GameScene, x: number, y: number, options: ShooterOptions = {}) {
-    super(scene, x, y, options.texture ?? TEX.enemyBody, 0);
+    super(scene, x, y, options.texture ?? 'foe-logger', 0);
     this.body.setSize(24, 26);
-    this.body.setOffset(4, 6);
+    this.body.setOffset(20, 22);
     this.speed = options.speed ?? 55;
     this.mobile = options.mobile ?? false;
     this.fireCooldownMs = options.fireCooldownMs ?? 1500;
     this.range = options.range ?? 460;
     this.projectileSpeed = options.projectileSpeed ?? 260;
-    this.setTint(options.tint ?? 0x6fd8ff);
-
-    if (this.mobile) this.play('enemy-walk');
-    else this.setFrame(0);
+    this.play(this.mobile ? 'foe-logger-walk' : 'foe-logger-idle');
 
     scene.groups.enemies.add(this);
   }
@@ -69,8 +65,14 @@ export class Shooter extends Enemy {
       if (player) this.setFlipX(player.x > this.x);
     }
 
-    if (!player || time < this.nextShotAt) return;
-    if (Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y) > this.range) return;
+    const inRange = player && Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y) <= this.range;
+    const shooting = this.anims.currentAnim?.key === 'foe-logger-shoot' && this.anims.isPlaying;
+    if (!shooting) {
+      const charging = inRange && this.nextShotAt - time > 0 && this.nextShotAt - time < 400;
+      this.play(charging ? 'foe-logger-warn' : this.mobile ? 'foe-logger-walk' : 'foe-logger-idle', true);
+    }
+    if (!player || !inRange || time < this.nextShotAt) return;
+    this.play('foe-logger-shoot');
 
     const angle = Phaser.Math.Angle.Between(this.x, this.y - 4, player.x, player.y - 8);
     const muzzleX = this.x + Math.cos(angle) * 18;

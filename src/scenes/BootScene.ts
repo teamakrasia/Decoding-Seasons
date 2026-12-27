@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { registerCharacterArt } from '@/art/register';
 import { BOSS_COVER_CARD, WORLD1_BACKDROPS, WORLD2_MENU_BACKDROP } from '@/config/backdrops';
 import { bossBackdropAssets } from '@/config/bossBackdrop';
 import { SCENES } from '@/config/game';
@@ -22,6 +23,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     loadTuningOverrides();
     createGameTextures(this);
+    registerCharacterArt(this);
     this.scene.start(SCENES.PRELOAD);
   }
 }

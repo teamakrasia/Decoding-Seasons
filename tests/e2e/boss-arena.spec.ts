@@ -1,5 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Boss story scenes pause the fight, so tests start with them already watched.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'decoding-seasons.save.v1';
+    if (localStorage.getItem(key)) return;
+    const seenScenes = ['boss-intro', 'boss-last-hp', 'definition', 'epilogue'];
+    localStorage.setItem(key, JSON.stringify({ version: 1, unlocked: ['1-1'], best: {}, seenScenes }));
+  });
+});
+
 /**
  * "The Error" fight follow-up: no pre-placed supplies, boss-only faster
  * weather, guaranteed seasonal drops with stale-drop cleanup, general random
@@ -130,7 +140,7 @@ async function calmArena(page: Page): Promise<void> {
   });
 }
 
-test('boss meter uses arena haste, drops seasonal supplies, then clears stale drops', async ({
+test('boss meter starts fresh, drops seasonal supplies, then clears stale drops', async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -154,10 +164,8 @@ test('boss meter uses arena haste, drops seasonal supplies, then clears stale dr
     };
   });
   expect(opening.season).toBe('summer');
-  expect(opening.water).toBeLessThan(0.6);
-  expect(opening.haze).toMatchObject({ drainMul: 2, freezeMul: 2 });
-  expect(opening.haze.summerStart).toBeLessThan(0.6);
-  expect(opening.haze.winterStart).toBeGreaterThan(0.4);
+  expect(opening.water).toBeGreaterThan(0.9);
+  expect(opening.haze).toMatchObject({ drainMul: 1, freezeMul: 1, summerStart: 1, winterStart: 0 });
   expect(opening.powerups).toBe(0);
 
   // First summer bottle arrives quickly, reachable on the arena's safe floor/deck spots.
@@ -252,7 +260,7 @@ test('boss meter uses arena haste, drops seasonal supplies, then clears stale dr
   expectReachableDropSpot(coffee!);
   expect(winter.coins.some((coin) => coin.drink === 'coffee')).toBe(true);
   expect(winter.coins.some((coin) => coin.drink === 'bottle')).toBe(false);
-  expect(winter.freeze).toBeGreaterThan(0.4);
+  expect(winter.freeze).toBeLessThan(0.2);
 
   // Any later phase clears the winter coffee; spring still allows general drops.
   await page.evaluate(() => {
@@ -321,7 +329,7 @@ test('boss chases, stops while stunned, and jumps onto a static deck', async ({ 
         }, 50);
       }),
   );
-  expect(platformRanges.count).toBe(2);
+  expect(platformRanges.count).toBe(3);
   expect(platformRanges.maxXRange).toBeGreaterThan(8);
   expect(platformRanges.maxYRange).toBeGreaterThan(8);
 

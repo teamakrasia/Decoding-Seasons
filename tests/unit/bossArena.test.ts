@@ -37,7 +37,7 @@ describe('boss arena layout', () => {
     const level = bossLevel();
     const objects = level.objects ?? [];
     const moving = objects.filter((object) => object.type === 'platform.moving');
-    expect(moving).toHaveLength(2);
+    expect(moving).toHaveLength(3);
     expect(moving.some((object) => Number(object.dy ?? 0) !== 0)).toBe(true);
     expect(
       moving.some(
@@ -46,7 +46,7 @@ describe('boss arena layout', () => {
     ).toBe(true);
 
     const paths = bossPlatformPaths(level);
-    expect(paths).toHaveLength(2);
+    expect(paths).toHaveLength(3);
     for (const path of paths) {
       expect(path.left).toBeGreaterThanOrEqual(TILE * 2);
       expect(path.right).toBeLessThanOrEqual((level.map[0]?.length ?? 0) * TILE - TILE * 2);
@@ -151,7 +151,7 @@ describe('boss drop spots', () => {
     }
   });
 
-  it('schedules seasonal drops early enough for the faster boss meters', () => {
+  it('schedules seasonal drops early enough for the boss meters', () => {
     const { drainMul, freezeMul, summerStart, winterStart } = BOSS_TUNING.weatherHaste;
     const drain = 0.045 * drainMul;
     const freeze = 0.05 * freezeMul;
@@ -161,8 +161,9 @@ describe('boss drop spots', () => {
     expect(timeToFreezeMs).toBeGreaterThan(BOSS_TUNING.drops.seasonDelayMs);
     // A bottle restores half the water; a coffee warms for 6 seconds. Both
     // must outlast the delay to the first guaranteed seasonal drop.
-    expect(timeToHeatHarmMs).toBeLessThan(7000);
-    expect(timeToFreezeMs).toBeLessThan(6000);
+    // At least 18 s to find a drink, so the weather never feels instant.
+    expect(timeToHeatHarmMs).toBeGreaterThan(18_000);
+    expect(timeToFreezeMs).toBeGreaterThan(18_000);
     expect(BOSS_TUNING.drops.seasonRefreshMs).toBeGreaterThanOrEqual(
       BOSS_TUNING.drops.seasonDelayMs,
     );

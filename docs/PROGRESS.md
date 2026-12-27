@@ -12,6 +12,15 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-27 - Character art, fairer boss weather, story wiring
+
+- New code-drawn hero, keepers, enemies, boss and shots in `src/art/`.
+- Boss arena meters start fresh and drain at the normal rate. Power-ups use a shuffle bag; water and coffee land near the player.
+- Added a high moving platform; the boss leaps gaps between decks and only stuns on the ground.
+- Wired `boss-intro`, `boss-last-hp`, `definition` and `epilogue`.
+- Not done: code-drawn backgrounds, normal/roughness lighting, bloom, ACES and the graphics quality setting.
+
+
 ### 2026-12-27 - Boss arena follow-up: 12 HP, dynamic drops, chase/jump AI, faster weather
 
 - **Changed**

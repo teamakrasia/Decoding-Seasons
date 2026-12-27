@@ -1,5 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Boss story scenes pause the fight, so tests start with them already watched.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'decoding-seasons.save.v1';
+    if (localStorage.getItem(key)) return;
+    const seenScenes = ['boss-intro', 'boss-last-hp', 'definition', 'epilogue'];
+    localStorage.setItem(key, JSON.stringify({ version: 1, unlocked: ['1-1'], best: {}, seenScenes }));
+  });
+});
+
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
@@ -100,7 +110,7 @@ test('boss HUD fits 12 HP, arena starts empty with moving platforms, and row-9 c
   expect(layout.bossText).toBe(`THE ERROR  ${'█'.repeat(12)}`);
   expect(layout.toastY).toBeGreaterThan(layout.bossBottom + 10);
   expect(layout.platform24_9).toBe('oneway');
-  expect(layout.movingPlatforms).toBe(2);
+  expect(layout.movingPlatforms).toBe(3);
   expect(layout.preplacedPickups).toBe(0);
   expect(layout.startPowerups).toBe(0);
   expect(layout.earlyNonSeasonalDrops).toBe(0);

@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { BOSS_TUNING } from '@/config/boss';
 import { TUNING } from '@/config/physics';
 import { bus } from '@/core/EventBus';
-import { TEX } from '@/core/textures';
 import { BossProjectile } from '@/entities/BossProjectile';
 import { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
@@ -52,14 +51,17 @@ export class Boss extends Enemy {
   private nextJumpAt = 0;
   private timersStarted = false;
   private floorTopCache?: number;
+  private clipUntil = 0;
+  private leapTo?: number;
+  private leapSpeed = 0;
+  private airborne = false;
 
   constructor(scene: GameScene, x: number, y: number, options: BossOptions = {}) {
-    const key = options.texture ?? (scene.textures.exists('asset-boss-main') ? 'asset-boss-main' : TEX.boss);
+    const key = options.texture ?? 'foe-boss';
     super(scene, x, y, key, 0);
     this.points = 500;
-    if (this.width > 72 || this.height > 72) this.setDisplaySize(72, 72);
     this.body.setSize(56, 56);
-    this.body.setOffset(Math.max(0, (this.displayWidth - 56) / 2), Math.max(0, (this.displayHeight - 56) / 2));
+    this.body.setOffset(36, 36);
     this.body.setCollideWorldBounds(true);
     if (typeof options.tint === 'number') this.setTint(options.tint);
     scene.groups.enemies.add(this);
@@ -69,7 +71,31 @@ export class Boss extends Enemy {
     return this.mode === 'stunned' && this.alive;
   }
 
+  /** Restart the attack window, e.g. after a story scene paused the fight. */
+  resetTimers(): void {
+    this.timersStarted = false;
+  }
+
+  private clip(name: string, lockMs = 0): void {
+    this.play(`foe-boss-${name}`, lockMs === 0);
+    if (lockMs > 0) this.clipUntil = this.scene.time.now + lockMs;
+  }
+
+  private animate(time: number): void {
+    const grounded = this.body.blocked.down || this.body.touching.down;
+    const landed = grounded && this.airborne;
+    this.airborne = !grounded;
+    if (time < this.clipUntil) return;
+    if (this.mode === 'stunned') this.clip('stunned');
+    else if (landed) this.clip('land', 260);
+    else if (!grounded) this.clip(this.body.velocity.y < 0 ? 'rise' : 'fall');
+    else if (this.nextShotAt - time < 250) this.clip('warn');
+    else if (this.hp === 1) this.clip('rage');
+    else this.clip(Math.abs(this.body.velocity.x) > 4 ? 'walk' : 'idle');
+  }
+
   protected override tick(time: number, _delta: number): void {
+    this.animate(time);
     if (!this.timersStarted) {
       // `scene.time.now` is 0 while the scene is still being created, so start
       // the opening attack window on the first real update tick.
@@ -80,7 +106,8 @@ export class Boss extends Enemy {
     }
 
     if (this.mode === 'attack') {
-      if (time >= this.modeUntil) {
+      // Only stun on the ground, so the stomp window is always reachable.
+      if (time >= this.modeUntil && (this.body.blocked.down || this.body.touching.down)) {
         this.mode = 'stunned';
         this.modeUntil = time + BOSS_TUNING.vulnerableMs;
         this.setVelocityX(0);
@@ -100,11 +127,6 @@ export class Boss extends Enemy {
         this.modeUntil = time + BOSS_TUNING.attackMs;
         this.nextShotAt = time + 350;
         this.nextJumpAt = time + 260;
-        this.clearTint();
-        this.setAlpha(1);
-      } else {
-        this.setTint(0xffd166);
-        this.setAlpha(0.65 + 0.35 * Math.sin(time / 80));
       }
     }
   }
@@ -125,8 +147,7 @@ export class Boss extends Enemy {
       this.modeUntil = this.scene.time.now + BOSS_TUNING.attackMs;
       this.nextShotAt = this.scene.time.now + 420;
       this.nextJumpAt = this.scene.time.now + 420;
-      this.clearTint();
-      this.setAlpha(1);
+      this.clip('hurt', 330);
     }
     return true;
   }
@@ -148,10 +169,12 @@ export class Boss extends Enemy {
     const playerBelow = player.body.top >= body.bottom + BOSS_TUNING.climbTriggerPx;
 
     if (!grounded) {
-      // Keep steering toward the player while airborne.
-      this.moveToward(player.x, speed);
+      // A leap across a gap keeps its launch speed; otherwise keep steering.
+      if (this.leapTo !== undefined) this.moveToward(this.leapTo, this.leapSpeed);
+      else this.moveToward(player.x, speed);
       return;
     }
+    if (time >= this.nextJumpAt - BOSS_TUNING.jumpCooldownMs + 100) this.leapTo = undefined;
 
     // If the player is below an elevated platform the boss is standing on,
     // walk off the nearest edge instead of hovering overhead forever.
@@ -186,6 +209,18 @@ export class Boss extends Enemy {
           return;
         } else {
           const landing = this.landingX(step, player.x);
+          // At the edge of a raised deck with the target across a gap: leap,
+          // instead of walking off and falling to the floor.
+          const support = this.findSupport();
+          const atEdge =
+            support !== undefined &&
+            support.top < this.floorTop() - 8 &&
+            (landing < this.x ? body.center.x - support.left < 24 : support.right - body.center.x < 24);
+          if (atEdge && !step.solid && Math.abs(landing - this.x) <= BOSS_TUNING.maxLeapPx) {
+            this.setVelocityX(0);
+            if (time >= this.nextJumpAt) this.leap(landing, body.bottom - step.top, time);
+            return;
+          }
           this.moveToward(landing, speed);
           if (time >= this.nextJumpAt) {
             const canLaunch = step.solid
@@ -338,6 +373,16 @@ export class Boss extends Enemy {
     this.nextJumpAt = time + BOSS_TUNING.jumpCooldownMs;
   }
 
+  private leap(targetX: number, rise: number, time: number): void {
+    const v = BOSS_TUNING.jumpVelocity;
+    const airtime = (v + Math.sqrt(Math.max(0, v * v - 2 * TUNING.gravity * rise))) / TUNING.gravity;
+    this.leapTo = targetX;
+    this.leapSpeed = Math.abs(targetX - this.x) / airtime;
+    this.dir = targetX < this.x ? -1 : 1;
+    this.setVelocity(this.dir * this.leapSpeed, -v);
+    this.nextJumpAt = time + BOSS_TUNING.jumpCooldownMs;
+  }
+
   private maxStepRise(): number {
     const jumpHeight =
       (BOSS_TUNING.jumpVelocity * BOSS_TUNING.jumpVelocity) / (2 * TUNING.gravity);
@@ -398,13 +443,7 @@ export class Boss extends Enemy {
       );
     }
 
-    this.scene.tweens.add({
-      targets: this,
-      scaleX: 1.08,
-      scaleY: 0.92,
-      duration: 80,
-      yoyo: true,
-    });
+    this.clip('throw', 280);
   }
 
   private defeat(): void {
@@ -428,17 +467,10 @@ export class Boss extends Enemy {
       });
     }
 
-    this.scene.tweens.add({
-      targets: this,
-      alpha: 0,
-      scaleX: 1.6,
-      scaleY: 0.2,
-      angle: 12,
-      duration: BOSS_TUNING.defeatMs,
-      onComplete: () => {
-        scene.onBossDefeated();
-        this.destroy();
-      },
+    this.play('foe-boss-death');
+    this.scene.time.delayedCall(BOSS_TUNING.defeatMs, () => {
+      scene.onBossDefeated();
+      this.destroy();
     });
   }
 }

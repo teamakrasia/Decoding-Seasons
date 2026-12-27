@@ -3,6 +3,7 @@ import { BOSS_TUNING, type BossDropKind } from '@/config/boss';
 import type { BossWeatherPhase } from '@/config/bossBackdrop';
 import { DEPTH, GAME } from '@/config/game';
 import { POWERUP_COLOR } from '@/config/powerups';
+import type { PowerUpKind } from '@/types';
 import { SeasonPickup } from '@/entities/SeasonPickup';
 import { PowerUp } from '@/entities/PowerUp';
 import type { Boss } from '@/entities/enemies/Boss';
@@ -41,6 +42,10 @@ export class BossDrops {
   private nextGeneralAt = Infinity;
   private started = false;
   private stopped = false;
+  /** Shuffle bag: every power-up appears once before any repeats. */
+  private bag: PowerUpKind[] = [];
+  private lastKind?: PowerUpKind;
+  private recentSpots: BossDropSpot[] = [];
 
   constructor(
     private scene: GameScene,
@@ -93,9 +98,9 @@ export class BossDrops {
       const [min, max] = DROPS.generalIntervalMs;
       this.nextGeneralAt = time + Phaser.Math.Between(min, max);
       if (this.livingCount() < DROPS.maxActive) {
-        const pool = DROPS.generalPool;
-        const kind = pool[Phaser.Math.Between(0, pool.length - 1)] ?? 'health';
+        const kind = this.nextKind();
         if (!this.spawn(kind, false)) {
+          this.bag.push(kind);
           this.nextGeneralAt = Math.min(this.nextGeneralAt, time + BLOCKED_RETRY_MS);
         }
       }
@@ -149,7 +154,7 @@ export class BossDrops {
 
   private spawn(kind: BossDropKind, seasonal: boolean): DropRecord | undefined {
     this.prune();
-    const spot = this.pickSpot();
+    const spot = this.pickSpot(seasonal);
     if (!spot) return undefined;
 
     if (seasonal) {
@@ -197,7 +202,17 @@ export class BossDrops {
     return record;
   }
 
-  private pickSpot(): BossDropSpot | undefined {
+  private nextKind(): PowerUpKind {
+    if (this.bag.length === 0) {
+      this.bag = Phaser.Utils.Array.Shuffle([...DROPS.generalPool]);
+      // `pop()` takes the end: never repeat across a refill.
+      if (this.bag[this.bag.length - 1] === this.lastKind) this.bag.reverse();
+    }
+    this.lastKind = this.bag.pop() ?? 'health';
+    return this.lastKind;
+  }
+
+  private pickSpot(seasonal = false): BossDropSpot | undefined {
     if (this.spots.length === 0) return undefined;
     const player = this.scene.player;
     const boss = this.boss;
@@ -227,7 +242,28 @@ export class BossDrops {
     });
 
     if (eligible.length === 0) return undefined;
-    return eligible[Phaser.Math.Between(0, eligible.length - 1)];
+
+    // Spread arrivals out: avoid the neighbourhood of the last few drops.
+    let pool = eligible.filter((spot) =>
+      this.recentSpots.every((old) => Math.abs(old.x - spot.x) > TILE * 5 || old.y !== spot.y),
+    );
+    if (seasonal) {
+      const [near, far] = DROPS.seasonRangeTiles;
+      const inRange = (spot: BossDropSpot) => {
+        const d = Phaser.Math.Distance.Between(spot.x, spot.y, player.x, player.y);
+        return d >= near * TILE && d <= far * TILE;
+      };
+      const close = pool.filter(inRange);
+      pool = close.length > 0 ? close : eligible.filter(inRange);
+    }
+    if (pool.length === 0) pool = eligible;
+    // Pick a height first, so the long floor does not swallow most drops.
+    const heights = [...new Set(pool.map((spot) => spot.y))];
+    const y = heights[Phaser.Math.Between(0, heights.length - 1)];
+    const row = pool.filter((spot) => spot.y === y);
+    const chosen = row[Phaser.Math.Between(0, row.length - 1)];
+    if (chosen) this.recentSpots = [...this.recentSpots.slice(-2), chosen];
+    return chosen;
   }
 
   private prune(): void {

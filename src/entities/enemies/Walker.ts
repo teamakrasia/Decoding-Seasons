@@ -1,4 +1,3 @@
-import { TEX } from '@/core/textures';
 import { Enemy } from '@/entities/Enemy';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -12,11 +11,11 @@ export class Walker extends Enemy {
   private dir = -1;
 
   constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, TEX.walker, 0);
+    super(scene, x, y, 'foe-bug', 0);
     this.body.setSize(24, 26);
-    this.body.setOffset(4, 6);
+    this.body.setOffset(20, 22);
     this.speed = 62;
-    this.play('walker-walk');
+    this.play('foe-bug-walk');
     scene.groups.enemies.add(this);
   }
 

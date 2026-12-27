@@ -67,6 +67,7 @@
       "dy": 0,
       "speed": 70
     },
+    { "type": "platform.moving", "x": 19, "y": 9, "dx": 2, "dy": 0, "speed": 60 },
     {
       "type": "goal",
       "x": 44,

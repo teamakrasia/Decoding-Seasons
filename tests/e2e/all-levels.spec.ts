@@ -1,5 +1,15 @@
 ﻿import { expect, test, type Page } from '@playwright/test';
 
+// Boss story scenes pause the fight, so tests start with them already watched.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'decoding-seasons.save.v1';
+    if (localStorage.getItem(key)) return;
+    const seenScenes = ['boss-intro', 'boss-last-hp', 'definition', 'epilogue'];
+    localStorage.setItem(key, JSON.stringify({ version: 1, unlocked: ['1-1'], best: {}, seenScenes }));
+  });
+});
+
 /**
  * Boots every shipped level and finishes it by moving the player onto the
  * goal. This is the cheapest way to catch per-level runtime errors, missing

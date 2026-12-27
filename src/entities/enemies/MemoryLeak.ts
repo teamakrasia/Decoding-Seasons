@@ -1,6 +1,5 @@
 import { ENEMIES } from '@/config/enemies';
 import { playSfx } from '@/core/audio';
-import { TEX } from '@/core/textures';
 import { Enemy } from '@/entities/Enemy';
 import { Puddle } from '@/entities/Puddle';
 import type { GameScene } from '@/scenes/GameScene';
@@ -18,12 +17,12 @@ export class MemoryLeak extends Enemy {
   private puddles: Puddle[] = [];
 
   constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, TEX.leak, 0);
+    super(scene, x, y, 'foe-leak', 0);
     this.body.setSize(CFG.body.width, CFG.body.height);
     this.body.setOffset(CFG.body.offsetX, CFG.body.offsetY);
     this.speed = CFG.speed;
     this.points = CFG.points;
-    this.play('leak-walk');
+    this.play('foe-leak-walk');
     scene.groups.enemies.add(this);
   }
 
@@ -43,7 +42,10 @@ export class MemoryLeak extends Enemy {
     this.setFlipX(this.dir > 0);
 
     this.dropTimerMs += delta;
-    if (this.dropTimerMs < CFG.puddleIntervalMs) return;
+    if (this.dropTimerMs < CFG.puddleIntervalMs) {
+      this.play(this.dropTimerMs > CFG.puddleIntervalMs - 300 ? 'foe-leak-warn' : 'foe-leak-walk', true);
+      return;
+    }
     this.dropTimerMs = 0;
 
     this.puddles = this.puddles.filter((puddle) => puddle.isLive());

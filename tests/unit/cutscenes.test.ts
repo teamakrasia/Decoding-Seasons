@@ -59,7 +59,7 @@ describe('story after a level', () => {
     expect(scenesAfter('1-4')).toEqual(['chat-1-4', 'echo']);
     expect(scenesAfter('1-5')).toEqual(['chat-1-5', 'drop']);
     expect(scenesAfter('1-1')).toEqual(['chat-1-1']);
-    expect(scenesAfter('2-1')).toEqual([]);
+    expect(scenesAfter('2-1')).toEqual(['epilogue']);
   });
 });
 

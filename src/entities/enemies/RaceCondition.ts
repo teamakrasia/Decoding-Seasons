@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { ENEMIES } from '@/config/enemies';
 import { DEPTH } from '@/config/game';
 import { playSfx } from '@/core/audio';
-import { TEX } from '@/core/textures';
 import { Enemy } from '@/entities/Enemy';
 import type { Player } from '@/entities/Player';
 import type { GameScene } from '@/scenes/GameScene';
@@ -34,7 +33,7 @@ export class RaceCondition extends Enemy {
   private readonly ghost: Phaser.GameObjects.Image;
 
   constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, TEX.race, 0);
+    super(scene, x, y, 'foe-race', 0);
     this.homeX = x;
     this.baseY = y - CFG.hoverHeight;
     // Spawn y is the ground stand row; one tile below is the solid floor.
@@ -44,7 +43,7 @@ export class RaceCondition extends Enemy {
 
     this.speed = CFG.speed;
     this.points = CFG.points;
-    this.play('race-fly');
+    this.play('foe-race-fly');
     scene.groups.enemies.add(this);
 
     // Group defaults run on add, so configure the body after joining.
@@ -53,7 +52,7 @@ export class RaceCondition extends Enemy {
     this.body.setOffset(CFG.body.offsetX, CFG.body.offsetY);
 
     this.ghost = scene.add
-      .image(x, this.baseY, TEX.race, 0)
+      .image(x, this.baseY, 'foe-race', 0)
       .setDepth(DEPTH.enemies - 1)
       .setAlpha(CFG.afterimageAlpha)
       .setTint(0xc8f4ff)
@@ -87,6 +86,8 @@ export class RaceCondition extends Enemy {
     const baseVy = CFG.amplitude * omega * Math.cos(this.phase);
     this.setVelocityY(baseVy + (targetY - this.y) * 10);
 
+    // Visual only: tuck into a dive on the steep downward part of the wave.
+    this.play(Math.cos(this.phase) > 0.5 ? 'foe-race-dive' : 'foe-race-fly', true);
     this.updateAfterimage();
     this.cueWhoosh(scene.player);
   }
