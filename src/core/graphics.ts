@@ -378,13 +378,17 @@ export function createSway(scene: Phaser.Scene, view: ScreenView) {
     // Autumn and boss wind gusts push the whole scene over.
     const gust = Math.sign((scene as { seasonSystem?: { windForce: number } }).seasonSystem?.windForce ?? 0);
     const scrollX = scene.cameras.main.scrollX;
-    for (const { prop, angle, phase } of props) {
-      const x = prop.x - scrollX * prop.scrollFactorX;
-      prop.visible = x > view.x - 120 && x < view.x + view.width + 120;
-      if (!prop.visible) continue;
+    const leftBound = view.x - 120;
+    const rightBound = view.x + view.width + 120;
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i]!;
+      const x = p.prop.x - scrollX * p.prop.scrollFactorX;
+      const visible = x > leftBound && x < rightBound;
+      if (p.prop.visible !== visible) p.prop.visible = visible;
+      if (!visible) continue;
       // A slow breeze travelling across the land, plus a quicker flutter.
-      const breeze = Math.sin(t * 1.6 - phase * 0.009) * 0.7 + Math.sin(t * 3.7 + phase) * 0.3;
-      prop.angle = (breeze + gust * 1.5) * angle;
+      const breeze = Math.sin(t * 1.6 - p.phase * 0.009) * 0.7 + Math.sin(t * 3.7 + p.phase) * 0.3;
+      p.prop.angle = (breeze + gust * 1.5) * p.angle;
     }
     for (const task of tasks) task(t);
   };
