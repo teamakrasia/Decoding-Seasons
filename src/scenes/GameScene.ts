@@ -101,8 +101,6 @@ export class GameScene extends Phaser.Scene {
   private nextPowerupEmitAt = 0;
   private ambience?: Ambience;
   private background: Phaser.GameObjects.GameObject[] = [];
-  /** Last-seen platform positions, so we can compute their per-frame motion. */
-  private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
   /** Debounce timer for the heavy viewport rebuild triggered on resize. */
   private resizeTimer = 0;
 
@@ -126,7 +124,6 @@ export class GameScene extends Phaser.Scene {
     this.shieldCharges = 0;
     this.shieldRing = undefined;
     this.activePowerUps.clear();
-    this.platformPrev.clear();
     this.bossBackdrop = undefined;
     this.bossDrops = undefined;
     // Do not unconditionally reset per-level state here - callers
@@ -293,7 +290,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.spaceEnemies();
-    this.carryRiders();
+    this.carryRiders(delta);
     this.updatePowerUps(time);
     this.bossDrops?.update(time);
 
@@ -887,75 +884,60 @@ export class GameScene extends Phaser.Scene {
   /* -------------------------------------------------------- platform ride */
 
   /**
-   * Carry whoever stands on a moving platform by its per-frame motion.
+   * Nudge riders on moving platforms.
    *
-   * We cannot use `platform.body.deltaX()` here: Arcade resets its delta after
-   * the physics step, so by the time the scene's `update` runs it is always 0.
-   * Instead we remember where each platform was last frame and move the rider
-   * by the difference.
+   * Platforms move by real Arcade velocity (not tweens), so collision/separation
+   * is handled by physics. We only add a small horizontal carry so platforms
+   * don't feel like wind (0.3x), and we bias downward velocity on descending
+   * platforms to keep contact stable on phones/low FPS.
    */
-  private carryRiders(): void {
-    const seen = new Set<MovingPlatform>();
+  private carryRiders(delta: number): void {
+    const dt = Math.min(delta, 100) / 1000;
 
     for (const child of this.groups.platforms.getChildren()) {
       const platform = child as MovingPlatform;
       const platformBody = platform.body;
-      if (!platformBody || !platformBody.enable) continue;
+      if (!platformBody?.enable) continue;
 
-      // The tween moves the sprite; keep the kinematic body in sync before
-      // measuring who is standing on it.
-      platformBody.updateFromGameObject();
-      seen.add(platform);
-      const prev = this.platformPrev.get(platform);
-      const dx = prev ? platform.x - prev.x : 0;
-      const dy = prev ? platform.y - prev.y : 0;
-      const prevTop = prev
-        ? prev.y + (platformBody.top - platform.y)
-        : platformBody.top;
-      this.platformPrev.set(platform, { x: platform.x, y: platform.y });
-      if (!prev || (dx === 0 && dy === 0)) continue;
+      const vx = platformBody.velocity.x;
+      const vy = platformBody.velocity.y;
+      if (vx === 0 && vy === 0) continue;
 
-      this.carryRider(this.player, platformBody, dx, prevTop);
+      this.carryRider(this.player, platformBody, vx, vy, dt);
       if (this.boss?.active && this.boss.alive) {
-        this.carryRider(this.boss, platformBody, dx, prevTop);
+        this.carryRider(this.boss, platformBody, vx, vy, dt);
       }
-    }
-
-    for (const platform of this.platformPrev.keys()) {
-      if (!seen.has(platform)) this.platformPrev.delete(platform);
     }
   }
 
   private carryRider(
     actor: { body: Phaser.Physics.Arcade.Body; x: number; y: number },
     platformBody: Phaser.Physics.Arcade.Body,
-    dx: number,
-    prevTop: number,
+    platformVx: number,
+    platformVy: number,
+    dt: number,
   ): void {
     const body = actor.body;
     if (!body?.enable) return;
     // A jump must be free to leave the platform.
     if (body.velocity.y < -30) return;
-    if (body.right <= platformBody.left + 1 || body.left >= platformBody.right - 1) return;
+    if (body.right <= platformBody.left + 2 || body.left >= platformBody.right - 2) return;
 
-    const grounded = body.blocked.down || body.touching.down;
-    const onCurrent =
-      grounded && Math.abs(body.bottom - platformBody.top) <= 8;
-    // Also recognise someone who was seated last frame. At low frame rates a
-    // fast lift can move further than one physics step, so relying only on the
-    // post-step contact test would drop the rider through it.
-    const wasOnPrevious =
-      body.velocity.y >= -30 && Math.abs(body.bottom - prevTop) <= 8;
-    if (!onCurrent && !wasOnPrevious) return;
+    const bottom = body.bottom;
+    const onTop = Math.abs(bottom - platformBody.top) <= 8 && body.velocity.y >= -40;
+    const contact = body.blocked.down || body.touching.down;
+    if (!onTop || !contact) return;
 
-    const footOffset = body.bottom - actor.y;
-    actor.x += dx;
-    actor.y = platformBody.top - footOffset;
+    // Small horizontal nudge only; 1:1 felt like wind.
+    actor.x += platformVx * dt * 0.3;
     body.updateFromGameObject();
-    // Keep contact flags in sync even when a low frame rate made the kinematic
-    // platform skip past the Arcade physics step.
-    body.blocked.down = true;
-    body.touching.down = true;
+
+    // Keep contact on descending platforms without snapping position.
+    if (platformVy > 0 && body.velocity.y < platformVy) {
+      body.setVelocityY(platformVy);
+    } else if (body.velocity.y > 0) {
+      body.setVelocityY(0);
+    }
   }
 
   /* ------------------------------------------------------------ effects */
