@@ -40,11 +40,23 @@ class SoftFilm extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeline {
   }
 }
 
+function hasPostFx(camera: Phaser.Cameras.Scene2D.Camera): boolean {
+  const existing = camera.getPostPipeline(KEY);
+  return Array.isArray(existing) ? existing.length > 0 : Boolean(existing);
+}
+
 /** Applies to the world camera only, so the HUD scene is untouched. No-op on Canvas or Low. */
 export function applyPostFx(scene: Phaser.Scene): void {
   const renderer = scene.renderer;
   if (save.settings.graphics !== 'high') return;
   if (!(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;
+  const camera = scene.cameras.main;
+  if (!camera || hasPostFx(camera)) return;
+
   renderer.pipelines.addPostPipeline(KEY, SoftFilm);
-  scene.cameras.main.setPostPipeline(KEY);
+  camera.setPostPipeline(KEY);
+
+  // Phaser's Camera.destroy() does not reset post pipelines, so each scene
+  // restart would otherwise leave another SoftFilm instance in the renderer.
+  camera.once(Phaser.Cameras.Scene2D.Events.DESTROY, () => camera.resetPostPipeline());
 }

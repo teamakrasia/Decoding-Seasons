@@ -12,6 +12,13 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-27 - Fix step 1: SoftFilm pipeline lifecycle
+
+- **Fixed**: `SoftFilm` no longer leaks a post-pipeline instance on every level create, death restart or scene shutdown. `applyPostFx` now avoids duplicate attachment, and the camera's `DESTROY` event resets its post pipeline because Phaser's `Camera.destroy()` does not do so itself.
+- **Tests**: added `tests/e2e/postfx.spec.ts`, which restarts `1-1` three times and asserts renderer/camera `SoftFilm` counts stay at 1. Added `docs/FIX_TRACKER.md` to track the step-by-step optimization/fix pass.
+- **Files**: `src/core/postfx.ts`, `tests/e2e/postfx.spec.ts`, `docs/FIX_TRACKER.md`, `docs/PROGRESS.md`.
+- **Verified**: `npm run typecheck`; `npm test` (18 files, 91 tests); `npx playwright test tests/e2e/postfx.spec.ts --workers=1` passed. Smoke movement test passed; the smoke completion test timed out in headless software rendering at existing low FPS (recheck after the shader-cost step). Branch `fix/postfx`.
+
 ### 2026-12-27 - Animated scenery
 
 - Existing art kept: bird wings now flap, trees, flowers and grass sway, and tree crowns gained small details.
