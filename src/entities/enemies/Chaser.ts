@@ -37,7 +37,9 @@ export class Chaser extends Enemy {
     const level = scene.level;
     const aheadX = this.x + this.dir * (this.body.halfWidth + 4);
     const footY = this.body.bottom + 4;
-    const blocked = this.dir < 0 ? this.body.blocked.left : this.body.blocked.right;
+    // A neighbour ahead counts as a wall, so chasers queue instead of stacking.
+    const blocked =
+      (this.dir < 0 ? this.body.blocked.left : this.body.blocked.right) || this.crowdedToward(this.dir);
     const ledge = level ? !level.isSolidAt(aheadX, footY) : false;
 
     this.setVelocityX(blocked || ledge ? 0 : this.dir * this.speed);

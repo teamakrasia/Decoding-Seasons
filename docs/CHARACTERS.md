@@ -1,5 +1,8 @@
 # Draw a character and load it
 
+> The built-in hero, keepers and enemies are drawn in code in `src/art/`. The
+> PNG paths below are only for adding your own art.
+
 There are **two ways** to make a character look like yours. Pick one; you do
 not need both.
 

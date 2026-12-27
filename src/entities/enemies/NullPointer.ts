@@ -96,7 +96,7 @@ export class NullPointer extends Enemy {
     const aheadX = this.x + this.dashDir * (this.body.halfWidth + 4);
     const ledge = level ? !level.isSolidAt(aheadX, this.body.bottom + 4) : false;
 
-    if (blocked || ledge) {
+    if (blocked || ledge || this.crowdedToward(this.dashDir)) {
       this.dashStopped = true;
       this.setVelocityX(0);
       this.play('foe-null-idle', true);

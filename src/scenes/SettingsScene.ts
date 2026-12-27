@@ -108,10 +108,11 @@ export class SettingsScene extends Phaser.Scene {
     // first row never rides the gold rim and the last never hits the hints.
     const rowTop = innerTop + 18 * u;
     const rowBottom = statusY - 26 * u;
-    const rowStep = Math.max(24, (rowBottom - rowTop) / 5.2);
+    const rowStep = Math.max(24, (rowBottom - rowTop) / 6.2);
     const musicY = rowTop + rowStep * 0.5;
     const sfxY = musicY + rowStep;
-    const fullscreenY = sfxY + rowStep;
+    const graphicsY = sfxY + rowStep;
+    const fullscreenY = graphicsY + rowStep;
     const dividerY = fullscreenY + rowStep * 0.65;
     const highScoreY = dividerY + rowStep * 0.65;
     const savedDataY = highScoreY + rowStep;
@@ -152,6 +153,22 @@ export class SettingsScene extends Phaser.Scene {
     this.focusables.push({
       focus: (on) => sfx.setFocused(on),
       activate: () => sfx.toggle(),
+    });
+
+    const quality = new ToggleSwitch(this, controlX, graphicsY, {
+      width: 132 * u,
+      height: 42 * u,
+      on: save.settings.graphics === 'high',
+      onChange: (on) => {
+        save.setGraphics(on ? 'high' : 'low');
+        this.showStatus(on ? 'Graphics: High.' : 'Graphics: Low.');
+      },
+    });
+    quality.setDepth(14);
+    this.row('High graphics', leftX, graphicsY, u);
+    this.focusables.push({
+      focus: (on) => quality.setFocused(on),
+      activate: () => quality.toggle(),
     });
 
     const fullscreenToggle = new ToggleSwitch(this, controlX, fullscreenY, {
@@ -239,18 +256,20 @@ export class SettingsScene extends Phaser.Scene {
     const header = addCompactHeader(this, 'SETTINGS', () => this.scene.start(SCENES.TITLE));
     const panel = addCompactPanel(this, header, { maxWidth: 620, minHeight: 340 });
 
-    const rowH = 44;
-    const padY = 8;
-    const step = Math.max(rowH + 4, (panel.innerH - rowH - padY * 2) / 4);
+    // Six rows must fit short phone screens, so rows shrink before they overflow.
+    const padY = 2;
+    const rowH = Math.min(44, Math.floor((panel.innerH - padY * 2) / 6) - 2);
+    const step = (panel.innerH - rowH - padY * 2) / 5;
     const rowY = (index: number): number => panel.innerTop + padY + rowH / 2 + index * step;
     const leftX = panel.innerLeft + 14;
     const rightX = panel.innerRight - 14;
 
     const musicY = rowY(0);
     const sfxY = rowY(1);
-    const fullscreenY = rowY(2);
-    const resetY = rowY(3);
-    const deleteY = rowY(4);
+    const graphicsY = rowY(2);
+    const fullscreenY = rowY(3);
+    const resetY = rowY(4);
+    const deleteY = rowY(5);
 
     const label = (text: string, y: number): void => {
       this.add
@@ -296,6 +315,22 @@ export class SettingsScene extends Phaser.Scene {
     this.focusables.push({
       focus: (on) => sfx.setFocused(on),
       activate: () => sfx.toggle(),
+    });
+
+    const quality = new ToggleSwitch(this, rightX - toggleW / 2, graphicsY, {
+      width: toggleW,
+      height: rowH,
+      on: save.settings.graphics === 'high',
+      onChange: (on) => {
+        save.setGraphics(on ? 'high' : 'low');
+        this.showStatus(on ? 'Graphics: High.' : 'Graphics: Low.');
+      },
+    });
+    quality.setDepth(14);
+    label('High graphics', graphicsY);
+    this.focusables.push({
+      focus: (on) => quality.setFocused(on),
+      activate: () => quality.toggle(),
     });
 
     const fullscreenToggle = new ToggleSwitch(this, rightX - toggleW / 2, fullscreenY, {

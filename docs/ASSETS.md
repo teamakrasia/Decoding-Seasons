@@ -271,14 +271,11 @@ collision geometry is unchanged). `groundTexturesFor('dusk')` and
 `onewayTextureFor('dusk')` select them in `src/systems/LevelManager.ts`.
 Other themes keep the original generated tiles.
 
-### World 2 level-select cover
+### Level-select cards
 
-The boss card preview is `public/cards/the-error.png` (550x280 RGBA, exported
-from the Figma cover component `41:2019`) and is loaded as `card-error` via
-`BOSS_COVER_CARD` in `src/config/backdrops.ts`. `LevelSelectScene` draws it
-for boss levels without the old seasonal purple tint; the locked state still
-applies the standard veil, tint and `LOCKED` label. World 1 cards keep their
-seasonal covers.
+All six card previews, the cream panel, power-up icons, hero, keepers,
+enemies and boss are drawn at boot from `src/art/`. No image files are needed
+for them.
 
 ---
 

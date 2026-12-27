@@ -38,6 +38,7 @@ interface Support {
  * (GameScene listens to `hp` after the stomp and schedules the phase drops).
  */
 export class Boss extends Enemy {
+  override readonly crowds = false;
   declare body: Phaser.Physics.Arcade.Body;
 
   readonly maxHp: number = BOSS_TUNING.hp;

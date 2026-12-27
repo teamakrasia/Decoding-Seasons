@@ -1,4 +1,5 @@
 import { attachShadows } from '@/core/graphics';
+import { applyPostFx } from '@/core/postfx';
 import Phaser from 'phaser';
 import { overlayCutscene } from '@/scenes/CutsceneScene';
 import type { CutsceneId } from '@/content/cutscenes';
@@ -28,6 +29,8 @@ import {
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import { Boss } from '@/entities/enemies/Boss';
+import { ENEMY_SPACING } from '@/config/enemies';
+import { crowdSides } from '@/utils/crowd';
 import type { Goal } from '@/entities/Goal';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
@@ -157,6 +160,7 @@ export class GameScene extends Phaser.Scene {
     // Camera first: the ambient overlays and screen-space effects below need
     // the final zoom in order to fill the viewport correctly.
     this.setupCamera();
+    applyPostFx(this);
     attachShadows(this, () => [this.player, ...this.groups.enemies.getChildren()], this.level.solids);
     // Boss arenas use the painted Boss section backdrop ("The Error") when its
     // art loaded; any other level keeps the painted/procedural backdrop.
@@ -288,6 +292,7 @@ export class GameScene extends Phaser.Scene {
     if (!doubleJump) this.player.airJumps = 0;
 
     this.player.update(time, delta);
+    this.spaceEnemies();
     this.carryRiders();
     this.updatePowerUps(time);
     this.bossDrops?.update(time);
@@ -295,6 +300,17 @@ export class GameScene extends Phaser.Scene {
     if (this.seasonSystem.consumeFailure()) this.handleSeasonFailure();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+  }
+
+  /** Tell each ground enemy where its neighbours are; it steers on its next tick. */
+  private spaceEnemies(): void {
+    const ground = (this.groups.enemies.getChildren() as Enemy[]).filter((e) => e.alive && e.crowds);
+    const sides = crowdSides(
+      ground.map((e) => e.body.center),
+      ENEMY_SPACING.x,
+      ENEMY_SPACING.y,
+    );
+    ground.forEach((enemy, i) => (enemy.crowd = sides[i] ?? 0));
   }
 
   /* ------------------------------------------------------------- setup */
@@ -359,7 +375,6 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
-    this.physics.add.collider(this.groups.enemies, this.groups.enemies);
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);

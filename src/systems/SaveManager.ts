@@ -15,6 +15,8 @@ export interface BestEntry {
 export interface SaveSettings {
   music: boolean;
   sfx: boolean;
+  /** Low turns off shadows, glow, bloom and tone mapping. */
+  graphics: 'high' | 'low';
 }
 
 export interface SaveData {
@@ -30,7 +32,7 @@ export interface SaveData {
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
-const DEFAULT_SETTINGS: SaveSettings = { music: true, sfx: true };
+const DEFAULT_SETTINGS: SaveSettings = { music: true, sfx: true, graphics: 'high' };
 
 function defaultSave(): SaveData {
   return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {}, settings: { ...DEFAULT_SETTINGS }, seenScenes: [] };
@@ -84,6 +86,7 @@ export class SaveManager {
       settings: {
         music: typeof rawSettings?.music === 'boolean' ? rawSettings.music : DEFAULT_SETTINGS.music,
         sfx: typeof rawSettings?.sfx === 'boolean' ? rawSettings.sfx : DEFAULT_SETTINGS.sfx,
+        graphics: rawSettings?.graphics === 'low' ? 'low' : 'high',
       },
     };
   }
@@ -118,6 +121,11 @@ export class SaveManager {
 
   setSfx(enabled: boolean): void {
     this.data.settings.sfx = enabled;
+    this.persist();
+  }
+
+  setGraphics(quality: SaveSettings['graphics']): void {
+    this.data.settings.graphics = quality;
     this.persist();
   }
 

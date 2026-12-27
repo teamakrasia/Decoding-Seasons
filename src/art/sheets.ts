@@ -33,7 +33,7 @@ const HERO: Look = { body: '#35358a', dark: '#22225c', lite: '#6f6fd0', trim: '#
 const blink = (t: number) => (t > 0.84 && t < 0.92 ? 0.15 : 1);
 
 const hero: Sheet = {
-  key: 'hero-v2', size: 64, footY: 46, scale: 0.44, faces: 'right',
+  key: 'hero-v2', size: 64, footY: 46, scale: 0.33, faces: 'right',
   anims: { idle: [8, 6, -1], run: [10, 16, -1], jump: [3, 14, 0], fall: [3, 10, -1], land: [4, 20, 0], air: [8, 24, 0], stomp: [4, 20, 0], hurt: [3, 10, 0], death: [6, 10, 0] },
   draw(c, a, t) {
     if (a === 'idle') pose(c, 1 + 0.02 * wave(t), 1 - 0.03 * wave(t), 0, 0, () => figure(c, HERO, { scarf: t, open: blink(t) }));
@@ -53,7 +53,7 @@ const hero: Sheet = {
 /* ---------- season keepers ---------- */
 function keeper(season: string, k: Look, lamp: string, hat: (c: C) => void): Sheet {
   return {
-    key: `keeper-${season}`, size: 64, footY: 48, scale: 0.44, faces: 'right',
+    key: `keeper-${season}`, size: 64, footY: 48, scale: 0.3, faces: 'right',
     anims: { idle: [8, 6, -1], talk: [6, 10, -1], wave: [8, 12, 0] },
     draw(c, a, t) {
       const talk = a === 'talk', w = a === 'wave' ? wave(t * 2) : 0;
@@ -70,6 +70,7 @@ function keeper(season: string, k: Look, lamp: string, hat: (c: C) => void): She
   };
 }
 const keepers: Sheet[] = [
+  keeper('collector', { body: '#8a5cd6', dark: '#62399f', lite: '#c9a8ff', trim: '#62399f' }, '#d9c2ff', (c) => { path(c, 'M-26 -84L-18 -108H18L26 -84Z', '#3d2a66'); oval(c, 0, -96, 5, 5, '#7dffb0'); }),
   keeper('spring', { body: '#f27fb2', dark: '#cc5a92', lite: '#ffc3dc', trim: '#cc5a92' }, '#fff0a8', (c) => { for (let i = 0; i < 5; i++) { oval(c, -14 + i * 7, -90 + (i % 2) * 4, 6, 6, '#fff'); oval(c, -14 + i * 7, -90 + (i % 2) * 4, 2, 2, '#ffd34d'); } }),
   keeper('summer', { body: '#ffb02e', dark: '#e08612', lite: '#ffd98a', trim: '#e08612' }, '#fff6c2', (c) => { path(c, 'M-40 -80Q0 -132 40 -80Z', '#f5d67a'); path(c, 'M-28 -91Q0 -103 28 -91', undefined, '#c0392b', 4); }),
   keeper('rainy', { body: '#2f9fd0', dark: '#1f789f', lite: '#86d4f2', trim: '#1f789f' }, '#b8f3ff', (c) => { path(c, 'M-32 -76Q2 -126 42 -82Q5 -93 -32 -76Z', '#54c46a'); path(c, 'M-24 -82Q4 -103 34 -86', undefined, '#2e8b4c', 2); }),
@@ -78,9 +79,9 @@ const keepers: Sheet[] = [
 ];
 
 /* ---------- enemies (face LEFT) ---------- */
-function enemy(name: string, anims: Record<string, AnimDef>, body: (c: C, a: string, t: number) => void, marks = true): Sheet {
+function enemy(name: string, scale: number, anims: Record<string, AnimDef>, body: (c: C, a: string, t: number) => void, marks = true): Sheet {
   return {
-    key: `foe-${name}`, size: 64, footY: 48, scale: 0.5, faces: 'left', anims,
+    key: `foe-${name}`, size: 64, footY: 48, scale, faces: 'left', anims,
     draw(c, a, t) {
       if (a === 'death') {
         pose(c, 1 + t, Math.max(0.1, 1 - t), 0, 0, () => { c.globalAlpha = 1 - t; body(c, 'idle', 0); });
@@ -91,7 +92,7 @@ function enemy(name: string, anims: Record<string, AnimDef>, body: (c: C, a: str
     },
   };
 }
-const bug = enemy('bug', { idle: [4, 6, -1], walk: [8, 14, -1], attack: [6, 16, 0], death: [6, 18, 0] }, (c, a, t) => {
+const bug = enemy('bug', 0.33, { idle: [4, 6, -1], walk: [8, 14, -1], attack: [6, 16, 0], death: [6, 18, 0] }, (c, a, t) => {
   const bite = a === 'attack' ? Math.sin(t * Math.PI) : 0;
   [-24, 0, 24].forEach((x, i) => path(c, `M${x} -14L${x - 6 + (a === 'walk' ? 8 * wave(t, i / 3) : 0)} ${-2 - (a === 'walk' ? Math.max(0, 5 * wave(t, i / 3 + 0.25)) : 0)}`, undefined, '#2a1247', 6));
   pose(c, 1 + 0.12 * bite, 1, -0.12 * bite, a === 'walk' ? 2 * Math.abs(wave(t)) : 0, () => {
@@ -101,7 +102,7 @@ const bug = enemy('bug', { idle: [4, 6, -1], walk: [8, 14, -1], attack: [6, 16, 
     eyes(c, -18, -30, bite > 0.3 ? '#ff2e88' : '#fff3b0', 8);
   });
 });
-const exception = enemy('exception', { idle: [6, 8, -1], warn: [4, 14, 0], hop: [6, 12, 0], land: [4, 18, 0], death: [6, 18, 0] }, (c, a, t) => {
+const exception = enemy('exception', 0.35, { idle: [6, 8, -1], warn: [4, 14, 0], hop: [6, 12, 0], land: [4, 18, 0], death: [6, 18, 0] }, (c, a, t) => {
   let sx = 1 + 0.03 * wave(t), sy = 1 - 0.04 * wave(t);
   if (a === 'warn') { sx = 1 + 0.25 * t; sy = 1 - 0.3 * t; }
   if (a === 'hop') { sx = 0.85 + 0.1 * t; sy = 1.2 - 0.15 * t; }
@@ -114,7 +115,7 @@ const exception = enemy('exception', { idle: [6, 8, -1], warn: [4, 14, 0], hop: 
     eyes(c, -2, -35, '#2a1247', 10, blink(t)); path(c, 'M-10 -22l5 4l5 -4l5 4', undefined, '#2a1247', 2);
   });
 });
-const logger = enemy('logger', { idle: [6, 8, -1], walk: [8, 10, -1], warn: [6, 15, 0], shoot: [5, 16, 0], death: [6, 18, 0] }, (c, a, t) => {
+const logger = enemy('logger', 0.35, { idle: [6, 8, -1], walk: [8, 10, -1], warn: [6, 15, 0], shoot: [5, 16, 0], death: [6, 18, 0] }, (c, a, t) => {
   const charge = a === 'warn' ? t : 0, kick = a === 'shoot' ? 1 - t : 0, step = a === 'walk' ? wave(t) : 0;
   path(c, `M0 0Q-20 -20 0 -40`, undefined, '#135f4a', 10);
   path(c, `M-6 -8q-32 ${-20 + 10 * step} -38 2q20 12 38 -2M-4 -14q30 ${-20 - 10 * step} 40 0q-20 12 -40 0`, '#2fae6a');
@@ -125,7 +126,7 @@ const logger = enemy('logger', { idle: [6, 8, -1], walk: [8, 10, -1], warn: [6, 
     if (kick > 0.4) path(c, 'M-40 -50l-18 0M-38 -62l-13 -9M-38 -38l-13 9', undefined, '#fff', 3);
   });
 });
-const leak = enemy('leak', { idle: [8, 8, -1], walk: [8, 10, -1], warn: [6, 20, 0], death: [6, 18, 0] }, (c, a, t) => {
+const leak = enemy('leak', 0.37, { idle: [8, 8, -1], walk: [8, 10, -1], warn: [6, 20, 0], death: [6, 18, 0] }, (c, a, t) => {
   const swell = a === 'warn' ? t : 0;
   oval(c, 8, -3, 44 + 6 * wave(t), 7, '#9b35d6');
   pose(c, 1 + 0.1 * wave(t) + 0.2 * swell, 1 - 0.1 * wave(t) - 0.2 * swell, 0, 0, () => {
@@ -135,7 +136,7 @@ const leak = enemy('leak', { idle: [8, 8, -1], walk: [8, 10, -1], warn: [6, 20, 
   });
   oval(c, 40, -34 + 30 * t, 5, 7, '#b449f0');
 }, false);
-const race = enemy('race', { fly: [8, 20, -1], warn: [4, 16, 0], dive: [4, 16, -1], death: [6, 18, 0] }, (c, a, t) => {
+const race = enemy('race', 0.44, { fly: [8, 20, -1], warn: [4, 16, 0], dive: [4, 16, -1], death: [6, 18, 0] }, (c, a, t) => {
   const moth = (x: number, p: number, alpha: number) => {
     c.save(); c.translate(x, 5 * wave(t, p)); c.globalAlpha = alpha; if (a === 'dive') c.rotate(-0.35);
     const f = a === 'dive' ? 0.6 : 0.55 + 0.45 * Math.abs(wave(t, p));
@@ -146,7 +147,7 @@ const race = enemy('race', { fly: [8, 20, -1], warn: [4, 16, 0], dive: [4, 16, -
   };
   moth(-6, 0, 1); c.globalAlpha = 1;
 }, false);
-const nul = enemy('null', { ghost: [8, 6, -1], warn: [6, 15, -1], idle: [8, 8, -1], dash: [4, 18, -1], death: [6, 18, 0] }, (c, a, t) => {
+const nul = enemy('null', 0.4, { ghost: [8, 6, -1], warn: [6, 15, -1], idle: [8, 8, -1], dash: [4, 18, -1], death: [6, 18, 0] }, (c, a, t) => {
   const d = 'M-24 -12Q-30 -78 0 -80Q30 -78 24 -12L8 -24L-6 -10Z';
   const flick = a === 'warn' && Math.floor(t * 6) % 2 === 0;
   pose(c, a === 'dash' ? 1.2 : 1, a === 'dash' ? 0.86 : 1, a === 'dash' ? -0.25 : 0, 4 + 4 * wave(t), () => {
@@ -172,6 +173,12 @@ const puddle = fx('hazard-puddle', 32, 30, { warn: [4, 14, 0], active: [6, 8, -1
 });
 
 export const SHEETS: Sheet[] = [hero, ...keepers, bug, exception, logger, leak, race, nul, orb, puddle, bossSheet, ...bossShots];
+
+/** Sharper copies for the big menu and dialogue sprites: same drawing, `HD` times the pixels. */
+export const HD = 3;
+export const hdSheets: Sheet[] = SHEETS.filter((s) => s.key === 'hero-v2' || s.key === 'foe-bug' || s.key.startsWith('keeper-') || s.key === 'foe-boss').map(
+  (s) => ({ ...s, key: `${s.key}-hd`, size: s.size * HD, footY: s.footY * HD, scale: s.scale * HD }),
+);
 
 /** Widest sheet we bake. Phones often cap textures at 4096 px. */
 const MAX_SHEET_PX = 2048;
