@@ -1,7 +1,11 @@
 import Phaser from 'phaser';
 import { resolveTheme } from '@/config/theme';
 import { screenView, type ScreenView } from '@/core/viewport';
-import { save } from '@/systems/SaveManager';
+import { highGraphics } from '@/systems/quality';
+import {
+  createBakedScenery,
+  createBakedMenuScenery,
+} from '@/core/bakedScenery';
 import type { Theme } from '@/types';
 
 /* Seeded value noise; `p` makes it repeat so tiles stay seamless. */
@@ -422,7 +426,9 @@ export function createScenery(
   const bottom = view.y + view.height;
   const out: Phaser.GameObjects.GameObject[] = [];
   const season = theme.drawn ?? theme.backdrop?.texture.split('-').pop() ?? '';
+  const high = highGraphics();
   const sway = createSway(scene, view);
+  const step = high ? 12 : 24;
   const layer = (i: number, factor: number, base: number, amp: number, wave: number, trees: number) => {
     const depth = -49 + i * 2;
     const color = mix(theme.sky, mix(theme.hillNear, 0x14102a, i * 0.1), 0.35 + i * 0.16);
@@ -432,23 +438,24 @@ export function createScenery(
       return bottom - view.height * (base + amp * (i ? n : n * n * 1.6));
     };
     const end = view.x + view.width + scroll * factor + 60;
-    for (let x = view.x - 60; x < end; x += 12) {
-      g.fillStyle(color).fillPoints([{ x, y: ridge(x) }, { x: x + 13, y: ridge(x + 12) }, { x: x + 13, y: bottom }, { x, y: bottom }] as Phaser.Math.Vector2[], true);
+    for (let x = view.x - 60; x < end; x += step) {
+      g.fillStyle(color).fillPoints([{ x, y: ridge(x) }, { x: x + step + 1, y: ridge(x + step) }, { x: x + step + 1, y: bottom }, { x, y: bottom }] as Phaser.Math.Vector2[], true);
     }
     // surface as actually drawn, so props sit on it
     const start = view.x - 60;
     const surface: Ridge = (x) => {
-      const x0 = start + Math.floor((x - start) / 12) * 12;
-      return ridge(x0) + ((ridge(x0 + 12) - ridge(x0)) * (x - x0)) / 12;
+      const x0 = start + Math.floor((x - start) / step) * step;
+      return ridge(x0) + ((ridge(x0 + step) - ridge(x0)) * (x - x0)) / step;
     };
     if (season === 'winter') {
       const line = bottom - view.height * (base + amp * 0.55);
       const thick = (x: number) => (i ? 4 : 4 + Math.max(0, line - ridge(x)) * (0.45 + noise(x / 45, 3) * 0.3));
       g.fillStyle(mix(color, 0xffffff, 0.6));
-      for (let x = start; x < end; x += 12)
-        g.fillPoints([{ x, y: ridge(x) }, { x: x + 12, y: ridge(x + 12) }, { x: x + 12, y: ridge(x + 12) + thick(x + 12) }, { x, y: ridge(x) + thick(x) }] as Phaser.Math.Vector2[], true);
+      for (let x = start; x < end; x += step)
+        g.fillPoints([{ x, y: ridge(x) }, { x: x + step, y: ridge(x + step) }, { x: x + step, y: ridge(x + step) + thick(x + step) }, { x, y: ridge(x) + thick(x) }] as Phaser.Math.Vector2[], true);
     }
-    if (trees)
+    // Low keeps only the silhouettes: no per-tree objects, props or swaying.
+    if (high && trees)
       for (let x = view.x - 40; x < end; x += trees) {
         const r = hash(x, i);
         if (noise(x / 130, i + 3) < 0.35) continue;
@@ -466,26 +473,33 @@ export function createScenery(
         out.push(tree);
       }
     // cabins with lit windows on the middle ridges
-    const cabins = scene.add.graphics().setScrollFactor(factor, 0).setDepth(depth + 0.2);
-    out.push(cabins);
-    if (i === 2 || i === 3)
+    if (i === 2 || i === 3) {
+      const cabins = scene.add.graphics().setScrollFactor(factor, 0).setDepth(depth + 0.2);
+      out.push(cabins);
       for (let x = view.x + 200; x < end; x += 520) {
         const y = ridge(x) + 8, s = 12 + i * 4;
         cabins.fillStyle(color).fillRect(x, y - s, s * 1.6, s).fillTriangle(x - 4, y - s, x + s * 0.8, y - s * 1.8, x + s * 1.6 + 4, y - s);
         cabins.fillStyle(0xffd27a).fillRect(x + s * 0.3, y - s * 0.7, 4, 5).fillRect(x + s, y - s * 0.7, 4, 5);
       }
-    decorate(g, season, i, surface, view.x - hash(i, 99) * 300, end, out, sway);
+    }
+    if (high) decorate(g, season, i, surface, view.x - hash(i, 99) * 300, end, out, sway);
     // mist at the foot of each layer separates the depths
     const mist = scene.add.graphics().setScrollFactor(factor, 0).setDepth(depth + 0.6);
     mist.fillGradientStyle(theme.sky, theme.sky, theme.sky, theme.sky, 0, 0, 0.45, 0.45);
     mist.fillRect(view.x - 60, bottom - view.height * base, end - view.x + 60, view.height * base);
     out.push(g, mist);
   };
-  layer(0, 0.08, 0.4, 0.3, 260, 0);
-  layer(1, 0.16, 0.34, 0.16, 210, 26);
-  layer(2, 0.28, 0.22, 0.15, 180, 30);
-  layer(3, 0.42, 0.11, 0.12, 150, 36);
-  layer(4, 0.6, 0.02, 0.09, 120, 48);
+  if (high) {
+    layer(0, 0.08, 0.4, 0.3, 260, 0);
+    layer(1, 0.16, 0.34, 0.16, 210, 26);
+    layer(2, 0.28, 0.22, 0.15, 180, 30);
+    layer(3, 0.42, 0.11, 0.12, 150, 36);
+    layer(4, 0.6, 0.02, 0.09, 120, 48);
+  } else {
+    // Low: bake the rich scenery into static textures so it looks full but
+    // costs only a handful of Image objects with no per-frame work.
+    return createBakedScenery(scene, theme, widthPx, view);
+  }
 
   // Bloom lives here: additive glow on sun and fireflies, so pickups stay crisp.
   const glow = (x: number, y: number, r: number, color: number, depth: number) => {
@@ -494,8 +508,7 @@ export function createScenery(
     out.push(g);
     return g;
   };
-  const high = save.settings.graphics === 'high';
-  if (high && theme.sun.visible) glow(view.x + view.width * 0.8, view.y + view.height * 0.16, 120, theme.sun.color, -50);
+  if (theme.sun.visible) glow(view.x + view.width * 0.8, view.y + view.height * 0.16, 120, theme.sun.color, -50);
   const drift = (target: Phaser.GameObjects.Graphics, dx: number, dy: number, duration: number) => {
     scene.tweens.add({ targets: target, x: target.x + dx, y: target.y + dy, duration, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     target.once('destroy', () => scene.tweens.killTweensOf(target));
@@ -529,7 +542,7 @@ export function attachShadows(
   targets: () => Phaser.GameObjects.GameObject[],
   solids: Phaser.Physics.Arcade.StaticGroup,
 ): void {
-  if (save.settings.graphics !== 'high') return;
+  if (!highGraphics()) return;
   const g = scene.add.graphics().setDepth(4);
   const draw = () => {
     g.clear();
@@ -710,9 +723,14 @@ function skyLife(scene: Phaser.Scene, season: string, view: ScreenView): G[] {
 
 /** Spring scenery for the menus, packed between their sky and ground layers. */
 export function createMenuScenery(scene: Phaser.Scene, w: number, h: number): void {
-  const view = { x: 0, y: 0, width: w, height: h } as ScreenView;
-  for (const object of createScenery(scene, resolveTheme('spring'), w, view)) {
-    const layer = object as Phaser.GameObjects.Graphics;
-    layer.setDepth(3 + (layer.depth + 51) / 100);
+  if (highGraphics()) {
+    const view = { x: 0, y: 0, width: w, height: h } as ScreenView;
+    for (const object of createScenery(scene, resolveTheme('spring'), w, view)) {
+      const layer = object as Phaser.GameObjects.Graphics;
+      layer.setDepth(3 + (layer.depth + 51) / 100);
+    }
+  } else {
+    // Low: baked static scenery, no sway or per-object animation.
+    createBakedMenuScenery(scene, w, h);
   }
 }

@@ -5,6 +5,7 @@ import { playSfx } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { screenView } from '@/core/viewport';
+import { highGraphics } from '@/systems/quality';
 import type { ActivePowerUp, Season, WeatherState } from '@/types';
 import type { GameScene } from '@/scenes/GameScene';
 import {
@@ -317,7 +318,7 @@ export class SeasonSystem {
   }
 
   private updateParticles(time: number): void {
-    if (this.calm || time < this.nextParticleAt) return;
+    if (!highGraphics() || this.calm || time < this.nextParticleAt) return;
 
     if (this.mixed) {
       this.nextParticleAt = time + SEASON_TUNING.mixed.particleMs;

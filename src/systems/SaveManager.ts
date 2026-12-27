@@ -1,4 +1,5 @@
 import { SAVE_KEY } from '@/config/game';
+import { isTouchFirst } from '@/systems/device';
 
 /** Minimal storage interface so the save system is testable in Node. */
 export interface StorageLike {
@@ -15,7 +16,7 @@ export interface BestEntry {
 export interface SaveSettings {
   music: boolean;
   sfx: boolean;
-  /** Low turns off shadows, glow, bloom and tone mapping. */
+  /** Low strips costly scenery, particles, shadows, glow and tone mapping. */
   graphics: 'high' | 'low';
 }
 
@@ -29,13 +30,33 @@ export interface SaveData {
   settings: SaveSettings;
   /** Cutscene ids already watched or skipped. */
   seenScenes: string[];
+  /** Internal: true once the player explicitly chose High or Low graphics. */
+  graphicsChosen?: boolean;
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
-const DEFAULT_SETTINGS: SaveSettings = { music: true, sfx: true, graphics: 'high' };
+
+/**
+ * Touch-first devices default to Low so phones start with a playable frame
+ * rate. Desktop keeps High; either can be overridden in Settings.
+ */
+function defaultGraphics(): SaveSettings['graphics'] {
+  return isTouchFirst() ? 'low' : 'high';
+}
+
+function defaultSettings(): SaveSettings {
+  return { music: true, sfx: true, graphics: defaultGraphics() };
+}
 
 function defaultSave(): SaveData {
-  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {}, settings: { ...DEFAULT_SETTINGS }, seenScenes: [] };
+  return {
+    version: 1,
+    unlocked: [...DEFAULT_UNLOCKED],
+    best: {},
+    settings: defaultSettings(),
+    seenScenes: [],
+    graphicsChosen: false,
+  };
 }
 
 function detectStorage(): StorageLike | null {
@@ -75,6 +96,17 @@ export class SaveManager {
   private migrate(raw: Partial<SaveData>): SaveData {
     if (raw.version !== 1) return defaultSave();
     const rawSettings = (raw as Partial<SaveData>).settings as Partial<SaveSettings> | undefined;
+    const defaults = defaultSettings();
+    const graphicsChosen = raw.graphicsChosen === true;
+    // Older saves always stored (and defaulted to) High on phones. Until the
+    // player actively picks a quality, let touch devices fall back to Low.
+    const graphics = graphicsChosen
+      ? rawSettings?.graphics === 'low'
+        ? 'low'
+        : 'high'
+      : rawSettings?.graphics === 'low'
+        ? 'low'
+        : defaults.graphics;
     return {
       version: 1,
       unlocked:
@@ -84,10 +116,11 @@ export class SaveManager {
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
       seenScenes: Array.isArray(raw.seenScenes) ? raw.seenScenes : [],
       settings: {
-        music: typeof rawSettings?.music === 'boolean' ? rawSettings.music : DEFAULT_SETTINGS.music,
-        sfx: typeof rawSettings?.sfx === 'boolean' ? rawSettings.sfx : DEFAULT_SETTINGS.sfx,
-        graphics: rawSettings?.graphics === 'low' ? 'low' : 'high',
+        music: typeof rawSettings?.music === 'boolean' ? rawSettings.music : defaults.music,
+        sfx: typeof rawSettings?.sfx === 'boolean' ? rawSettings.sfx : defaults.sfx,
+        graphics,
       },
+      graphicsChosen,
     };
   }
 
@@ -107,6 +140,7 @@ export class SaveManager {
       best: { ...this.data.best },
       settings: { ...this.data.settings },
       seenScenes: [...this.data.seenScenes],
+      graphicsChosen: this.data.graphicsChosen,
     };
   }
 
@@ -126,6 +160,7 @@ export class SaveManager {
 
   setGraphics(quality: SaveSettings['graphics']): void {
     this.data.settings.graphics = quality;
+    this.data.graphicsChosen = true;
     this.persist();
   }
 

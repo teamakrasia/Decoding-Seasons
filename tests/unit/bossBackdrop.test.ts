@@ -77,8 +77,9 @@ describe('boss arena backdrop config', () => {
     }
   });
 
-  it('has a drawn level-select cover for the boss card', () => {
-    expect(Object.keys(CARD_LOOKS).map((id) => `card-${id}`)).toContain(BOSS_COVER_CARD.texture);
+  it('has a level-select cover image for the boss card', () => {
+    expect(BOSS_COVER_CARD.texture).toBe('card-error-img');
+    expect(existsSync(resolve(process.cwd(), 'public', BOSS_COVER_CARD.path))).toBe(true);
   });
 
   it('orders the twilight sky gradient stops from top to bottom', () => {

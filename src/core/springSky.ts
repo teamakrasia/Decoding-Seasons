@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { createSway, noise } from '@/core/graphics';
 import type { ScreenView } from '@/core/viewport';
+import { highGraphics } from '@/systems/quality';
+import { createBakedSpringSky } from '@/core/bakedScenery';
 import type { Theme } from '@/types';
 
 const SKY = [0x6fcbe8, 0x9fdfe6, 0xd6f5e4, 0xfff1cf] as const;
@@ -17,7 +19,12 @@ export function createSpringSky(
   widthPx: number,
   view: ScreenView,
 ): Phaser.GameObjects.GameObject[] {
+  if (!highGraphics()) {
+    // Low: baked static sky, sun, clouds, and ranges. No drift tweens.
+    return createBakedSpringSky(scene, theme, widthPx, view);
+  }
   const out: Phaser.GameObjects.GameObject[] = [];
+  const high = highGraphics();
   const { x: left, y: top, width, height } = view;
   const scroll = Math.max(0, widthPx - width);
   const layer = (depth: number, factor: number) => {
@@ -36,11 +43,12 @@ export function createSpringSky(
   const sun = layer(-55, 0);
   const sx = left + width * 0.8;
   const sy = top + height * 0.16;
-  for (let r = 110; r > 34; r -= 15) sun.fillStyle(theme.sun.color, 0.07).fillCircle(sx, sy, r);
+  if (high) for (let r = 110; r > 34; r -= 15) sun.fillStyle(theme.sun.color, 0.07).fillCircle(sx, sy, r);
   sun.fillStyle(0xfffbe4).fillCircle(sx, sy, 34);
 
-  // Soft clouds, drifting slowly and wrapping.
-  for (let n = 0; n < 7; n++) {
+  // Soft clouds, drifting slowly and wrapping on High; two static puffs on Low.
+  const cloudCount = high ? 7 : 2;
+  for (let n = 0; n < cloudCount; n++) {
     const cloud = scene.add.graphics().setScrollFactor(0).setDepth(-54);
     const s = 0.6 + noise(n * 3.7, 1) * 0.8;
     cloud.fillStyle(0xdcf3f2);
@@ -49,18 +57,20 @@ export function createSpringSky(
       const r = (11 + noise(n * 5 + k, 2) * 11) * s;
       cloud.fillCircle((k - 2) * 23 * s, -(4 + noise(k, n + 4) * 8) * s, r);
     }
-    cloud.setPosition(left + ((n + noise(n, 9)) / 7) * width, top + height * (0.08 + noise(n * 2.3, 5) * 0.24));
-    scene.tweens.add({
-      targets: cloud,
-      x: left + width + 140,
-      duration: ((left + width + 140 - cloud.x) / (6 + s * 6)) * 1000,
-      onComplete: (tween) => {
-        tween.remove();
-        cloud.x = left - 140;
-        scene.tweens.add({ targets: cloud, x: left + width + 140, duration: ((width + 280) / (6 + s * 6)) * 1000, repeat: -1 });
-      },
-    });
-    cloud.once('destroy', () => scene.tweens.killTweensOf(cloud));
+    cloud.setPosition(left + ((n + noise(n, 9)) / cloudCount) * width, top + height * (0.08 + noise(n * 2.3, 5) * 0.24));
+    if (high) {
+      scene.tweens.add({
+        targets: cloud,
+        x: left + width + 140,
+        duration: ((left + width + 140 - cloud.x) / (6 + s * 6)) * 1000,
+        onComplete: (tween) => {
+          tween.remove();
+          cloud.x = left - 140;
+          scene.tweens.add({ targets: cloud, x: left + width + 140, duration: ((width + 280) / (6 + s * 6)) * 1000, repeat: -1 });
+        },
+      });
+      cloud.once('destroy', () => scene.tweens.killTweensOf(cloud));
+    }
     out.push(cloud);
   }
 
@@ -77,12 +87,13 @@ export function createSpringSky(
       return top + height * (1 - r.base - r.amp * (peak * 0.8 + noise(x / 37, 30 + i) * 0.2));
     };
     g.fillStyle(r.color);
-    for (let x = left - 40; x < end; x += 8) {
+    const step = high ? 8 : 24;
+    for (let x = left - 40; x < end; x += step) {
       g.fillPoints(
         [
           new Phaser.Math.Vector2(x, ridge(x)),
-          new Phaser.Math.Vector2(x + 9, ridge(x + 8)),
-          new Phaser.Math.Vector2(x + 9, top + height),
+          new Phaser.Math.Vector2(x + step + 1, ridge(x + step)),
+          new Phaser.Math.Vector2(x + step + 1, top + height),
           new Phaser.Math.Vector2(x, top + height),
         ],
         true,
@@ -100,6 +111,8 @@ export function createSpringForeground(
   widthPx: number,
   view: ScreenView,
 ): Phaser.GameObjects.GameObject[] {
+  // Low skips the long strip of swaying tufts entirely; it is pure decoration.
+  if (!highGraphics()) return [];
   const factor = 0.82;
   const out: Phaser.GameObjects.GameObject[] = [];
   const sway = createSway(scene, view);

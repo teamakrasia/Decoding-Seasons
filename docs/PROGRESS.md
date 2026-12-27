@@ -12,6 +12,33 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-27 - Fix step 3b: baked rich backgrounds on Low graphics
+
+- **Changed**: Restored the rich old background look for Low graphics by baking scenery/sky into static canvas textures instead of re-enabling per-frame live scenery. src/core/bakedScenery.ts bakes full 5-layer scenery (ridges, trees, cabins, seasonal props, landmarks, mist), spring sky (bands, sun, static clouds, ranges), and non-spring procedural sun/hills/clouds into a few Images with the same scroll factors/depths. Menu/title spring scenery uses the same baked path on Low. Weather particles and expensive postfx remain off on Low.
+- **Assets**: World 2 level-select error card now uses public/cards/the-error.png (card-error-img) loaded in PreloadScene; BOSS_COVER_CARD points to that texture.
+- **Files**: src/core/bakedScenery.ts (new), src/core/graphics.ts, src/core/background.ts, src/core/springSky.ts, src/ui/menuBackdrop.ts, src/scenes/TitleScene.ts, src/scenes/BootScene.ts, src/config/backdrops.ts, 	ests/e2e/quality.spec.ts, docs/FIX_TRACKER.md, docs/PROGRESS.md.
+- **Verified**: 
+pm run typecheck; 
+pm test (18 files, 95 tests); 
+pm run build; 
+px playwright test tests/e2e/quality.spec.ts --workers=1; 
+px playwright test tests/e2e/smoke.spec.ts --workers=1 (2/2); 
+px playwright test tests/e2e/mobile.spec.ts --workers=1. Dev server running on http://192.168.0.102:5173/.
+- **Status**: Uncommitted on ix/postfx, pending user phone verification.
+
+### 2026-12-27 - Fix step 3: real Low graphics profile for phones
+
+- **Changed**: Low graphics now covers gameplay and menu scenery, not just post-processing and shadows. Touch-first devices default to Low, and older phone saves without an explicit graphics choice migrate to Low; an explicit High choice still persists.
+- **Scenery/effects**: Low keeps three static ridge strata on menus and levels, and skips trees, detailed props, windmills, sway updates, glow, birds, sky life, spring foreground tufts, weather particles, title/menu excess clouds and fine sky gradients. Added `src/systems/quality.ts` for the shared check.
+- **Tests**: added unit coverage for touch defaults, old-save migration and persistent High, plus `tests/e2e/quality.spec.ts` emulating a touch phone and checking the Low profile has no post pipeline, no weather emitters and a small backdrop object count.
+- **Files**: `src/systems/SaveManager.ts`, `src/systems/quality.ts`, `src/core/postfx.ts`, `src/core/graphics.ts`, `src/core/springSky.ts`, `src/core/ambience.ts`, `src/systems/SeasonSystem.ts`, `src/scenes/TitleScene.ts`, `src/ui/menuBackdrop.ts`, `tests/unit/saveManager.test.ts`, `tests/e2e/quality.spec.ts`, `docs/FIX_TRACKER.md`, `docs/PROGRESS.md`.
+- **Verified**: `npm run typecheck`; `npm test` (18 files, 95 tests); `npm run build`; `npx playwright test tests/e2e/quality.spec.ts --workers=1` passed; `tests/e2e/smoke.spec.ts` passed 2/2; `tests/e2e/mobile.spec.ts` passed. Uncommitted on `fix/postfx` pending phone verification.
+### 2026-12-27 - Fix step 2: cheaper full-screen grading
+
+- **Changed**: `SoftFilm` no longer runs the 17-sample-per-pixel bloom loop. The shader now takes one base texture sample and keeps only the gentle ACES blend; additive glow sprites continue to provide bloom. Removed the `uTexel` uniform and bloom helper.
+- **Tracking**: `docs/FIX_TRACKER.md` marks Step 2 done and Step 3 next.
+- **Files**: `src/core/postfx.ts`, `docs/FIX_TRACKER.md`, `docs/PROGRESS.md`.
+- **Verified**: `npm run typecheck`; `npm test` (18 files, 91 tests); `npx playwright test tests/e2e/postfx.spec.ts --workers=1` passed; `tests/e2e/smoke.spec.ts` passed 2/2 (the earlier completion timeout is gone). Uncommitted on `fix/postfx` pending phone verification.
 ### 2026-12-27 - Fix step 1: SoftFilm pipeline lifecycle
 
 - **Fixed**: `SoftFilm` no longer leaks a post-pipeline instance on every level create, death restart or scene shutdown. `applyPostFx` now avoids duplicate attachment, and the camera's `DESTROY` event resets its post pipeline because Phaser's `Camera.destroy()` does not do so itself.

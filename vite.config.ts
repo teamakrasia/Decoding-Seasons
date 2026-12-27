@@ -11,8 +11,15 @@ export default defineConfig({
     },
   },
   server: {
+    host: true,
     port: 5173,
+    strictPort: true,
     open: false,
+  },
+  preview: {
+    host: true,
+    port: 4317,
+    strictPort: true,
   },
   build: {
     target: 'es2022',
