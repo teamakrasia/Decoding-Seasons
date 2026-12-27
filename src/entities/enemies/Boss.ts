@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
 import { BOSS_TUNING } from '@/config/boss';
+import { TUNING } from '@/config/physics';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { BossProjectile } from '@/entities/BossProjectile';
 import { Enemy } from '@/entities/Enemy';
+import type { MovingPlatform } from '@/entities/MovingPlatform';
+import type { Player } from '@/entities/Player';
 import type { GameScene } from '@/scenes/GameScene';
 import { playSfx } from '@/core/audio';
 
@@ -14,10 +17,26 @@ export interface BossOptions {
   texture?: string;
 }
 
+interface JumpStep {
+  x: number;
+  left: number;
+  right: number;
+  top: number;
+  /** Solid moving platforms must be approached from the side; one-ways don't. */
+  solid: boolean;
+}
+
+interface Support {
+  left: number;
+  right: number;
+  top: number;
+}
+
 /**
- * "The Error": patrols, throws null/NaN in an arc, then stuns itself for a
- * short window. Only a stomp during the stun deals damage. Each lost HP flips
- * the arena season (GameScene listens to `hp` after the stomp).
+ * "The Error": chases the player across the arena floor and platform tiers,
+ * throws null/NaN in an arc, then stuns itself for a short window. Only a
+ * stomp during the stun deals damage. Each lost HP flips the arena season
+ * (GameScene listens to `hp` after the stomp and schedules the phase drops).
  */
 export class Boss extends Enemy {
   declare body: Phaser.Physics.Arcade.Body;
@@ -30,6 +49,9 @@ export class Boss extends Enemy {
   private nextShotAt = 0;
   private dir = -1;
   private shotSide = 0;
+  private nextJumpAt = 0;
+  private timersStarted = false;
+  private floorTopCache?: number;
 
   constructor(scene: GameScene, x: number, y: number, options: BossOptions = {}) {
     const key = options.texture ?? (scene.textures.exists('asset-boss-main') ? 'asset-boss-main' : TEX.boss);
@@ -41,9 +63,6 @@ export class Boss extends Enemy {
     this.body.setCollideWorldBounds(true);
     if (typeof options.tint === 'number') this.setTint(options.tint);
     scene.groups.enemies.add(this);
-
-    this.modeUntil = scene.time.now + BOSS_TUNING.attackMs;
-    this.nextShotAt = scene.time.now + 650;
   }
 
   get vulnerable(): boolean {
@@ -51,6 +70,15 @@ export class Boss extends Enemy {
   }
 
   protected override tick(time: number, _delta: number): void {
+    if (!this.timersStarted) {
+      // `scene.time.now` is 0 while the scene is still being created, so start
+      // the opening attack window on the first real update tick.
+      this.timersStarted = true;
+      this.modeUntil = time + BOSS_TUNING.attackMs;
+      this.nextShotAt = time + 650;
+      this.nextJumpAt = time + 450;
+    }
+
     if (this.mode === 'attack') {
       if (time >= this.modeUntil) {
         this.mode = 'stunned';
@@ -59,9 +87,7 @@ export class Boss extends Enemy {
         return;
       }
 
-      if (this.body.blocked.left) this.dir = 1;
-      if (this.body.blocked.right) this.dir = -1;
-      this.setVelocityX(this.dir * BOSS_TUNING.patrolSpeed);
+      this.chase(time);
 
       if (time >= this.nextShotAt) {
         this.nextShotAt = time + BOSS_TUNING.shotIntervalMs;
@@ -73,6 +99,7 @@ export class Boss extends Enemy {
         this.mode = 'attack';
         this.modeUntil = time + BOSS_TUNING.attackMs;
         this.nextShotAt = time + 350;
+        this.nextJumpAt = time + 260;
         this.clearTint();
         this.setAlpha(1);
       } else {
@@ -97,11 +124,241 @@ export class Boss extends Enemy {
       this.mode = 'attack';
       this.modeUntil = this.scene.time.now + BOSS_TUNING.attackMs;
       this.nextShotAt = this.scene.time.now + 420;
+      this.nextJumpAt = this.scene.time.now + 420;
       this.clearTint();
       this.setAlpha(1);
     }
     return true;
   }
+
+  /* ------------------------------------------------------------- chase AI */
+
+  private chase(time: number): void {
+    const scene = this.scene as GameScene;
+    const player = scene.player;
+    if (!player || player.dead) {
+      this.setVelocityX(0);
+      return;
+    }
+
+    const body = this.body;
+    const grounded = body.blocked.down || body.touching.down;
+    const speed = BOSS_TUNING.chaseSpeed;
+    const playerAbove = body.top >= player.body.bottom + BOSS_TUNING.climbTriggerPx;
+    const playerBelow = player.body.top >= body.bottom + BOSS_TUNING.climbTriggerPx;
+
+    if (!grounded) {
+      // Keep steering toward the player while airborne.
+      this.moveToward(player.x, speed);
+      return;
+    }
+
+    // If the player is below an elevated platform the boss is standing on,
+    // walk off the nearest edge instead of hovering overhead forever.
+    if (playerBelow) {
+      const support = this.findSupport();
+      if (support && support.top < this.floorTop() - 8) {
+        this.moveToward(this.dropOffX(support, player.x), speed);
+        return;
+      }
+    }
+
+    if (playerAbove) {
+      const step = this.pickStep(player);
+      if (step) {
+        const rise = body.bottom - step.top;
+        const reachable = rise > 0 && rise <= this.maxStepRise();
+        const inside =
+          body.right > step.left + 2 && body.left < step.right - 2;
+
+        if (!reachable) {
+          this.moveToward(player.x, speed);
+        } else if (step.solid && inside) {
+          // Solid moving platforms cannot be jumped through from below; walk
+          // clear of the footprint first, then hop onto the deck from the side.
+          const center = (step.left + step.right) / 2;
+          const edgeDir = body.center.x < center ? -1 : 1;
+          const edgeX =
+            edgeDir < 0
+              ? step.left - body.halfWidth - BOSS_TUNING.platformClearancePx
+              : step.right + body.halfWidth + BOSS_TUNING.platformClearancePx;
+          this.moveToward(edgeX, speed);
+          return;
+        } else {
+          const landing = this.landingX(step, player.x);
+          this.moveToward(landing, speed);
+          if (time >= this.nextJumpAt) {
+            const canLaunch = step.solid
+              ? Math.abs(body.right - step.left) <= 24 ||
+                Math.abs(body.left - step.right) <= 24
+              : Math.abs(this.x - landing) <= 20;
+            if (canLaunch) {
+              this.jumpToward(landing, time);
+              return;
+            }
+          }
+        }
+      } else {
+        this.moveToward(player.x, speed);
+        if (time >= this.nextJumpAt && Math.abs(this.x - player.x) <= 140) {
+          this.jumpToward(player.x, time);
+          return;
+        }
+      }
+    } else {
+      this.moveToward(player.x, speed);
+    }
+
+    // A wall or platform side in the path gets a hop; the step logic above
+    // handles deliberate platform climbs, this keeps ground pursuit moving.
+    if (
+      time >= this.nextJumpAt &&
+      ((this.dir < 0 && body.blocked.left) || (this.dir > 0 && body.blocked.right))
+    ) {
+      this.jumpToward(player.x, time);
+    }
+  }
+
+  private pickStep(player: Player): JumpStep | undefined {
+    const scene = this.scene as GameScene;
+    const body = this.body;
+    const maxRise = this.maxStepRise();
+    const steps: JumpStep[] = [];
+
+    for (const child of scene.level.oneways.getChildren()) {
+      const staticBody = (child as Phaser.GameObjects.Rectangle).body as
+        | Phaser.Physics.Arcade.StaticBody
+        | null;
+      if (!staticBody?.enable) continue;
+      addStep(
+        steps,
+        staticBody.left,
+        staticBody.right,
+        staticBody.top,
+        false,
+        body.bottom,
+        maxRise,
+      );
+    }
+
+    for (const child of scene.groups.platforms.getChildren()) {
+      const platform = child as MovingPlatform;
+      const platformBody = platform.body;
+      if (!platformBody?.enable) continue;
+      addStep(
+        steps,
+        platformBody.left,
+        platformBody.right,
+        platformBody.top,
+        true,
+        body.bottom,
+        maxRise,
+      );
+    }
+
+    let best: JumpStep | undefined;
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (const step of steps) {
+      const dx =
+        player.x < step.left
+          ? step.left - player.x
+          : player.x > step.right
+            ? player.x - step.right
+            : 0;
+      const heightGap = Math.abs(player.body.bottom - step.top);
+      const travel = Math.abs(body.center.x - step.x) * 0.12;
+      const score = dx * 2 + heightGap + travel;
+      if (score < bestScore) {
+        best = step;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
+  private findSupport(): Support | undefined {
+    const scene = this.scene as GameScene;
+    const body = this.body;
+
+    for (const child of scene.level.oneways.getChildren()) {
+      const staticBody = (child as Phaser.GameObjects.Rectangle).body as
+        | Phaser.Physics.Arcade.StaticBody
+        | null;
+      if (!staticBody?.enable) continue;
+      const support = matchSupport(staticBody.left, staticBody.right, staticBody.top, body);
+      if (support) return support;
+    }
+
+    for (const child of scene.groups.platforms.getChildren()) {
+      const platform = child as MovingPlatform;
+      const platformBody = platform.body;
+      if (!platformBody?.enable) continue;
+      const support = matchSupport(
+        platformBody.left,
+        platformBody.right,
+        platformBody.top,
+        body,
+      );
+      if (support) return support;
+    }
+    return undefined;
+  }
+
+  private dropOffX(support: Support, playerX: number): number {
+    const body = this.body;
+    const nearLeft = support.left - body.halfWidth - 12;
+    const nearRight = support.right + body.halfWidth + 12;
+    if (playerX < support.left) return nearLeft;
+    if (playerX > support.right) return nearRight;
+    return Math.abs(body.center.x - support.left) <=
+      Math.abs(body.center.x - support.right)
+      ? nearLeft
+      : nearRight;
+  }
+
+  private landingX(step: JumpStep, playerX: number): number {
+    const margin = Math.min(this.body.halfWidth + 2, (step.right - step.left) / 2 - 1);
+    return Phaser.Math.Clamp(playerX, step.left + margin, step.right - margin);
+  }
+
+  private moveToward(targetX: number, speed: number): void {
+    const dx = targetX - this.x;
+    if (Math.abs(dx) < 4) {
+      this.setVelocityX(0);
+      return;
+    }
+    this.dir = dx < 0 ? -1 : 1;
+    this.setVelocityX(this.dir * speed);
+  }
+
+  private jumpToward(targetX: number, time: number): void {
+    const dx = targetX - this.x;
+    if (Math.abs(dx) >= 4) this.setVelocityX(Math.sign(dx) * BOSS_TUNING.chaseSpeed);
+    this.setVelocityY(-BOSS_TUNING.jumpVelocity);
+    this.nextJumpAt = time + BOSS_TUNING.jumpCooldownMs;
+  }
+
+  private maxStepRise(): number {
+    const jumpHeight =
+      (BOSS_TUNING.jumpVelocity * BOSS_TUNING.jumpVelocity) / (2 * TUNING.gravity);
+    return jumpHeight * BOSS_TUNING.jumpReachFactor;
+  }
+
+  private floorTop(): number {
+    if (this.floorTopCache !== undefined) return this.floorTopCache;
+    const scene = this.scene as GameScene;
+    let top = 0;
+    for (const child of scene.level.solids.getChildren()) {
+      const staticBody = (child as Phaser.GameObjects.Rectangle).body as
+        | Phaser.Physics.Arcade.StaticBody
+        | null;
+      if (staticBody?.enable) top = Math.max(top, staticBody.top);
+    }
+    this.floorTopCache = top;
+    return top;
+  }
+
+  /* ------------------------------------------------------------ attacks */
 
   private fire(): void {
     const scene = this.scene as GameScene;
@@ -184,4 +441,29 @@ export class Boss extends Enemy {
       },
     });
   }
+}
+
+function addStep(
+  steps: JumpStep[],
+  left: number,
+  right: number,
+  top: number,
+  solid: boolean,
+  currentBottom: number,
+  maxRise: number,
+): void {
+  const rise = currentBottom - top;
+  if (rise < 20 || rise > maxRise) return;
+  steps.push({ x: (left + right) / 2, left, right, top, solid });
+}
+
+function matchSupport(
+  left: number,
+  right: number,
+  top: number,
+  body: Phaser.Physics.Arcade.Body,
+): Support | undefined {
+  if (Math.abs(body.bottom - top) > 6) return undefined;
+  if (body.right <= left + 4 || body.left >= right - 4) return undefined;
+  return { left, right, top };
 }

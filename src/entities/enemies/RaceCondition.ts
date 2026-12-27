@@ -56,7 +56,7 @@ export class RaceCondition extends Enemy {
       .image(x, this.baseY, TEX.race, 0)
       .setDepth(DEPTH.enemies - 1)
       .setAlpha(CFG.afterimageAlpha)
-      .setTint(0x9fe8ff)
+      .setTint(0xc8f4ff)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setVisible(false);
   }

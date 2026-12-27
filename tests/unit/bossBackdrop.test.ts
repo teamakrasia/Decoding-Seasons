@@ -37,14 +37,27 @@ describe('boss arena backdrop config', () => {
     }
   });
 
-  it('gives the boss six HP states: opening summer, every season once, then mixed', () => {
-    expect(BOSS_TUNING.hp).toBe(6);
+  it('gives the boss twelve HP states: two season cycles, then mixed at 1 HP', () => {
+    expect(BOSS_TUNING.hp).toBe(12);
     expect(BOSS_TUNING.phases).toHaveLength(BOSS_TUNING.hp - 1);
-    expect(BOSS_TUNING.phases).toEqual(['autumn', 'winter', 'spring', 'rainy', 'mixed']);
+    expect(BOSS_TUNING.phases).toEqual([
+      'autumn',
+      'winter',
+      'spring',
+      'rainy',
+      'summer',
+      'autumn',
+      'winter',
+      'spring',
+      'rainy',
+      'summer',
+      'mixed',
+    ]);
     const opening = bossPhaseForSeason('summer');
     const seasons = BOSS_TUNING.phases.filter((phase) => phase !== 'mixed');
     expect(new Set([opening, ...seasons])).toEqual(new Set(SEASON_ORDER));
     expect(BOSS_TUNING.phases[BOSS_TUNING.phases.length - 1]).toBe('mixed');
+    expect(BOSS_TUNING.phases.filter((phase) => phase === 'mixed')).toHaveLength(1);
   });
 
   it('gives every layer a unique texture key', () => {

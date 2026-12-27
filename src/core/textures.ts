@@ -765,52 +765,86 @@ function drawLeak(ctx: Ctx): void {
 /** Race Condition: a coral dart-bird flapping on its sine path, two frames. */
 function drawRace(ctx: Ctx): void {
   ctx.clearRect(0, 0, 64, 32);
+  const ink = '#3b1220';
   const frame = (ox: number, wingUp: boolean) => {
-    // Trail fin.
-    ctx.fillStyle = '#a82a44';
-    ctx.beginPath();
-    ctx.moveTo(ox + 7, 16);
-    ctx.lineTo(ox + 1, wingUp ? 11 : 21);
-    ctx.lineTo(ox + 9, 19);
-    ctx.closePath();
-    ctx.fill();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
-    // Swept wing.
-    ctx.fillStyle = '#ffb3c0';
+    // Swept wing, behind the body.
+    ctx.fillStyle = '#ffe4ea';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     if (wingUp) {
-      ctx.moveTo(ox + 11, 14);
-      ctx.lineTo(ox + 17, 3);
-      ctx.lineTo(ox + 23, 14);
+      ctx.moveTo(ox + 13, 15);
+      ctx.lineTo(ox + 20, 2.5);
+      ctx.lineTo(ox + 27, 14);
     } else {
-      ctx.moveTo(ox + 11, 18);
-      ctx.lineTo(ox + 17, 29);
-      ctx.lineTo(ox + 23, 18);
+      ctx.moveTo(ox + 13, 17);
+      ctx.lineTo(ox + 20, 29.5);
+      ctx.lineTo(ox + 27, 18);
     }
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
-    // Body.
-    ctx.fillStyle = '#a82a44';
-    rounded(ctx, ox + 7, 11, 21, 11, 5);
-    ctx.fill();
-    ctx.fillStyle = '#ff5d73';
-    rounded(ctx, ox + 9, 12, 17, 7, 3);
-    ctx.fill();
-
-    // Nose and eye.
-    ctx.fillStyle = '#ffd166';
+    // Wing accent feather.
+    ctx.strokeStyle = '#ff8fa3';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(ox + 27, 15);
-    ctx.lineTo(ox + 32, 17);
-    ctx.lineTo(ox + 27, 19);
+    if (wingUp) {
+      ctx.moveTo(ox + 19, 8);
+      ctx.lineTo(ox + 20.5, 14);
+    } else {
+      ctx.moveTo(ox + 19, 24);
+      ctx.lineTo(ox + 20.5, 18);
+    }
+    ctx.stroke();
+
+    // Tail.
+    ctx.fillStyle = '#ff5d73';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(ox + 11, 16);
+    ctx.lineTo(ox + 2.5, wingUp ? 10 : 22);
+    ctx.lineTo(ox + 10, 19);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 22, 15, 2.4);
+    ctx.stroke();
+
+    // Body with a thick ink outline so it reads against bright skies.
+    ctx.fillStyle = '#ff5d73';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(ox + 19, 16, 11, 6.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#3b1220';
-    circle(ctx, ox + 22.6, 15.2, 1.1);
+    ctx.stroke();
+
+    // Belly highlight.
+    ctx.fillStyle = '#ffb3c0';
+    rounded(ctx, ox + 14, 13, 11, 4, 2);
+    ctx.fill();
+
+    // Beak.
+    ctx.fillStyle = '#ffd166';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(ox + 28, 14);
+    ctx.lineTo(ox + 31.5, 16.5);
+    ctx.lineTo(ox + 28, 19);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Large readable eye.
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, ox + 23.5, 14.5, 2.9);
+    ctx.fill();
+    ctx.fillStyle = ink;
+    circle(ctx, ox + 24.2, 14.8, 1.4);
     ctx.fill();
   };
   frame(0, true);
@@ -872,48 +906,79 @@ function drawNull(ctx: Ctx, solid: boolean): void {
 /** Memory Leak puddle: amber "!" warning, then a harmful toxic puddle. */
 function drawPuddle(ctx: Ctx, active: boolean): void {
   ctx.clearRect(0, 0, 48, 18);
+  // Both states share the same chunky, ink-outlined spill silhouette so the
+  // telegraph reads as the same object changing state, not a UI overlay.
+  const spill = (): void => {
+    ctx.beginPath();
+    ctx.moveTo(4, 11);
+    ctx.bezierCurveTo(4, 7, 9, 5.5, 15, 6.8);
+    ctx.bezierCurveTo(20, 4.6, 31, 4.4, 35, 6.6);
+    ctx.bezierCurveTo(41, 5.8, 45, 8.4, 44, 11.5);
+    ctx.bezierCurveTo(43, 15, 36, 16.2, 29, 15);
+    ctx.bezierCurveTo(23, 16.8, 15, 16, 11, 14.4);
+    ctx.bezierCurveTo(7, 14.6, 3.8, 13.6, 4, 11);
+    ctx.closePath();
+  };
+
+  const outline = active ? '#0b463c' : '#3d2805';
+  const fill = active ? '#1f9e83' : '#ffd166';
+  const inner = active ? '#2dd4a8' : '#ffe89a';
+
+  ctx.lineJoin = 'round';
+  spill();
+  ctx.fillStyle = fill;
+  ctx.fill();
+
+  // Glossy inner pool, inset toward the top-left like the blob highlight.
+  ctx.save();
+  spill();
+  ctx.clip();
+  ctx.fillStyle = inner;
+  ctx.beginPath();
+  ctx.ellipse(18, 8.4, 12, 3.2, -0.06, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = active ? 'rgba(11, 70, 60, 0.35)' : 'rgba(160, 96, 0, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(30, 15, 13, 3.2, 0.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  spill();
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
   if (active) {
-    ctx.fillStyle = '#0b463c';
-    ctx.beginPath();
-    ctx.ellipse(24, 11, 22, 6.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#1f9e83';
-    ctx.beginPath();
-    ctx.ellipse(24, 11, 18.5, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Bubbles and a wet glint.
     ctx.fillStyle = '#8ff7dd';
-    ctx.fillRect(11, 8.5, 7, 1.8);
-    ctx.fillRect(29, 12, 4, 1.4);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.beginPath();
-    ctx.arc(18, 11.5, 1.5, 0, Math.PI * 2);
+    circle(ctx, 13, 9.2, 1.8);
     ctx.fill();
-    ctx.beginPath();
-    ctx.arc(33, 10, 1.2, 0, Math.PI * 2);
+    circle(ctx, 35, 11, 1.5);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.fillRect(15, 8, 5, 1.2);
+    ctx.fillStyle = '#0b463c';
+    circle(ctx, 24, 12.2, 1.4);
+    ctx.fill();
+    circle(ctx, 30, 9.8, 1.1);
+    ctx.fill();
+    // Drip beads at the edge.
+    ctx.fillStyle = '#1f9e83';
+    circle(ctx, 7, 14.6, 1.5);
+    ctx.fill();
+    circle(ctx, 42, 13.6, 1.3);
     ctx.fill();
   } else {
-    // High-contrast amber ellipse with a dark "!" so the 0.3 s telegraph
-    // reads even next to a bright seasonal background and under the blob.
-    ctx.fillStyle = 'rgba(255, 214, 102, 0.82)';
-    ctx.beginPath();
-    ctx.ellipse(24, 11, 22, 6.2, 0, 0, Math.PI * 2);
+    // Bold "!" with a pale edge so the 0.3 s warning reads on any ground.
+    ctx.fillStyle = '#ffe89a';
+    rounded(ctx, 22.2, 5.4, 3.6, 7, 1.5);
     ctx.fill();
-    ctx.strokeStyle = '#4a3008';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(24, 11, 21.5, 6, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#ffe89a';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.ellipse(24, 11, 21.5, 6, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = '#4a3008';
-    ctx.fillRect(23, 6.5, 2, 5);
-    ctx.beginPath();
-    ctx.arc(24, 14, 1.2, 0, Math.PI * 2);
+    circle(ctx, 24, 14.1, 2.1);
+    ctx.fill();
+    ctx.fillStyle = '#3d2805';
+    rounded(ctx, 22.8, 6.2, 2.4, 5.6, 1.1);
+    ctx.fill();
+    circle(ctx, 24, 14.1, 1.4);
     ctx.fill();
   }
 }

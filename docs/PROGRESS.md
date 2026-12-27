@@ -12,6 +12,23 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-27 - Boss arena follow-up: 12 HP, dynamic drops, chase/jump AI, faster weather
+
+- **Changed**
+  - Reworked 2-1 The Error into a longer, movement-focused arena fight: boss HP is 12 with an 11-step weather phase cycle (utumn, winter, spring, rainy, summer, autumn, winter, spring, rainy, summer, mixed), so the arena runs two full season loops and ends with a mixed 1 HP finale. Boss AI now chases the player, jumps onto/off reachable static platforms, rides moving platforms, and stops voluntary chase/jumps while stunned (src/entities/enemies/Boss.ts, src/config/boss.ts).
+  - Added boss-only weather pressure via BOSS_TUNING.weatherHaste (drainMul/freezeMul 2, summer/winter start closer to danger) applied through SeasonSystem's optional meterHaste parameter and pure helpers in src/utils/seasonMeters.ts; ordinary season levels keep src/config/seasons.ts unchanged.
+  - Added src/systems/BossDrops.ts and src/utils/bossArena.ts: the arena starts with no pre-placed bottles/coffee/power-ups. Summer guarantees a reachable water bottle, winter guarantees a reachable coffee (early enough before the faster meters hurt), stale seasonal drops are removed on phase change, and general power-ups (pepper, doublejump, shield, magnet, health) drop randomly at reachable floor/static-platform spots away from the NPC/goal and moving-platform sweeps. Drop spawning is capped and cleans up on defeat/scene shutdown.
+  - Edited src/levels/world2/2-1 The Error.json: removed pre-placed pickups, added a vertical lift and a horizontal shuttle (platform.moving), and kept existing coin save keys stable with explicit coin id fields (2-1:coin:8–2-1:coin:19). src/content/index.ts coin registration now honors an explicit id.
+  - Improved visuals: Memory Leak puddles now use a chunky ink-outlined spill silhouette with a clear amber ! warning and glossy active pool (src/core/textures.ts), and Race Condition uses a larger higher-contrast flyer with a stronger afterimage (src/core/textures.ts, src/config/enemies.ts, src/entities/enemies/RaceCondition.ts).
+  - Fixed timing/physics integration bugs found during verification: BossDrops/Boss initialize timers on the first real update tick (scene time is 0 during create()); PowerUp re-syncs body prev/prevFrame after resize+group-add to avoid a first-frame spawn nudge; GameScene.carryRiders() syncs moving-platform bodies, carries riders across low-FPS platform jumps, and keeps contact flags in sync for boss/player riding.
+  - Fixed HUD boss bar initialization race by pulling live boss HP when HUD builds/rebuilds for a boss level (src/scenes/HudScene.ts).
+  - Updated tests: 	ests/unit/bossBackdrop.test.ts for 12 HP/two-cycle phases, new 	ests/unit/bossArena.test.ts and 	ests/unit/bossWeatherHaste.test.ts, and E2E updates/additions in 	ests/e2e/all-levels.spec.ts, 	ests/e2e/boss-backdrop.spec.ts, 	ests/e2e/regressions.spec.ts, and 	ests/e2e/boss-arena.spec.ts (drop scheduling/reachability/cleanup, chase/stun/jump, moving-platform ride). Hardened boss E2E helpers for the chasing boss and low-FPS headless timing.
+- **Files**: src/config/boss.ts, src/config/enemies.ts, src/content/index.ts, src/core/textures.ts, src/entities/PowerUp.ts, src/entities/enemies/Boss.ts, src/entities/enemies/RaceCondition.ts, src/levels/world2/2-1 The Error.json, src/scenes/GameScene.ts, src/scenes/HudScene.ts, src/systems/SeasonSystem.ts, src/systems/BossDrops.ts, src/utils/bossArena.ts, src/utils/seasonMeters.ts, 	ests/e2e/all-levels.spec.ts, 	ests/e2e/boss-backdrop.spec.ts, 	ests/e2e/regressions.spec.ts, 	ests/e2e/boss-arena.spec.ts, 	ests/unit/bossBackdrop.test.ts, 	ests/unit/bossArena.test.ts, 	ests/unit/bossWeatherHaste.test.ts, README.md, docs/LEVEL_FORMAT.md, docs/TUNING.md, docs/PROGRESS.md
+- **Verified**: 
+pm run typecheck; 
+pm test (16 files, 87 tests); 
+pm run validate (6 levels, 0 warnings); 
+pm run build; Playwright with --workers=1: 	ests/e2e/boss-backdrop.spec.ts 4/4, 	ests/e2e/regressions.spec.ts 4/4, 	ests/e2e/all-levels.spec.ts 3/3, 	ests/e2e/boss-arena.spec.ts 3/3, 	ests/e2e/smoke.spec.ts 2/2 (16 passed). Visual smoke: started 2-1 locally with Playwright/Chromium and captured a boss-arena screenshot (skipHint, Game active) to confirm the arena boots/renders after the rework. Not pushed; branch eat/major-upgrade.
 ### 2026-12-27 - Major upgrade Phase 2: three new enemies and seasonal platforms
 
 - **Changed**

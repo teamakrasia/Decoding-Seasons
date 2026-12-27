@@ -394,6 +394,18 @@ export class HudScene extends Phaser.Scene {
     this.setSeasonLabel(this.season);
     this.setMeter(this.season, this.meter.kind, this.meter.label, this.meter.value);
     this.setPowerUps(this.powerUps);
+
+    // If the boss HP event fired before this HUD subscribed or a resize rebuild
+    // cleared the text, pull the live boss state so the bar is never empty.
+    if (this.isBoss && !this.boss) {
+      const gameScene = this.scene.get(SCENES.GAME) as Phaser.Scene & {
+        boss?: { hp: number; maxHp: number; active: boolean };
+      };
+      const b = gameScene.boss;
+      if (b && b.active) {
+        this.boss = { hp: b.hp, max: b.maxHp, name: BOSS_TUNING.name };
+      }
+    }
     if (this.boss) this.setBossHp(this.boss.hp, this.boss.max, this.boss.name);
   }
 

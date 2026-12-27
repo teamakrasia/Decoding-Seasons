@@ -7,6 +7,11 @@ import { TEX } from '@/core/textures';
 import { screenView } from '@/core/viewport';
 import type { ActivePowerUp, Season, WeatherState } from '@/types';
 import type { GameScene } from '@/scenes/GameScene';
+import {
+  seasonMeterRate,
+  seasonMeterStart,
+  type SeasonMeterHaste,
+} from '@/utils/seasonMeters';
 
 type MeterKind = 'none' | 'water' | 'freeze';
 type GustState = 'idle' | 'warning' | 'gust';
@@ -23,6 +28,8 @@ const METER_WARN_INTERVAL_MS = 3200;
  * frame. The boss can call `set()` to flip the weather live. All numbers are in
  * `config/seasons.ts`.
  */
+export type { SeasonMeterHaste };
+
 export class SeasonSystem {
   season: Season;
   /** True while the boss's all-seasons finale is running. */
@@ -51,6 +58,7 @@ export class SeasonSystem {
   constructor(
     private scene: GameScene,
     season: Season = 'spring',
+    private meterHaste?: SeasonMeterHaste,
   ) {
     this.season = season;
     this.applySeason(season);
@@ -155,9 +163,9 @@ export class SeasonSystem {
     this.meterDanger = false;
 
     if (season === 'summer') {
-      this.water = Math.max(this.water, 0.6);
+      this.water = seasonMeterStart('summer', this.water, this.meterHaste);
     } else if (season === 'winter') {
-      this.freeze = Math.min(this.freeze, 0.4);
+      this.freeze = seasonMeterStart('winter', this.freeze, this.meterHaste);
     } else if (season === 'autumn') {
       this.gustAt = this.scene.time.now + 1500;
     }
@@ -250,7 +258,8 @@ export class SeasonSystem {
     }
 
     if (this.season === 'summer') {
-      this.water = Math.max(0, this.water - SEASON_TUNING.summer.drainPerSec * dt);
+      const drain = seasonMeterRate('summer', this.meterHaste);
+      this.water = Math.max(0, this.water - drain * dt);
       if (this.water <= 0) {
         this.failed = true;
         this.water = SEASON_TUNING.summer.loseReset;
@@ -261,7 +270,8 @@ export class SeasonSystem {
         this.meterDanger = false;
         return;
       }
-      this.freeze = Math.min(1, this.freeze + SEASON_TUNING.winter.freezePerSec * dt);
+      const freeze = seasonMeterRate('winter', this.meterHaste);
+      this.freeze = Math.min(1, this.freeze + freeze * dt);
       if (this.freeze >= 1) {
         this.failed = true;
         this.freeze = SEASON_TUNING.winter.loseReset;

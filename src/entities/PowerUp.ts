@@ -46,8 +46,13 @@ export class PowerUp extends Phaser.Physics.Arcade.Image {
     const radius = 12 / scale;
     const offset = this.width / 2 - radius;
     this.body.setCircle(radius, offset, offset);
-    this.body.updateFromGameObject();
     scene.groups.powerups.add(this);
+    // Re-syncing after scaling and resizing changes the body's top-left. Phaser
+    // still holds the pre-resize prevFrame, which would make its first
+    // postUpdate nudge the sprite down/right by the size difference.
+    this.body.updateFromGameObject();
+    this.body.prev.copy(this.body.position);
+    this.body.prevFrame.copy(this.body.position);
 
     const ring = scene.add
       .circle(x, y, 19, POWERUP_COLOR[kind] ?? 0xffffff, 0.12)

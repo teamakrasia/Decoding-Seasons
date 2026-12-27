@@ -212,7 +212,7 @@ test('unlock all shows all cards, and World 2 is boss-only', async ({ page }) =>
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('the boss takes six stunned stomps and unlocks hardcore', async ({ page }) => {
+test('the boss takes twelve stunned stomps and unlocks hardcore', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page);
   await startLevel(page, '2-1');
@@ -220,7 +220,7 @@ test('the boss takes six stunned stomps and unlocks hardcore', async ({ page }) 
   await page.evaluate(() => {
     const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 12; i++) {
       scene.boss.mode = 'stunned';
       scene.boss.tryStomp();
     }
@@ -242,10 +242,18 @@ test('the boss takes six stunned stomps and unlocks hardcore', async ({ page }) 
     return {
       hp: scene.boss?.hp ?? null,
       goalEnabled: Boolean(scene.level.goal?.body?.enable),
+      dropsLeft: scene.bossDrops?.activeDrops?.length ?? 0,
+      drinkDrops: scene.groups.coins
+        .getChildren()
+        .filter((coin: any) => Boolean(coin.drink)).length,
+      powerups: scene.groups.powerups.getChildren().length,
     };
   });
   expect(afterBoss.hp === 0 || afterBoss.hp === null).toBe(true);
   expect(afterBoss.goalEnabled).toBe(true);
+  expect(afterBoss.dropsLeft).toBe(0);
+  expect(afterBoss.drinkDrops).toBe(0);
+  expect(afterBoss.powerups).toBe(0);
 
   await page.evaluate(() => {
     const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;

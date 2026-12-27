@@ -65,7 +65,7 @@ async function startLevel(page: Page, levelId: string, opts?: { skipHint?: boole
   if (!opts?.skipHint) await dismissHintIfPresent(page);
 }
 
-test('boss HUD leaves room for toast and boss powerups/row-9 coins are collectable', async ({ page }) => {
+test('boss HUD fits 12 HP, arena starts empty with moving platforms, and row-9 coins are collectable', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
   await startLevel(page, '2-1', { skipHint: true });
@@ -74,59 +74,51 @@ test('boss HUD leaves room for toast and boss powerups/row-9 coins are collectab
     const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
     const hud = game.scene.getScene('Hud');
-    const powerups = scene.groups.powerups.getChildren().map((p: any) => ({
-      kind: p.kind,
-      x: p.x,
-      y: p.y,
-      r: p.body.radius,
-      cx: p.body.center.x,
-      cy: p.body.center.y,
-    }));
+    const objects = scene.levelDef.objects ?? [];
     const row9Coins = scene.groups.coins
       .getChildren()
       .filter((c: any) => c.y < 300)
       .map((c: any) => ({ id: c.id, x: c.x, y: c.y }));
     return {
       isBossHud: hud.isBoss,
+      bossText: hud.bossText.text,
       bossBottom: hud.bossBar.y + hud.bossBar.displayHeight / 2,
       toastY: hud.toastText.y,
       platform24_9: scene.level.kindAt(25, 9),
-      powerups,
+      movingPlatforms: scene.groups.platforms.getChildren().length,
+      preplacedPickups: objects.filter((o: any) =>
+        ['pickup.bottle', 'pickup.coffee', 'powerup'].includes(o.type),
+      ).length,
+      startPowerups: scene.groups.powerups.getChildren().length,
+      earlyNonSeasonalDrops:
+        scene.bossDrops?.activeDrops?.filter((d: any) => !d.seasonal).length ?? 0,
       row9Coins,
     };
   });
 
   expect(layout.isBossHud).toBe(true);
+  expect(layout.bossText).toBe(`THE ERROR  ${'█'.repeat(12)}`);
   expect(layout.toastY).toBeGreaterThan(layout.bossBottom + 10);
   expect(layout.platform24_9).toBe('oneway');
-  expect(layout.powerups).toHaveLength(3);
+  expect(layout.movingPlatforms).toBe(2);
+  expect(layout.preplacedPickups).toBe(0);
+  expect(layout.startPowerups).toBe(0);
+  expect(layout.earlyNonSeasonalDrops).toBe(0);
   expect(layout.row9Coins.some((c: any) => c.id === '2-1:coin:15')).toBe(true);
 
-  const pickup = await page.evaluate(() => {
+  await page.evaluate(() => {
     const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
-    scene.seasonSystem.water = 1;
-    const target = scene.groups.powerups.getChildren().find((p: any) => p.kind === 'pepper');
-    scene.player.body.reset(target.x, target.y);
-    scene.player.body.setVelocity(0, 0);
-    return { before: scene.groups.powerups.getChildren().length };
+    // Freeze dynamic drops and damage so this check is only about the coin.
+    scene.bossDrops?.stopAndClear();
+    scene.seasonSystem.setImmune(Number.MAX_SAFE_INTEGER);
+    scene.player.invincibleUntil = Number.MAX_SAFE_INTEGER;
+    scene.boss.nextShotAt = Number.MAX_SAFE_INTEGER;
   });
-  await page.waitForTimeout(300);
-  const afterPickup = await page.evaluate(() => {
-    const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
-    const scene = game.scene.getScene('Game');
-    return {
-      remaining: scene.groups.powerups.getChildren().length,
-      toast: game.scene.getScene('Hud').toastText.text,
-    };
-  });
-  expect(afterPickup.remaining).toBe(pickup.before - 1);
-  expect(afterPickup.toast).toContain('PEPPER');
 
   const coin = await page.evaluate(() => {
     const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
     const scene = game.scene.getScene('Game');
-    scene.seasonSystem.water = 1;
     const target = scene.groups.coins.getChildren().find((c: any) => c.id === '2-1:coin:15');
     scene.player.body.reset(target.x, target.y);
     scene.player.body.setVelocity(0, 0);
@@ -139,10 +131,12 @@ test('boss HUD leaves room for toast and boss powerups/row-9 coins are collectab
     return {
       remaining: scene.groups.coins.getChildren().length,
       exists: scene.groups.coins.getChildren().some((c: any) => c.id === id),
+      hudCoins: game.scene.getScene('Hud').coinsText.text,
     };
   }, coin.id);
   expect(afterCoin.remaining).toBe(coin.before - 1);
   expect(afterCoin.exists).toBe(false);
+  expect(afterCoin.hudCoins).toBe('1');
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
@@ -189,18 +183,19 @@ test('collected coins do not reappear after death and are not counted again', as
     const scene = game.scene.getScene('Game');
     const hud = game.scene.getScene('Hud');
     const ids = scene.groups.coins.getChildren().map((c: any) => c.id);
+    const staticIds = ids.filter((id: string) => id.startsWith('2-1:coin:'));
     return {
       hudCoins: hud.coinsText.text,
       lives: hud.livesText.text,
       hasCollected: ids.includes('2-1:coin:8'),
-      count: ids.length,
+      count: staticIds.length,
     };
   });
 
   expect(afterDeath.hudCoins).toBe('1');
   expect(afterDeath.lives).toBe('♥♥♡');
   expect(afterDeath.hasCollected).toBe(false);
-  expect(afterDeath.count).toBe(13);
+  expect(afterDeath.count).toBe(11);
   expect(errors, errors.join('\n')).toEqual([]);
 });
 

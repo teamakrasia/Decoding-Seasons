@@ -47,7 +47,7 @@ export const ENEMIES = {
     periodMs: 2000,
     /** How far behind the enemy the echo trails, ms. */
     afterimageMs: 250,
-    afterimageAlpha: 0.28,
+    afterimageAlpha: 0.4,
     /** Height of the sine centre above the spawn point (ground stand row), px. */
     hoverHeight: 84,
     body: { width: 24, height: 20, offsetX: 4, offsetY: 6 },

@@ -45,7 +45,7 @@ It is for players who want a short, readable platformer with some weird compiler
 
 - **Six levels across two worlds:** five seasonal stages and one boss arena.
 - **Seasonal hazards:** water loss, slippery ground, wind gusts, and freezing, each with its own counterplay.
-- **Boss fight:** The Error has six hit points, a stun window, projectiles, and weather phases that cycle all five seasons before a mixed-weather finale.
+- **Boss fight:** The Error has 12 hit points, a stun window, chases/jumps across moving platforms, throws projectiles, and cycles weather across two season loops before a mixed finale. The arena has no pre-placed supplies: summer/winter guarantee bottle/coffee drops, other power-ups drop randomly.
 - **Power-ups:** hotfix/pepper, double jump, shield, magnet, health, water bottles, and coffee.
 - **Enemy variety:** walkers, chasers, jumpers, shooters, Memory Leaks, Race Conditions, Null Pointers, and a boss.
 - **Procedural layouts:** non-boss levels are rebuilt from a seed at runtime; the boss arena stays fixed.
@@ -66,7 +66,7 @@ It is for players who want a short, readable platformer with some weird compiler
 | `1-3` | Rainy | Rainy | Slippery ground, spike sections, a shield, and Race Conditions. |
 | `1-4` | Autumn | Autumn | Wind gusts, shield, magnet, pepper, and Null Pointers. |
 | `1-5` | Winter | Winter | Freeze meter, coffee, double jump, and all three new enemies. |
-| `2-1` | The Error | Summer → Autumn → Winter → Spring → Rainy → Mixed | Boss arena. Six HP, seasonal weather flips, hidden exit. |
+| `2-1` | The Error | Summer → two season cycles → Mixed | Boss arena. 12 HP, faster harmful weather, moving platforms, dynamic drops, hidden exit. |
 
 World names come from `src/levels/worlds.ts`:
 
@@ -110,7 +110,7 @@ Every 25 coins grants one extra life outside hardcore.
 - **Memory Leak** (`enemy.leak`, from `1-2`): slow patrol blob that drops up to three puddles at a time. Each puddle warns for `0.3 s`, hurts for `2.5 s`, then disappears.
 - **Race Condition** (`enemy.race`, from `1-3`): sine-wave flyer with a harmless afterimage `0.25 s` behind. Only its solid body can hurt you or be stomped.
 - **Null Pointer** (`enemy.null`, from `1-4`): harmless outline for `2 s`, flickers for `0.4 s`, then turns solid for `1.5 s` and dashes once toward you, stopping at walls and ledges. Only the solid form hurts or can be stomped.
-- **The Error** (level `2-1`): six HP. It patrols and throws `null` / `NaN` projectiles, then stuns itself. A stomp only deals damage while it is stunned. The arena opens in summer, then each hit cycles the weather through autumn, winter, spring and rainy; at 1 HP all five seasons mix for the final phase, which fires faster and persists through the defeat sequence. Defeating it opens the hidden exit.
+- **The Error** (level `2-1`): 12 HP. It chases the player, jumps onto/off platforms, rides moving platforms, throws `null` / `NaN` projectiles, then stuns itself. A stomp only deals damage while it is stunned. The arena opens in summer, then each non-lethal hit cycles weather through two season loops (`autumn → winter → spring → rainy → summer`) before a final mixed phase at 1 HP. Boss-only summer/winter meters hit faster than ordinary levels. No pickups are pre-placed: water bottles drop during summer, coffee during winter, and other power-ups drop randomly at reachable arena spots. Defeating it opens the hidden exit.
 
 ### Progression and modes
 

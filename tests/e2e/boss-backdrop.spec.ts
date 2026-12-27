@@ -272,6 +272,11 @@ async function stompToPhase(page: Page, hpAfter: number, phase?: string): Promis
       scene.player.invincibleUntil = Number.MAX_SAFE_INTEGER;
       if (scene.boss?.active) {
         scene.boss.nextShotAt = Number.MAX_SAFE_INTEGER;
+        // Boss AI now chases; park it between scripted stomps so it cannot
+        // wander into the player and trigger an accidental extra stomp.
+        scene.boss.mode = 'stunned';
+        scene.boss.modeUntil = scene.time.now + 999999;
+        scene.boss.setVelocityX(0);
       }
       return { did, hp: scene.boss?.hp ?? 0 };
     },
@@ -314,13 +319,21 @@ test('boss arena cycles every season, enters mixed at 1 HP, then reveals the vic
   expect(summer.overlay).toBe(true);
   expect(summer.goalVisible).toBe(false);
   expect(summer.goalEnabled).toBe(false);
-  expect(summer.bossHp).toBe(6);
+  expect(summer.bossHp).toBe(12);
 
+  // Each of the first ten non-lethal hits flips through two full season cycles:
+  // autumn, winter, spring, rainy, summer, then the same five again.
   for (const { after, phase } of [
-    { after: 5, phase: 'autumn' },
-    { after: 4, phase: 'winter' },
-    { after: 3, phase: 'spring' },
-    { after: 2, phase: 'rainy' },
+    { after: 11, phase: 'autumn' },
+    { after: 10, phase: 'winter' },
+    { after: 9, phase: 'spring' },
+    { after: 8, phase: 'rainy' },
+    { after: 7, phase: 'summer' },
+    { after: 6, phase: 'autumn' },
+    { after: 5, phase: 'winter' },
+    { after: 4, phase: 'spring' },
+    { after: 3, phase: 'rainy' },
+    { after: 2, phase: 'summer' },
   ] as const) {
     await stompToPhase(page, after, phase);
     const arrived = await backdropState(page);
@@ -334,12 +347,12 @@ test('boss arena cycles every season, enters mixed at 1 HP, then reveals the vic
     expectBackdrop(settled, phase);
   }
 
-  // Fifth hit: at 1 HP all five seasons break loose. Mixed is a real playable
-  // final phase, not just a flash during the death animation.
+  // Eleventh hit: at 1 HP all five seasons break loose. Mixed is a real
+  // playable final phase, not just a flash during the death animation.
   await stompToPhase(page, 1, 'mixed');
   const mixedArrived = await backdropState(page);
   expectBackdrop(mixedArrived, 'mixed');
-  expect(mixedArrived.season).toBe('rainy');
+  expect(mixedArrived.season).toBe('summer');
   expect(mixedArrived.mixed).toBe(true);
   expect(mixedArrived.overlay).toBe(true);
   expect(mixedArrived.bossHp).toBe(1);

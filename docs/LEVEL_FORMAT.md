@@ -133,7 +133,7 @@ passed through untouched — that is how each type gets its own options.
 
 | Type              | Extra fields        | Behaviour                                            |
 | ----------------- | ------------------- | ---------------------------------------------------- |
-| `coin`            | —                   | Collectible worth 10 points. Bobs.                   |
+| `coin`            | `id` (optional)     | Collectible worth 10 points. Bobs. An explicit `id` keeps the save key stable when other objects are reordered. |
 | `goal`            | —                   | Level exit. **Every level needs exactly one.**       |
 | `enemy.walker`    | —                   | Patrols, turns at walls and ledges. Stomp to defeat. |
 | `enemy.leak`      | —                   | Slow blob; drops warning-first puddles. Stomp to defeat. |

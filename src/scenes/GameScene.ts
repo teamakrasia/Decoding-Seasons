@@ -42,6 +42,7 @@ import { gameState } from '@/systems/GameState';
 import { bindKeyOnce, input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
+import { BossDrops } from '@/systems/BossDrops';
 import { SeasonSystem } from '@/systems/SeasonSystem';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, PowerUpKind, RunResult } from '@/types';
@@ -86,6 +87,7 @@ export class GameScene extends Phaser.Scene {
   private dying = false;
   private tuning?: TuningPanel;
   private boss?: Boss;
+  private bossDrops?: BossDrops;
   private shieldCharges = 0;
   private shieldRing?: Phaser.GameObjects.Arc;
   private activePowerUps = new Map<PowerUpKind, number>();
@@ -119,6 +121,7 @@ export class GameScene extends Phaser.Scene {
     this.activePowerUps.clear();
     this.platformPrev.clear();
     this.bossBackdrop = undefined;
+    this.bossDrops = undefined;
     // Do not unconditionally reset per-level state here - callers
     // (LevelSelect, Result.startNext/retry, Title.startNewGame, Pause.restart)
     // already call startRun/startLevel. On death restart (scene.restart) we
@@ -183,7 +186,14 @@ export class GameScene extends Phaser.Scene {
       playMusic(this, musicKey, musicVolume);
     });
 
-    this.seasonSystem = new SeasonSystem(this, def.season ?? 'spring');
+    this.seasonSystem = new SeasonSystem(
+      this,
+      def.season ?? 'spring',
+      isBossLevel(def) ? BOSS_TUNING.weatherHaste : undefined,
+    );
+    if (this.boss) {
+      this.bossDrops = new BossDrops(this, this.boss, bossPhaseForSeason(def.season));
+    }
 
     this.setupCollisions();
 
@@ -229,6 +239,8 @@ export class GameScene extends Phaser.Scene {
       this.shieldRing?.destroy();
       this.ambience?.destroy();
       this.ambience = undefined;
+      this.bossDrops?.stopAndClear();
+      this.bossDrops = undefined;
       this.bossBackdrop?.destroy();
       this.bossBackdrop = undefined;
     });
@@ -255,6 +267,7 @@ export class GameScene extends Phaser.Scene {
     this.player.update(time, delta);
     this.carryRiders();
     this.updatePowerUps(time);
+    this.bossDrops?.update(time);
 
     if (this.seasonSystem.consumeFailure()) this.handleSeasonFailure();
 
@@ -584,6 +597,7 @@ export class GameScene extends Phaser.Scene {
       this.bossBackdrop?.setPhase(phase);
       this.toast(`THE ERROR corrupted the weather: ${SEASON_LABEL[phase]}`);
     }
+    this.bossDrops?.onWeatherPhase(phase, this.time.now);
     playSfx(this, 'boss-phase');
     gameState.addScore(100);
   }
@@ -769,6 +783,7 @@ export class GameScene extends Phaser.Scene {
   /** Called by Boss after its death animation. Enables the hidden exit. */
   onBossDefeated(): void {
     if (this.finished) return;
+    this.bossDrops?.stopAndClear();
     const goal = this.level.goal as Goal | undefined;
     if (this.bossBackdrop) {
       // The victory art reveals a carved exit portal in the chamber. Keep the
@@ -831,7 +846,6 @@ export class GameScene extends Phaser.Scene {
    * by the difference.
    */
   private carryRiders(): void {
-    const body = this.player.body;
     const seen = new Set<MovingPlatform>();
 
     for (const child of this.groups.platforms.getChildren()) {
@@ -839,24 +853,60 @@ export class GameScene extends Phaser.Scene {
       const platformBody = platform.body;
       if (!platformBody || !platformBody.enable) continue;
 
+      // The tween moves the sprite; keep the kinematic body in sync before
+      // measuring who is standing on it.
+      platformBody.updateFromGameObject();
       seen.add(platform);
       const prev = this.platformPrev.get(platform);
       const dx = prev ? platform.x - prev.x : 0;
       const dy = prev ? platform.y - prev.y : 0;
+      const prevTop = prev
+        ? prev.y + (platformBody.top - platform.y)
+        : platformBody.top;
       this.platformPrev.set(platform, { x: platform.x, y: platform.y });
-      if (dx === 0 && dy === 0) continue;
+      if (!prev || (dx === 0 && dy === 0)) continue;
 
-      if (!body.blocked.down) continue;
-      if (Math.abs(body.bottom - platformBody.top) > 8) continue;
-      if (body.right <= platformBody.left || body.left >= platformBody.right) continue;
-
-      this.player.x += dx;
-      this.player.y += dy;
+      this.carryRider(this.player, platformBody, dx, prevTop);
+      if (this.boss?.active && this.boss.alive) {
+        this.carryRider(this.boss, platformBody, dx, prevTop);
+      }
     }
 
     for (const platform of this.platformPrev.keys()) {
       if (!seen.has(platform)) this.platformPrev.delete(platform);
     }
+  }
+
+  private carryRider(
+    actor: { body: Phaser.Physics.Arcade.Body; x: number; y: number },
+    platformBody: Phaser.Physics.Arcade.Body,
+    dx: number,
+    prevTop: number,
+  ): void {
+    const body = actor.body;
+    if (!body?.enable) return;
+    // A jump must be free to leave the platform.
+    if (body.velocity.y < -30) return;
+    if (body.right <= platformBody.left + 1 || body.left >= platformBody.right - 1) return;
+
+    const grounded = body.blocked.down || body.touching.down;
+    const onCurrent =
+      grounded && Math.abs(body.bottom - platformBody.top) <= 8;
+    // Also recognise someone who was seated last frame. At low frame rates a
+    // fast lift can move further than one physics step, so relying only on the
+    // post-step contact test would drop the rider through it.
+    const wasOnPrevious =
+      body.velocity.y >= -30 && Math.abs(body.bottom - prevTop) <= 8;
+    if (!onCurrent && !wasOnPrevious) return;
+
+    const footOffset = body.bottom - actor.y;
+    actor.x += dx;
+    actor.y = platformBody.top - footOffset;
+    body.updateFromGameObject();
+    // Keep contact flags in sync even when a low frame rate made the kinematic
+    // platform skip past the Arcade physics step.
+    body.blocked.down = true;
+    body.touching.down = true;
   }
 
   /* ------------------------------------------------------------ effects */

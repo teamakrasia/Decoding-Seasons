@@ -167,6 +167,7 @@ Some numbers are structural and live where they are used:
 | Camera follow lerp/deadzone | `GameScene.setupCamera` | Changing it mid-run is disorienting. |
 | Invulnerability blink rate  | `Player.update`         | Cosmetic.                            |
 | World size / tile size      | `GAME` and level JSON   | Layout, not feel.                    |
+| Boss arena rules            | `src/config/boss.ts`    | Boss-only balance (HP, chase/jump, weather haste, drops). Not global feel. |
 
 If you want those live too, add them to `TUNING` and `TUNING_META` — the panel
 picks up any key in `TUNING_META` automatically.

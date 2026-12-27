@@ -38,9 +38,12 @@ const SEASON_DRINKS = ['bottle', 'coffee'] as const;
 registerEntity('coin', (scene, spec) => {
   const coin = new Coin(scene, spec.x, spec.y);
   // Stable ID from level object index so collected coins stay collected
-  // across death restarts.
+  // across death restarts. An explicit `id` lets a level keep the same save
+  // key when unrelated objects are inserted or removed ahead of the coin.
   const index = typeof spec.index === 'number' ? spec.index : 0;
-  coin.id = `${scene.levelDef.id}:coin:${index}`;
+  const explicitId =
+    typeof spec.id === 'string' && spec.id.trim() !== '' ? spec.id.trim() : undefined;
+  coin.id = `${scene.levelDef.id}:coin:${explicitId ?? index}`;
   return coin;
 });
 
