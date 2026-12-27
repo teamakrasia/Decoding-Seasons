@@ -377,6 +377,11 @@ export class SeasonSystem {
       .setScale(size / 8)
       .setDepth(DEPTH.effects - 1);
 
+    // Petals and leaves are tilted ovals, so they do not read as floating dots.
+    if (color === 0xffb7d5 || color === 0xffb347) {
+      particle.setScale(size / 9, size / 18).setAngle(Phaser.Math.Between(-60, 60));
+    }
+
     this.scene.tweens.add({
       targets: particle,
       y: y + (speedY < 0 ? -90 : speedY * 1.6),

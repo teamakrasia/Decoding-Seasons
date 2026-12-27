@@ -12,6 +12,22 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-27 - Animated scenery
+
+- Existing art kept: bird wings now flap, trees, flowers and grass sway, and tree crowns gained small details.
+- Removed dot artefacts: flowers now have petals and leaves, and the glowing firefly orbs are gone.
+
+### 2026-12-27 - Stuck enemies, sprite sizes, old art, spring backdrop, graphics setting
+
+- **Fixed**: ground enemies no longer push each other or stack (`src/utils/crowd.ts` replaces the enemy-to-enemy collider); hero and bugs no longer float on the title screen; hero, keepers and enemies are drawn smaller (hitboxes unchanged).
+- **Art**: dialogue portraits, the collector, power-ups, level cards and the cream panel are drawn in code (`src/art/`). Sharper `-hd` copies for menu and dialogue sprites. Removed the PNGs they replace.
+- **Spring**: sky, sun, clouds, two hazy mountain ranges and foreground grass are drawn in code (`src/core/springSky.ts`); spring PNG backdrop removed.
+- **Settings**: "High graphics" (saved as `settings.graphics`; old saves load as High). Low turns off cast shadows, glow, bloom and tone mapping. Baked tile shading stays.
+- **Post-processing**: subtle bloom and ACES on the game camera, WebGL only (`src/core/postfx.ts`).
+- **Tests**: added `tests/unit/crowd.test.ts` and `tests/e2e/crowding.spec.ts`; `tests/unit/bossBackdrop.test.ts` now checks the drawn boss card instead of the removed PNG.
+- **Verified**: typecheck, 91 unit tests, validate, build, 21 of 23 Playwright tests (the 2 boss failures also failed before these changes).
+- **Not done**: summer, rainy, autumn, winter and boss backdrops are still PNG; Light2D normal maps and the roughness pipeline; frame rate not measured on real hardware.
+
 ### 2026-12-27 - Character art, fairer boss weather, story wiring
 
 - New code-drawn hero, keepers, enemies, boss and shots in `src/art/`.

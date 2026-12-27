@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { resolveTheme } from '@/config/theme';
 import { screenView, type ScreenView } from '@/core/viewport';
+import { save } from '@/systems/SaveManager';
 import type { Theme } from '@/types';
 
 /* Seeded value noise; `p` makes it repeat so tiles stay seamless. */
@@ -358,6 +359,53 @@ export function createObstacleSkins(scene: Phaser.Scene): void {
 const mix = (a: number, b: number, t: number): number =>
   [16, 8, 0].reduce((out, n) => out | (Math.round(((a >> n) & 255) * (1 - t) + ((b >> n) & 255) * t) << n), 0);
 
+/**
+ * Animates the scenery: anything added sways around its own origin (the foot of
+ * a tree or stem). One update listener drives them all and skips what is off
+ * screen. `run` is for other per-frame motion, such as wing beats.
+ */
+export function createSway(scene: Phaser.Scene, view: ScreenView) {
+  type Prop = Phaser.GameObjects.Graphics | Phaser.GameObjects.Image;
+  const props: Array<{ prop: Prop; angle: number; phase: number }> = [];
+  const tasks: Array<(t: number) => void> = [];
+  let t = 0;
+  const update = (_time: number, delta: number): void => {
+    t += Math.min(delta, 50) / 1000;
+    // Autumn and boss wind gusts push the whole scene over.
+    const gust = Math.sign((scene as { seasonSystem?: { windForce: number } }).seasonSystem?.windForce ?? 0);
+    const scrollX = scene.cameras.main.scrollX;
+    for (const { prop, angle, phase } of props) {
+      const x = prop.x - scrollX * prop.scrollFactorX;
+      prop.visible = x > view.x - 120 && x < view.x + view.width + 120;
+      if (!prop.visible) continue;
+      // A slow breeze travelling across the land, plus a quicker flutter.
+      const breeze = Math.sin(t * 1.6 - phase * 0.009) * 0.7 + Math.sin(t * 3.7 + phase) * 0.3;
+      prop.angle = (breeze + gust * 1.5) * angle;
+    }
+    for (const task of tasks) task(t);
+  };
+  return {
+    add(prop: Prop, angle: number, phase: number): void {
+      props.push({ prop, angle, phase });
+    },
+    run(task: (t: number) => void): void {
+      tasks.push(task);
+    },
+    /** `owner` is any backdrop object: destroying it stops the animation. */
+    start(owner: Phaser.GameObjects.GameObject): void {
+      const stop = (): void => {
+        scene.events.off(Phaser.Scenes.Events.UPDATE, update);
+        scene.events.off(Phaser.Scenes.Events.SHUTDOWN, stop);
+      };
+      scene.events.on(Phaser.Scenes.Events.UPDATE, update);
+      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
+      owner.once(Phaser.GameObjects.Events.DESTROY, stop);
+    },
+  };
+}
+
+type Sway = ReturnType<typeof createSway>;
+
 /** Alto-style depth: peaks, forests, cabins, mist, birds, glow. All behind tiles. */
 export function createScenery(
   scene: Phaser.Scene,
@@ -373,7 +421,8 @@ export function createScenery(
   const scroll = Math.max(0, widthPx - view.width);
   const bottom = view.y + view.height;
   const out: Phaser.GameObjects.GameObject[] = [];
-  const season = theme.backdrop?.texture.split('-').pop() ?? '';
+  const season = theme.drawn ?? theme.backdrop?.texture.split('-').pop() ?? '';
+  const sway = createSway(scene, view);
   const layer = (i: number, factor: number, base: number, amp: number, wave: number, trees: number) => {
     const depth = -49 + i * 2;
     const color = mix(theme.sky, mix(theme.hillNear, 0x14102a, i * 0.1), 0.35 + i * 0.16);
@@ -404,27 +453,33 @@ export function createScenery(
         const r = hash(x, i);
         if (noise(x / 130, i + 3) < 0.35) continue;
         const px = x + r * trees, y = ridge(px) + 5, h = (14 + r * 30) * (0.6 + i * 0.25);
-        g.fillStyle(color);
+        const tree = scene.add.graphics({ x: px, y }).setScrollFactor(factor, 0).setDepth(depth + 0.1);
+        tree.fillStyle(color);
         if (hash(i, x) < 0.75) {
           for (let t = 0; t < 3; t++)
-            g.fillTriangle(px - h * (0.34 - t * 0.07), y - h * t * 0.3, px, y - h * (0.6 + t * 0.3), px + h * (0.34 - t * 0.07), y - h * t * 0.3);
+            tree.fillTriangle(-h * (0.34 - t * 0.07), -h * t * 0.3, 0, -h * (0.6 + t * 0.3), h * (0.34 - t * 0.07), -h * t * 0.3);
         } else {
-          g.fillRect(px - 1, y - h * 0.6, 3, h * 0.6);
-          g.fillCircle(px, y - h * 0.75, h * 0.3).fillCircle(px - h * 0.18, y - h * 0.6, h * 0.22);
+          tree.fillRect(-1, -h * 0.6, 3, h * 0.6);
+          tree.fillCircle(0, -h * 0.75, h * 0.3).fillCircle(-h * 0.18, -h * 0.6, h * 0.22);
         }
+        sway.add(tree, 2.5, px);
+        out.push(tree);
       }
     // cabins with lit windows on the middle ridges
+    const cabins = scene.add.graphics().setScrollFactor(factor, 0).setDepth(depth + 0.2);
+    out.push(cabins);
     if (i === 2 || i === 3)
       for (let x = view.x + 200; x < end; x += 520) {
         const y = ridge(x) + 8, s = 12 + i * 4;
-        g.fillStyle(color).fillRect(x, y - s, s * 1.6, s).fillTriangle(x - 4, y - s, x + s * 0.8, y - s * 1.8, x + s * 1.6 + 4, y - s);
-        g.fillStyle(0xffd27a).fillRect(x + s * 0.3, y - s * 0.7, 4, 5).fillRect(x + s, y - s * 0.7, 4, 5);
+        cabins.fillStyle(color).fillRect(x, y - s, s * 1.6, s).fillTriangle(x - 4, y - s, x + s * 0.8, y - s * 1.8, x + s * 1.6 + 4, y - s);
+        cabins.fillStyle(0xffd27a).fillRect(x + s * 0.3, y - s * 0.7, 4, 5).fillRect(x + s, y - s * 0.7, 4, 5);
       }
-    decorate(g, season, i, surface, view.x - hash(i, 99) * 300, end, out);
+    decorate(g, season, i, surface, view.x - hash(i, 99) * 300, end, out, sway);
     // mist at the foot of each layer separates the depths
-    g.fillGradientStyle(theme.sky, theme.sky, theme.sky, theme.sky, 0, 0, 0.45, 0.45);
-    g.fillRect(view.x - 60, bottom - view.height * base, end - view.x + 60, view.height * base);
-    out.push(g);
+    const mist = scene.add.graphics().setScrollFactor(factor, 0).setDepth(depth + 0.6);
+    mist.fillGradientStyle(theme.sky, theme.sky, theme.sky, theme.sky, 0, 0, 0.45, 0.45);
+    mist.fillRect(view.x - 60, bottom - view.height * base, end - view.x + 60, view.height * base);
+    out.push(g, mist);
   };
   layer(0, 0.08, 0.4, 0.3, 260, 0);
   layer(1, 0.16, 0.34, 0.16, 210, 26);
@@ -439,23 +494,31 @@ export function createScenery(
     out.push(g);
     return g;
   };
-  if (theme.sun.visible) glow(view.x + view.width * 0.8, view.y + view.height * 0.16, 120, theme.sun.color, -50);
+  const high = save.settings.graphics === 'high';
+  if (high && theme.sun.visible) glow(view.x + view.width * 0.8, view.y + view.height * 0.16, 120, theme.sun.color, -50);
   const drift = (target: Phaser.GameObjects.Graphics, dx: number, dy: number, duration: number) => {
     scene.tweens.add({ targets: target, x: target.x + dx, y: target.y + dy, duration, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     target.once('destroy', () => scene.tweens.killTweensOf(target));
   };
-  for (let n = 0; n < 14; n++) {
-    const f = glow(view.x + hash(n, 1) * view.width, view.y + view.height * (0.5 + hash(n, 2) * 0.35), 7, 0xffe9a0, -40);
-    drift(f, 20 - hash(n, 3) * 40, -18, 2000 + hash(n, 4) * 2500);
-  }
+  // the same little V birds, now beating their wings (with a short glide now and then)
   for (let n = 0; n < 6; n++) {
     const b = scene.add.graphics({ x: view.x + view.width * (0.1 + hash(0, 6) * 0.6 + n * 0.05), y: view.y + view.height * (0.2 + hash(n, 5) * 0.1) });
-    b.setScrollFactor(0).setDepth(-42).lineStyle(2, 0x241c38, 0.8);
-    b.beginPath().moveTo(-5, -3).lineTo(0, 0).lineTo(5, -3).strokePath();
+    b.setScrollFactor(0).setDepth(-42);
+    const flap = (t: number): void => {
+      const gliding = (t * 0.25 + n * 0.31) % 1 > 0.8;
+      const beat = gliding ? -0.5 : Math.sin(t * (9 + (n % 3)) + n * 1.7);
+      const tip = beat * 4.5 - 0.5;
+      const elbow = beat * 1.5 - 2;
+      b.clear().lineStyle(2, 0x241c38, 0.8);
+      b.beginPath().moveTo(-6, tip).lineTo(-3, elbow).lineTo(0, 0).lineTo(3, elbow).lineTo(6, tip).strokePath();
+    };
+    flap(0);
+    sway.run(flap);
     drift(b, 180, 14, 14000 + n * 300);
     out.push(b);
   }
   out.push(...skyLife(scene, season, view));
+  sway.start(out[0]!);
   salt = 0;
   return out;
 }
@@ -466,6 +529,7 @@ export function attachShadows(
   targets: () => Phaser.GameObjects.GameObject[],
   solids: Phaser.Physics.Arcade.StaticGroup,
 ): void {
+  if (save.settings.graphics !== 'high') return;
   const g = scene.add.graphics().setDepth(4);
   const draw = () => {
     g.clear();
@@ -491,8 +555,13 @@ type G = Phaser.GameObjects.Graphics;
 type Ridge = (x: number) => number;
 
 /** Seasonal props standing on the middle ridges (layers 1-3). */
-function decorate(g: G, season: string, i: number, ridge: Ridge, from: number, end: number, out: Phaser.GameObjects.GameObject[]): void {
+function decorate(g: G, season: string, i: number, ridge: Ridge, from: number, end: number, out: Phaser.GameObjects.GameObject[], sway: Sway): void {
   if (i < 1 || i > 3) return;
+  const add = (x: number, y: number, depth: number) => {
+    const prop = g.scene.add.graphics({ x, y }).setScrollFactor(g.scrollFactorX, 0).setDepth(depth);
+    out.push(prop);
+    return prop;
+  };
   const s = 0.5 + i * 0.25;
   const dot = (color: number, x: number, y: number, r: number) => g.fillStyle(color).fillCircle(x, y, r);
 
@@ -502,9 +571,22 @@ function decorate(g: G, season: string, i: number, ridge: Ridge, from: number, e
   if (leaves)
     for (let x = from + i * 40; x < end; x += 150) {
       const y = ridge(x) + 6, h = (30 + hash(x, i) * 22) * s;
-      g.fillStyle(0x4a2f35).fillRect(x - 2, y - h, 5, h);
-      for (let k = 0; k < 7; k++)
-        dot(leaves[k % 3]!, x + (hash(x, k) - 0.5) * h, y - h - (hash(k, x) - 0.3) * h * 0.6, h * 0.25);
+      // trunk and branches stay planted; the crown sways on top of them
+      const trunk = add(x, y, g.depth + 0.3);
+      trunk.fillStyle(0x4a2f35).fillRect(-2, -h, 5, h);
+      trunk.lineStyle(2, 0x4a2f35).lineBetween(0, -h * 0.6, -h * 0.22, -h * 0.95).lineBetween(1, -h * 0.72, h * 0.24, -h * 1.02);
+      trunk.fillStyle(0x6b4750).fillRect(-1, -h * 0.85, 1, h * 0.7);
+      const crown = add(x, y, g.depth + 0.31);
+      for (let k = 0; k < 7; k++) {
+        const cx = (hash(x, k) - 0.5) * h, cy = -h - (hash(k, x) - 0.3) * h * 0.6;
+        const color = leaves[k % 3]!;
+        crown.fillStyle(color).fillCircle(cx, cy, h * 0.25);
+        crown.fillStyle(mix(color, 0xffffff, 0.3)).fillCircle(cx - h * 0.07, cy - h * 0.08, h * 0.09);
+        crown.fillStyle(mix(color, 0x4a2f35, 0.22));
+        for (let j = 0; j < 3; j++)
+          crown.fillRect(cx + (hash(k + j, x) - 0.5) * h * 0.3, cy + hash(x, k + j) * h * 0.14, 2, 2);
+      }
+      sway.add(crown, 2.2, x);
     }
 
   for (let x = from + 60; x < end; x += 34) {
@@ -512,11 +594,20 @@ function decorate(g: G, season: string, i: number, ridge: Ridge, from: number, e
     if (season === 'summer' && hash(x, 77) > 0.25) continue;
     if (season === 'spring' || season === 'summer') {
       const h = (8 + r * 8) * s;
-      g.lineStyle(2, 0x2f7d46).lineBetween(x, y, x, y - h);
-      if (season === 'summer' && r > 0.5) {
-        dot(0xffd23f, x, y - h, 5 * s);
-        dot(0x6b3f1d, x, y - h, 2 * s);
-      } else dot([0xff6fa5, 0xffffff, 0xffe066][Math.floor(r * 3)]!, x, y - h, 2.6 * s);
+      const stem = add(x, y, g.depth + 0.4);
+      stem.lineStyle(2, 0x2f7d46).lineBetween(0, 0, 0, -h);
+      stem.fillStyle(0x3f9455).fillEllipse(-3 * s, -h * 0.4, 6 * s, 3 * s).fillEllipse(3 * s, -h * 0.55, 6 * s, 3 * s);
+      const sunflower = season === 'summer' && r > 0.5;
+      const color = sunflower ? 0xffd23f : [0xff6fa5, 0xffffff, 0xffe066][Math.floor(r * 3)]!;
+      const size = (sunflower ? 3 : 2.1) * s;
+      const petals = sunflower ? 8 : 5;
+      stem.fillStyle(color);
+      for (let k = 0; k < petals; k++) {
+        const a = (k / petals) * Math.PI * 2;
+        stem.fillCircle(Math.cos(a) * size, -h + Math.sin(a) * size, size * 0.8);
+      }
+      stem.fillStyle(sunflower ? 0x6b3f1d : color === 0xffe066 ? 0xd9822b : 0xffd34d).fillCircle(0, -h, size * 0.75);
+      sway.add(stem, 9, x * 2.3);
     } else if (season === 'autumn' && r > 0.6) {
       g.fillStyle(0xf2761e).fillEllipse(x, y - 5 * s, 15 * s, 11 * s);
       g.fillStyle(0x3f6b2a).fillRect(x - 1, y - 13 * s, 3, 4 * s);
@@ -527,19 +618,22 @@ function decorate(g: G, season: string, i: number, ridge: Ridge, from: number, e
       g.fillStyle(0xf28c28).fillTriangle(x, y - 18 * s, x + 9 * s, y - 16 * s, x, y - 15 * s);
       g.fillStyle(0xd93a4a).fillRect(x - 5 * s, y - 13 * s, 10 * s, 3);
     } else if (season === 'rainy') {
-      g.lineStyle(2, 0x1f4d52);
-      for (let k = -1; k < 2; k++) g.lineBetween(x, y, x + k * 5, y - (10 + r * 14) * s);
+      const tuft = add(x, y, g.depth + 0.4);
+      tuft.lineStyle(2, 0x1f4d52);
+      for (let k = -1; k < 2; k++) tuft.lineBetween(0, 0, k * 5, -(10 + r * 14) * s);
+      sway.add(tuft, 11, x * 2.3);
       if (r > 0.9) g.fillStyle(0x8fd0ff, 0.5).fillEllipse(x, y + 3, 46 * s, 6);
     }
   }
 
   // one landmark per stretch: windmill (spring, rainy), lamp posts (rainy, winter)
+  const marks = add(0, 0, g.depth + 0.5);
   if (i === 2)
     for (let x = from + 420; x < end; x += 760) {
       const y = ridge(x) + 6;
       if (season === 'spring' || season === 'rainy') {
-        g.fillStyle(0x5a4a72).fillTriangle(x - 16, y, x, y - 80, x + 16, y);
-        const blades = g.scene.add.graphics({ x, y: y - 76 }).setScrollFactor(g.scrollFactorX, 0).setDepth(g.depth);
+        marks.fillStyle(0x5a4a72).fillTriangle(x - 16, y, x, y - 80, x + 16, y);
+        const blades = g.scene.add.graphics({ x, y: y - 76 }).setScrollFactor(g.scrollFactorX, 0).setDepth(g.depth + 0.7);
         blades.lineStyle(5, 0xf4ecd8);
         for (let k = 0; k < 4; k++) blades.lineBetween(0, 0, Math.cos(k * 1.57) * 38, Math.sin(k * 1.57) * 38);
         g.scene.tweens.add({ targets: blades, angle: 360, duration: season === 'rainy' ? 2500 : 6000, repeat: -1 });
@@ -548,10 +642,10 @@ function decorate(g: G, season: string, i: number, ridge: Ridge, from: number, e
       }
       if (season === 'rainy' || season === 'winter') {
         const foot = ridge(x + 92) + 10;
-        g.fillStyle(mix(0x221c36, 0xffffff, season === 'winter' ? 0.8 : 0.1)).fillEllipse(x + 92, foot, 26, 8);
-        g.fillStyle(0x221c36).fillRect(x + 90, y - 46, 4, foot - y + 46);
-        g.fillStyle(0xffd27a, 0.25).fillCircle(x + 92, y - 48, 18);
-        dot(0xffd27a, x + 92, y - 48, 5);
+        marks.fillStyle(mix(0x221c36, 0xffffff, season === 'winter' ? 0.8 : 0.1)).fillEllipse(x + 92, foot, 26, 8);
+        marks.fillStyle(0x221c36).fillRect(x + 90, y - 46, 4, foot - y + 46);
+        marks.fillStyle(0xffd27a, 0.25).fillCircle(x + 92, y - 48, 18);
+        marks.fillStyle(0xffd27a).fillCircle(x + 92, y - 48, 5);
       }
     }
 }
