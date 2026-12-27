@@ -71,8 +71,8 @@ export const WORLD1_BACKDROPS: Record<Exclude<Season, 'spring'>, BackdropArt> = 
   },
 };
 
-/** World 2 (`The Error`) level-select cover, drawn in `src/art/ui.ts` at boot. */
-export const BOSS_COVER_CARD = { texture: 'card-error' } as const;
+/** World 2 (`The Error`) level-select cover image. */
+export const BOSS_COVER_CARD = { texture: 'card-error-img', path: 'cards/the-error.png' } as const;
 
 /**
  * World 2 (`The Error`) level-select backdrop: the twilight menu art from the

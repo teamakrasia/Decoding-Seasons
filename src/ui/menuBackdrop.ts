@@ -1,7 +1,9 @@
 import { createMenuScenery } from '@/core/graphics';
+import { createBakedMenuScenery } from '@/core/bakedScenery';
 import Phaser from 'phaser';
 import { MENU, groundHeight, uiScale } from '@/ui/menuTheme';
 import { THEMES } from '@/config/theme';
+import { highGraphics } from '@/systems/quality';
 import type { Theme } from '@/types';
 
 interface DriftingCloud {
@@ -149,7 +151,11 @@ export class MenuBackdrop {
     } else {
       this.drawSky();
       this.drawSun();
-      createMenuScenery(scene, w, h);
+      if (highGraphics()) {
+        createMenuScenery(scene, w, h);
+      } else {
+        createBakedMenuScenery(scene, w, h);
+      }
       this.drawGround();
     }
     this.createClouds();
@@ -193,18 +199,19 @@ export class MenuBackdrop {
     const mid = Phaser.Display.Color.ValueToColor(this.palette.skyMid);
     const bottom = Phaser.Display.Color.ValueToColor(this.palette.skyBottom);
     const midStop = Math.floor(this.h * 0.58);
+    const step = highGraphics() ? 2 : 8;
 
-    for (let y = 0; y < midStop; y += 2) {
+    for (let y = 0; y < midStop; y += step) {
       const t = y / Math.max(1, midStop);
       const c = Phaser.Display.Color.Interpolate.ColorWithColor(top, mid, 100, Math.floor(t * 100));
       g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
-      g.fillRect(0, y, this.w, 2);
+      g.fillRect(0, y, this.w, step);
     }
-    for (let y = midStop; y < this.h; y += 2) {
+    for (let y = midStop; y < this.h; y += step) {
       const t = (y - midStop) / Math.max(1, this.h - midStop);
       const c = Phaser.Display.Color.Interpolate.ColorWithColor(mid, bottom, 100, Math.floor(t * 100));
       g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
-      g.fillRect(0, y, this.w, 2);
+      g.fillRect(0, y, this.w, step);
     }
   }
 
@@ -223,10 +230,12 @@ export class MenuBackdrop {
   }
 
   private createClouds(): void {
-    const count = Math.max(7, Math.floor(this.w / (210 * this.u)));
+    const high = highGraphics();
+    const count = high ? Math.max(7, Math.floor(this.w / (210 * this.u))) : 2;
     for (let i = 0; i < count; i++) {
       this.spawnCloud(true);
     }
+    if (!high) return;
     for (let i = 0; i < 3; i++) {
       this.spawnCloud(false);
     }

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { registerCharacterArt } from '@/art/register';
-import { WORLD1_BACKDROPS, WORLD2_MENU_BACKDROP } from '@/config/backdrops';
+import { WORLD1_BACKDROPS, WORLD2_MENU_BACKDROP, BOSS_COVER_CARD } from '@/config/backdrops';
 import { bossBackdropAssets } from '@/config/bossBackdrop';
 import { SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
@@ -63,6 +63,9 @@ export class PreloadScene extends Phaser.Scene {
     // drifting cloud layer composited over it.
     this.load.image(WORLD2_MENU_BACKDROP.texture, WORLD2_MENU_BACKDROP.path);
 
+    // World 2 (The Error) level card art.
+    this.load.image(BOSS_COVER_CARD.texture, BOSS_COVER_CARD.path);
+
     // Music (SFX are synthesized in code so no extra files are required).
     // Every track is preloaded once so scenes can cross-fade between them
     // without decoding mid-transition.
@@ -89,6 +92,11 @@ export class PreloadScene extends Phaser.Scene {
     // World 2 level-select backdrop is cover-fit painted art; keep it smooth.
     this.textures
       .get(WORLD2_MENU_BACKDROP.texture)
+      ?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+
+    // Boss/error level card is a painted image.
+    this.textures
+      .get(BOSS_COVER_CARD.texture)
       ?.setFilter(Phaser.Textures.FilterMode.LINEAR);
 
     // Animations are registered *after* preload, so a custom hero sheet is

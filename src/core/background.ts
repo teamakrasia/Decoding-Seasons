@@ -1,9 +1,11 @@
 import { createScenery } from '@/core/graphics';
+import { createBakedProceduralBackground } from '@/core/bakedScenery';
 import { createSpringForeground, createSpringSky } from '@/core/springSky';
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { screenView, type ScreenView } from '@/core/viewport';
 import type { BackdropSpec, Theme } from '@/types';
+import { highGraphics } from '@/systems/quality';
 
 /**
  * World 1's painted backdrops move at a quarter of the camera's speed, so the
@@ -73,6 +75,15 @@ export function createBackground(
   }
 
   const objects: Phaser.GameObjects.GameObject[] = [];
+
+  // Low graphics: bake the procedural sun / hills / clouds into static
+  // textures instead of live Graphics objects.
+  if (!highGraphics()) {
+    return [
+      ...createBakedProceduralBackground(scene, theme, widthPx, view),
+      ...createScenery(scene, theme, widthPx, view),
+    ];
+  }
 
   // Sun / moon, pinned to the camera.
   if (theme.sun.visible) {

@@ -1,10 +1,12 @@
 ﻿import { createMenuScenery } from '@/core/graphics';
+import { createBakedMenuScenery } from '@/core/bakedScenery';
 import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
 import { selectableLevels } from '@/levels/worlds';
 import { bindKeyOnce } from '@/systems/InputManager';
 import { gameState } from '@/systems/GameState';
 import { preparePlayPresentation } from '@/systems/MobileShell';
+import { highGraphics } from '@/systems/quality';
 import { isCompactViewport, isTouchFirst, prefersMobileLayout } from '@/systems/device';
 import { playCutscene } from '@/scenes/CutsceneScene';
 import { addHintBar } from '@/ui/CreamPanel';
@@ -101,7 +103,11 @@ export class TitleScene extends Phaser.Scene {
     this.drawSunGlow(w, h);
     this.createClouds(w, h);
     this.drawDistantLandscape(w, h);
-    createMenuScenery(this, w, h);
+    if (highGraphics()) {
+      createMenuScenery(this, w, h);
+    } else {
+      createBakedMenuScenery(this, w, h);
+    }
     this.drawGround(w, h);
     this.createPlatformsAndWalkers(w, h);
     this.createHero(w, h);
@@ -118,18 +124,19 @@ export class TitleScene extends Phaser.Scene {
     const mid = Phaser.Display.Color.ValueToColor('#c7f0d6');
     const bot = Phaser.Display.Color.ValueToColor('#fff2c7');
     const midStop = Math.floor(h * 0.6);
+    const step = highGraphics() ? 1 : 8;
 
-    for (let y = 0; y < midStop; y++) {
+    for (let y = 0; y < midStop; y += step) {
       const t = y / Math.max(1, midStop);
       const c = Phaser.Display.Color.Interpolate.ColorWithColor(top, mid, 100, Math.floor(t * 100));
       g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
-      g.fillRect(0, y, w, 1);
+      g.fillRect(0, y, w, step);
     }
-    for (let y = midStop; y < h; y++) {
+    for (let y = midStop; y < h; y += step) {
       const t = (y - midStop) / Math.max(1, h - midStop);
       const c = Phaser.Display.Color.Interpolate.ColorWithColor(mid, bot, 100, Math.floor(t * 100));
       g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
-      g.fillRect(0, y, w, 1);
+      g.fillRect(0, y, w, step);
     }
     g.setDepth(0);
   }
@@ -149,10 +156,12 @@ export class TitleScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
 
   private createClouds(w: number, h: number): void {
-    const count = Math.max(8, Math.floor(w / 160));
+    const high = highGraphics();
+    const count = high ? Math.max(8, Math.floor(w / 160)) : 3;
     for (let i = 0; i < count; i++) {
       this.spawnCloud(true, w, h);
     }
+    if (!high) return;
     for (let i = 0; i < 3; i++) {
       const c = this.spawnCloud(false, w, h);
       c.container.x = -c.width - Phaser.Math.Between(20, 260);
