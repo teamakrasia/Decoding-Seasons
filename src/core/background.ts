@@ -1,4 +1,5 @@
 import { createScenery } from '@/core/graphics';
+import { createSpringForeground, createSpringSky } from '@/core/springSky';
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { screenView, type ScreenView } from '@/core/viewport';
@@ -60,6 +61,14 @@ export function createBackground(
     return [
       ...createBackdrop(scene, theme.backdrop, widthPx, view),
       ...createScenery(scene, theme, widthPx, view),
+    ];
+  }
+
+  if (theme.drawn === 'spring') {
+    return [
+      ...createSpringSky(scene, theme, widthPx, view),
+      ...createScenery(scene, theme, widthPx, view),
+      ...createSpringForeground(scene, widthPx, view),
     ];
   }
 

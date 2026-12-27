@@ -51,6 +51,7 @@ export class Shooter extends Enemy {
     if (this.mobile) {
       if (this.body.blocked.left) this.dir = 1;
       if (this.body.blocked.right) this.dir = -1;
+      if (this.crowd === this.dir) this.dir = -this.dir;
 
       const level = scene.level;
       if (level) {
@@ -58,7 +59,7 @@ export class Shooter extends Enemy {
         if (!level.isSolidAt(aheadX, this.body.bottom + 4)) this.dir *= -1;
       }
 
-      this.setVelocityX(this.dir * this.speed);
+      this.setVelocityX(this.crowdedToward(this.dir) ? 0 : this.dir * this.speed);
       this.setFlipX(this.dir > 0);
     } else {
       this.setVelocityX(0);

@@ -121,6 +121,8 @@ export interface Theme {
   weather: WeatherSpec;
   /** Optional painted backdrop (world 1 seasons). */
   backdrop?: BackdropSpec;
+  /** Season whose backdrop is drawn entirely in code. */
+  drawn?: 'spring';
 }
 
 /** Payloads for the global event bus. Add your own events here. */

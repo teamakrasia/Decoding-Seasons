@@ -23,6 +23,7 @@ interface TrailSample {
  */
 export class RaceCondition extends Enemy {
   private dir = -1;
+  override readonly crowds = false;
   private phase = 0;
   private clockMs = 0;
   private nextCueMs = 0;

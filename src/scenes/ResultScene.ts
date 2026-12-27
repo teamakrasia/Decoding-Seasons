@@ -97,7 +97,7 @@ export class ResultScene extends Phaser.Scene {
     // themed drawn menu backdrop for levels without painted art.
     const resultLevel = getLevel(this.result.levelId);
     const theme = resolveTheme(resultLevel?.theme);
-    if (theme.backdrop && this.textures.exists(theme.backdrop.texture)) {
+    if (theme.drawn || (theme.backdrop && this.textures.exists(theme.backdrop.texture))) {
       this.paintedBackdrop = createBackground(this, theme, w);
     } else {
       this.backdrop = new MenuBackdrop(this, w, h, theme);
