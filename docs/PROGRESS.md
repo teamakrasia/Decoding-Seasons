@@ -12,22 +12,39 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-27 - Major upgrade Phase 1: double-length procedural levels
+
+- **Changed**
+  - Doubled World 1 generated level widths in `src/config/generation.ts`: 1-1 264 tiles (8-12 enemies, 20 coin clusters, 2 power-ups), 1-2 280 (10-14, 22, 4), 1-3 280 (10-14, 20, 4), 1-4 296 (12-16, 22, 4), 1-5 296 (12-16, 22, 4). World 2 profiles and the handcrafted 2-1 arena are unchanged.
+  - Added `SEASON_DRINK_SECONDS` (summer 8 s, winter 14 s) and `pickupMaxGapTiles()` derived from `TUNING.maxRun`, `SEASON_TUNING.speedMul`, and `GAME.TILE_SIZE` (60 tiles summer, 102 tiles winter).
+  - Rewrote `src/levels/generator.ts`: each level is four sections (`introduce`, `practise`, `combine`, `final`) separated by 6-tile flat rest areas; no feature type repeats more than twice in a row; every gap and spike strip has a one-way bridge and only reachable platform rows (12-13) are used; enemy pools for 1-1..1-5 are unchanged; rest areas and spawn/goal safe zones stay clear of enemies.
+  - Seasonal drinks are spaced across the whole level (start to goal) within the physics-derived max gap; power-ups are spread with at least one strictly before and after the map midpoint; enemies land inside the configured min-max range with rest areas excluded.
+  - Added `src/utils/levelReachability.ts` (`isGoalReachable`) modelling worst-case base movement (slippery ground, headwind) over ground, one-way bridges, and moving platforms.
+  - Added `tests/unit/generatedLevels.test.ts` (200 seeds × 5 levels) covering configured width/validity, power-up-free goal reachability, seasonal drink spacing/spread, power-up spread, enemy counts and safe-zone exclusion, section/rest-area structure, streak cap, and bridge/platform-reachability invariants. Existing `generator.test.ts` and `pickups.test.ts` remain green without changes.
+  - Updated `README.md` generator/testing/structure notes.
+- **Files**: `src/config/generation.ts`, `src/levels/generator.ts`, `src/utils/levelReachability.ts`, `tests/unit/generatedLevels.test.ts`, `README.md`, `docs/PROGRESS.md`
+- **Verified**: `npm run typecheck`; `npm test` (13 files, 71 tests); `npm run validate` (6 levels); `npm run build`; Playwright with `--workers=1`: `all-levels.spec.ts` 3/3, `cutscene.spec.ts` 3/3; `mobile.spec.ts` passed/failed intermittently at the timing-sensitive touch-jump sample (`afterJump.y = 466` / `onFloor` when the tap is processed late) and one boot timeout on `Title`; browser run against the dev server confirmed 1-1/1-2/1-5 runtime generation, widths 264/280/296, drink spacing (1-2: [39,80,122,162,199,239], 1-5: [71,146,219]), jump/walk controls, no runtime errors, and screenshots reviewed. Full parallel `npm run test:e2e` not re-run (known `Title` boot flake); not pushed; branch `feat/major-upgrade`.
+
 ### 2026-12-27 - Scene 5, the drop
+
 - **Changed**: `drop` plays after the 1-5 chat; new `crack` effect (ice splits under Patch) and `fall` effect (Patch falls past red code).
 - **Files**: `src/content/cutscenes.ts`, `src/scenes/CutsceneScene.ts`, `tests/unit/cutscenes.test.ts`, `tests/e2e/cutscene.spec.ts`
 - **Verified**: typecheck, unit tests, cutscene and smoke e2e specs.
 
 ### 2026-12-26 - Scene 4, the echo
+
 - **Changed**: `echo` plays after the 1-4 chat; new `shadow` and `vanish` effects draw a window-shaped silhouette.
 - **Files**: `src/content/cutscenes.ts`, `src/scenes/CutsceneScene.ts`, `tests/unit/cutscenes.test.ts`
 - **Verified**: typecheck, unit tests, cutscene and smoke e2e specs.
 
 ### 2026-12-26 - Scene 3, first contact
+
 - **Changed**: `first-contact` plays after the 1-2 chat; `overlayCutscene` accepts a queue; new `tear` effect; slower typing for `???`.
 - **Files**: `src/content/cutscenes.ts`, `src/scenes/CutsceneScene.ts`, `src/scenes/ResultScene.ts`, `tests/unit/cutscenes.test.ts`, `tests/e2e/cutscene.spec.ts`
 - **Verified**: typecheck, unit tests, cutscene and smoke e2e specs.
 
 ### 2026-12-25 - Per-context music (Strudel) + SFX integration
+
 - **Changed**
   - Added code-generated music pipeline (Option A): 10 Strudel `.strudel.js` sources in `audio-production/strudel/` rendered offline by `scripts/render-music.mjs` (headless Chromium `renderPatternAudio` -> WAV -> lookahead peak limiter/master to ~ -14 LUFS -> MP3 via `@breezystack/lamejs`) into `public/audio/`.
   - New tracks: `menu.mp3`, `level-spring/summer/rainy/autumn/winter.mp3`, `boss.mp3` (replaces original; original recoverable via git), `result-clear.mp3`, `result-gameover.mp3`, `cutscene.mp3`; legacy `level.mp3` kept as fallback.
@@ -39,6 +56,7 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 - **Verified**: `npm run audio:verify` (10/10 OK; decoded peaks -0.16 to -2.29 dBFS, ~ -14 LUFS, 0.0% silence); `npm run typecheck`; `npm test` (63 passing, incl. 8 music-map tests); `npm run build`; Playwright smoke/cutscene/fullscreen/mobile/boss-backdrop/regressions/all-levels specs (one mobile jump-floor assertion and one all-levels boot timeout seen during batched runs were flaky/unrelated; both passed on isolated rerun/all-levels rerun). Browser verification via agent-browser + `window.__DECODING_SEASONS__` confirmed menu/spring/cutscene/result-clear/result-gameover/boss track selection and no overlapping playing sounds. Audio was not listened to (programmatic verification only).
 
 ### 2026-12-25 — Cutscenes, portrait fix, New Game replay, agent docs
+
 - **Changed**
   - Added the cutscene system: story script (`src/content/cutscenes.ts`), `CutsceneScene` (portrait dialogue, typewriter, skip, shake/flicker effects), intro on New Game, and once-per-save seasonal chats overlaid on the Result screen (`save.seenScenes`).
   - Fixed Patch's cutscene portrait by using the real hero texture key `player-hero` instead of `demo-hero` (which no longer exists and left a blank portrait box).
@@ -49,26 +67,33 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 - **Verified**: `npm run typecheck`; `npm test` (55 passing); Playwright cutscene/mobile/smoke specs with `--workers=1`; browser check of Patch's portrait during a cutscene.
 
 ### 2026-12-25 — Restore single boss level and fix game name (`17b10af`)
+
 - Renamed the project/game from `decodify` to `decoding-seasons` (save key `decodify.save.v1` → `decoding-seasons.save.v1`, tuning key, window global `__DECODIFY__` → `__DECODING_SEASONS__`, docs/PWA metadata).
 - Restored World 2 to a single boss level (`2-1 The Error`), removing the extra World 2 level files and references.
 - Updated README/docs to match.
 
 ### 2026-12-23 — Boss fight and World 2 level-select updates (`c15a2ad`, `bc03da8`)
+
 - Updated boss fight behavior and added level-selection support for World 2.
 
 ### 2026-12-21 — World 1 backdrop polish (`11797ce`, `23e8844`)
+
 - Layered World 1 backdrops and reused them on result screens; improved backgrounds for World 1 levels.
 
 ### 2026-12-16 — Input, hero sprite, and mobile fixes (`ff696a2`, `04deccb`, `32651c2`, `fdb0cd7`)
+
 - Fixed gameplay input and collectible regressions; updated the hero sprite; prevented the fullscreen button from stealing Space focus; added phone support.
 
 ### 2026-12-13 — UI polish (`5062ba6`)
+
 - Major and minor UI fixes and visual updates.
 
 ### 2026-12-08 — Audio, pause menu, hints, and boss phases (`8714bc8`, `95aaaa2`, `6d505f9`)
+
 - Added stage/boss music and browser-synthesized SFX.
 - Added the Figma-based pause menu and structured level hint cards.
 - Fixed boss fight phases, autumn wind, and season meters.
 
 ### Earlier
+
 - Built the six-level structure, seasonal hazards, power-ups, procedural generation, data-driven level/entity system, menus, save/progression, hardcore mode, and tests. See `git log` and `README.md` for details.

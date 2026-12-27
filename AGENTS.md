@@ -45,7 +45,7 @@ Notes:
 | Config | `src/config/` | `game.ts` (dimensions, `SCENES`, save keys), `physics.ts` (`TUNING`), `seasons.ts`, `theme.ts`, `hardcore.ts`, `powerups.ts`, `boss.ts`, `generation.ts`, `backdrops.ts` |
 | UI | `src/ui/` | Cream panels, `MenuButton`, toggles, touch controls, tuning panel, compact/mobile layout |
 | Core | `src/core/` | Textures (`TEX`), audio, animations, event bus, registry, backgrounds, viewport |
-| Utils | `src/utils/` | Math helpers and level validation |
+| Utils | `src/utils/` | Math helpers, level validation, and `levelReachability` (passability checks) |
 
 Data flow basics:
 - Levels are JSON specs; entities are created via `registerEntity('type', factory)` in `src/content/index.ts`. Unknown types warn and are skipped rather than crashing.

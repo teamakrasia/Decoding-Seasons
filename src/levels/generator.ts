@@ -1,4 +1,4 @@
-﻿import { generationFor } from '@/config/generation';
+﻿import { generationFor, pickupMaxGapTiles, SEASON_DRINK_SECONDS } from '@/config/generation';
 import type { LevelDef, PowerUpKind, Season, SpawnSpec } from '@/types';
 
 type Rng = () => number;
@@ -16,12 +16,64 @@ function mulberry32(seed: number): Rng {
 function int(rng: Rng, min: number, max: number): number {
   return Math.floor(rng() * (max - min + 1)) + min;
 }
-function pick<T>(rng: Rng, items: T[]): T { return items[Math.floor(rng() * items.length)]; }
-function chance(rng: Rng, p: number): boolean { return rng() < p; }
+function pick<T>(rng: Rng, items: T[]): T {
+  return items[Math.floor(rng() * items.length)];
+}
+
+/* ------------------------------------------------------------ layout rules */
+
+/** Solid ground fills the bottom two rows; its walkable top is row 15. */
+const FLOOR_TOP_ROW = 15;
+const FLOOR_BOTTOM_ROW = 16;
+/** Empty tile the player (and pickups/coins) occupy while standing on ground. */
+const GROUND_STAND_ROW = 14;
+/** One-way bridge height used over every gap and spike strip (rise = 90px). */
+const BRIDGE_ROW = 12;
+const SPAWN_X = 2;
+/** Columns 0..SPAWN_SAFE_END are the spawn safe zone. */
+const SPAWN_SAFE_END = 12;
+/** The last GOAL_SAFE_LEN columns are the goal safe zone. */
+const GOAL_SAFE_LEN = 14;
+const GOAL_X_OFFSET = 4;
+/** First / exclusive end columns available for section content. */
+const PLAY_START = 14;
+const PLAY_END_OFFSET = 16;
+/** Flat rest tiles between the four sections. */
+const REST_TILES = 6;
+const SECTION_COUNT = 4;
+
+export type SectionKind = 'introduce' | 'practise' | 'combine' | 'final';
+export type FeatureKind = 'gap' | 'platform' | 'spikes' | 'spring' | 'moving';
+
+export interface LevelSection {
+  kind: SectionKind;
+  start: number;
+  end: number;
+  features: FeatureKind[];
+}
+
+export interface LevelRestArea {
+  start: number;
+  end: number;
+}
+
+/** Extra build metadata, used by the generator unit tests. */
+export interface GeneratedLevelMeta {
+  sections: LevelSection[];
+  restAreas: LevelRestArea[];
+}
 
 interface BuildCtx {
-  rng: Rng; width: number; height: number; season: Season; levelId: string;
-  grid: string[][]; objects: SpawnSpec[]; maxGap: number;
+  rng: Rng;
+  width: number;
+  height: number;
+  season: Season;
+  levelId: string;
+  grid: string[][];
+  objects: SpawnSpec[];
+  maxGap: number;
+  /** Feature kinds placed so far, newest last (max run of two). */
+  recentFeatures: FeatureKind[];
 }
 
 function setTile(ctx: BuildCtx, x: number, y: number, ch: string): void {
@@ -35,150 +87,535 @@ function getTile(ctx: BuildCtx, x: number, y: number): string {
 function fillSolid(ctx: BuildCtx, x0: number, x1: number, y0: number, y1: number): void {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) setTile(ctx, x, y, '#');
 }
-function fillGround(ctx: BuildCtx, x0: number, x1: number): void { fillSolid(ctx, x0, x1, 15, 16); }
-function clearColumn(ctx: BuildCtx, x: number): void { for (let y = 0; y < ctx.height; y++) setTile(ctx, x, y, '.'); }
-function placePlatform(ctx: BuildCtx, x0: number, x1: number, y: number): void {
-  for (let x = x0; x <= x1; x++) if (getTile(ctx, x, y) === '.') setTile(ctx, x, y, '=');
+function fillGround(ctx: BuildCtx, x0: number, x1: number): void {
+  fillSolid(ctx, x0, x1, FLOOR_TOP_ROW, FLOOR_BOTTOM_ROW);
 }
-function solidAt(ctx: BuildCtx, x: number, y: number): boolean { return getTile(ctx, x, y) === '#'; }
-function hasFloor(ctx: BuildCtx, x: number): boolean { return solidAt(ctx, x, 15); }
+function clearColumn(ctx: BuildCtx, x: number): void {
+  for (let y = 0; y < ctx.height; y++) setTile(ctx, x, y, '.');
+}
+function solidAt(ctx: BuildCtx, x: number, y: number): boolean {
+  return getTile(ctx, x, y) === '#';
+}
+function hasFloor(ctx: BuildCtx, x: number): boolean {
+  return solidAt(ctx, x, FLOOR_TOP_ROW);
+}
 function occupied(ctx: BuildCtx, x: number, y: number): boolean {
   return ctx.objects.some((o) => Math.round(Number(o.x)) === x && Math.round(Number(o.y)) === y);
 }
-function placeCoinsLine(ctx: BuildCtx, xs: number[], y: number): void {
-  for (const x of xs) {
-    if (x <= 2 || x >= ctx.width - 3) continue;
-    if (getTile(ctx, x, y) !== '.') continue;
-    if (occupied(ctx, x, y)) continue;
-    ctx.objects.push({ type: 'coin', x, y });
-  }
-}
-function canPlaceEnemy(ctx: BuildCtx, x: number): boolean {
-  if (x < 10 || x > ctx.width - 12) return false;
-  if (!hasFloor(ctx, x) || !hasFloor(ctx, x - 1) || !hasFloor(ctx, x + 1) || !hasFloor(ctx, x + 2) || !hasFloor(ctx, x - 2)) return false;
-  if (getTile(ctx, x, 14) !== '.') return false;
-  if (occupied(ctx, x, 14)) return false;
-  for (let dx = -3; dx <= 3; dx++) {
-    const t = getTile(ctx, x + dx, 14);
-    if (t === '^' || t === 'S') return false;
-  }
-  return !ctx.objects.some((o) => String(o.type).startsWith('enemy.') && Math.abs(Number(o.x) - x) < 6);
-}
+
+/* -------------------------------------------------------------- enemies */
+
 function enemyPoolFor(levelId: string): SpawnSpec[] {
-  if (levelId === '1-1') return [{ type: 'enemy.chaser', x: 0, y: 0 }, { type: 'enemy.walker', x: 0, y: 0 }];
-  if (levelId === '1-2') return [{ type: 'enemy.chaser', x: 0, y: 0 }, { type: 'enemy.jumper', x: 0, y: 0 }];
-  if (levelId === '1-3') return [{ type: 'enemy.chaser', x: 0, y: 0 }, { type: 'enemy.jumper', x: 0, y: 0 }, { type: 'enemy.shooter', x: 0, y: 0 }];
-  if (levelId === '1-4') return [{ type: 'enemy.chaser', x: 0, y: 0, speedMultiplier: 1.75 }, { type: 'enemy.jumper', x: 0, y: 0 }, { type: 'enemy.shooter', x: 0, y: 0 }];
-  if (levelId === '1-5') return [{ type: 'enemy.chaser', x: 0, y: 0 }, { type: 'enemy.jumper', x: 0, y: 0 }, { type: 'enemy.shooter', x: 0, y: 0, mobile: true }];
-  return [{ type: 'enemy.chaser', x: 0, y: 0 }, { type: 'enemy.jumper', x: 0, y: 0 }, { type: 'enemy.shooter', x: 0, y: 0, mobile: levelId === '2-2' }];
-}
-function placeEnemy(ctx: BuildCtx, x: number): void {
-  if (!canPlaceEnemy(ctx, x)) return;
-  const base = pick(ctx.rng, enemyPoolFor(ctx.levelId));
-  ctx.objects.push({ ...base, x, y: 14 });
-}
-function placeSpikeStrip(ctx: BuildCtx, x0: number, x1: number): void {
-  for (let x = x0; x <= x1; x++) if (hasFloor(ctx, x) && getTile(ctx, x, 14) === '.') setTile(ctx, x, 14, '^');
-}
-function makeGap(ctx: BuildCtx, start: number, gap: number): number {
-  for (let x = start; x < start + gap && x < ctx.width - 10; x++) clearColumn(ctx, x);
-  const y = 12;
-  placePlatform(ctx, start - 1, start + gap, y);
-  const mid = start + Math.floor(gap / 2);
-  placeCoinsLine(ctx, [start, mid, start + gap - 1].filter((v, i, a) => a.indexOf(v) === i), 11);
-  return start + gap;
+  if (levelId === '1-1')
+    return [
+      { type: 'enemy.chaser', x: 0, y: 0 },
+      { type: 'enemy.walker', x: 0, y: 0 },
+    ];
+  if (levelId === '1-2')
+    return [
+      { type: 'enemy.chaser', x: 0, y: 0 },
+      { type: 'enemy.jumper', x: 0, y: 0 },
+    ];
+  if (levelId === '1-3')
+    return [
+      { type: 'enemy.chaser', x: 0, y: 0 },
+      { type: 'enemy.jumper', x: 0, y: 0 },
+      { type: 'enemy.shooter', x: 0, y: 0 },
+    ];
+  if (levelId === '1-4')
+    return [
+      { type: 'enemy.chaser', x: 0, y: 0, speedMultiplier: 1.75 },
+      { type: 'enemy.jumper', x: 0, y: 0 },
+      { type: 'enemy.shooter', x: 0, y: 0 },
+    ];
+  if (levelId === '1-5')
+    return [
+      { type: 'enemy.chaser', x: 0, y: 0 },
+      { type: 'enemy.jumper', x: 0, y: 0 },
+      { type: 'enemy.shooter', x: 0, y: 0, mobile: true },
+    ];
+  return [
+    { type: 'enemy.chaser', x: 0, y: 0 },
+    { type: 'enemy.jumper', x: 0, y: 0 },
+    { type: 'enemy.shooter', x: 0, y: 0, mobile: levelId === '2-2' },
+  ];
 }
 
-function addFeature(ctx: BuildCtx, x: number): number {
-  const roll = ctx.rng();
-  const endSafe = ctx.width - 14;
-  if (x > endSafe) return x;
-  if (roll < 0.22) {
-    const gap = int(ctx.rng, 2, ctx.maxGap);
-    const nx = makeGap(ctx, x, gap);
-    if (chance(ctx.rng, 0.7)) placeEnemy(ctx, nx + 2);
-    return nx + int(ctx.rng, 3, 5);
+/* -------------------------------------------------------------- features */
+
+interface SectionBounds {
+  start: number;
+  end: number;
+}
+
+interface FeatureResult {
+  kind: FeatureKind;
+  nextX: number;
+}
+
+function featureSpacing(ctx: BuildCtx, difficulty: number): number {
+  if (difficulty === 0) return int(ctx.rng, 3, 5);
+  if (difficulty === 1) return int(ctx.rng, 2, 4);
+  if (difficulty === 2) return int(ctx.rng, 2, 3);
+  return int(ctx.rng, 1, 3);
+}
+
+/** Place a one-way bridge tile where the cell is still empty. */
+function bridgeAt(ctx: BuildCtx, x: number): void {
+  if (getTile(ctx, x, BRIDGE_ROW) === '.') setTile(ctx, x, BRIDGE_ROW, '=');
+}
+
+/**
+ * Pit with a guaranteed one-way bridge one jump above. The bridge overlaps the
+ * ground on both sides by a tile, so it can be crossed with a straight-up jump
+ * even in a full headwind.
+ */
+function featGap(
+  ctx: BuildCtx,
+  x: number,
+  difficulty: number,
+  bounds: SectionBounds,
+): FeatureResult | null {
+  const gap = difficulty === 0 ? 2 : int(ctx.rng, 2, Math.min(3, ctx.maxGap));
+  const landing = x + gap;
+  if (x - 1 < bounds.start || landing + 1 > bounds.end - 1) return null;
+
+  for (let gx = x; gx < landing; gx++) clearColumn(ctx, gx);
+  for (let bx = x - 1; bx <= landing; bx++) bridgeAt(ctx, bx);
+  return { kind: 'gap', nextX: landing + 1 + featureSpacing(ctx, difficulty) };
+}
+
+/** Raised one-way platform run at a height the base jump can reach. */
+function featPlatform(
+  ctx: BuildCtx,
+  x: number,
+  difficulty: number,
+  bounds: SectionBounds,
+): FeatureResult | null {
+  const len = difficulty === 0 ? int(ctx.rng, 3, 4) : int(ctx.rng, 3, 6);
+  // Rows 13 (58px rise) and 12 (90px rise) are both inside the 111px base jump.
+  const row = difficulty === 0 ? 13 : pick(ctx.rng, [13, 12]);
+  if (x + len > bounds.end - 1) return null;
+
+  for (let px = x; px < x + len; px++) {
+    if (getTile(ctx, px, row) === '.') setTile(ctx, px, row, '=');
   }
-  if (roll < 0.38) {
-    // raised platform run
-    const len = int(ctx.rng, 3, 6);
-    const py = pick(ctx.rng, [11, 12]);
-    placePlatform(ctx, x, Math.min(x + len, endSafe), py);
-    placeCoinsLine(ctx, Array.from({ length: len + 1 }, (_, i) => x + i), py - 1);
-    if (chance(ctx.rng, 0.5)) placeEnemy(ctx, x + Math.max(1, Math.floor(len / 2)));
-    return x + len + int(ctx.rng, 2, 4);
+  return { kind: 'platform', nextX: x + len + featureSpacing(ctx, difficulty) };
+}
+
+/** Floor spikes with a guaranteed bridge over the whole strip plus landings. */
+function featSpikes(
+  ctx: BuildCtx,
+  x: number,
+  difficulty: number,
+  bounds: SectionBounds,
+): FeatureResult | null {
+  const len = difficulty === 0 ? 2 : int(ctx.rng, 2, 3);
+  if (x - 2 < bounds.start || x + len + 1 > bounds.end - 1) return null;
+
+  for (let sx = x; sx < x + len; sx++) {
+    if (hasFloor(ctx, sx) && getTile(ctx, sx, GROUND_STAND_ROW) === '.') {
+      setTile(ctx, sx, GROUND_STAND_ROW, '^');
+    }
   }
-  if (roll < 0.52) {
-    // spike strip with platform above
-    const len = int(ctx.rng, 2, 4);
-    placeSpikeStrip(ctx, x, Math.min(x + len - 1, endSafe));
-    placePlatform(ctx, x - 1, Math.min(x + len, endSafe), 11);
-    placeCoinsLine(ctx, [x, x + 1, x + 2].slice(0, len), 10);
-    return x + len + int(ctx.rng, 2, 4);
+  for (let bx = x - 2; bx <= x + len + 1; bx++) bridgeAt(ctx, bx);
+  return { kind: 'spikes', nextX: x + len + 2 + featureSpacing(ctx, difficulty) };
+}
+
+/** Bounce pad on flat ground. */
+function featSpring(
+  ctx: BuildCtx,
+  x: number,
+  difficulty: number,
+  bounds: SectionBounds,
+): FeatureResult | null {
+  if (x + 1 > bounds.end - 1) return null;
+  if (!hasFloor(ctx, x) || getTile(ctx, x, GROUND_STAND_ROW) !== '.') return null;
+  setTile(ctx, x, GROUND_STAND_ROW, 'S');
+  return { kind: 'spring', nextX: x + 1 + featureSpacing(ctx, difficulty) };
+}
+
+/** Pit crossed by a moving platform (sweeps from one landing side to the other). */
+function featMoving(
+  ctx: BuildCtx,
+  x: number,
+  difficulty: number,
+  bounds: SectionBounds,
+): FeatureResult | null {
+  const gap = 3;
+  const landing = x + gap;
+  if (x - 1 < bounds.start || landing + 1 > bounds.end - 1) return null;
+  if (gap > ctx.maxGap) return null;
+
+  for (let gx = x; gx < landing; gx++) clearColumn(ctx, gx);
+  ctx.objects.push({
+    type: 'platform.moving',
+    x,
+    y: 13,
+    dx: gap - 1,
+    dy: 0,
+    speed: 80,
+  });
+  return { kind: 'moving', nextX: landing + 1 + featureSpacing(ctx, difficulty) };
+}
+
+const FEATURE_BUILDERS: Record<
+  FeatureKind,
+  (ctx: BuildCtx, x: number, difficulty: number, bounds: SectionBounds) => FeatureResult | null
+> = {
+  gap: featGap,
+  platform: featPlatform,
+  spikes: featSpikes,
+  spring: featSpring,
+  moving: featMoving,
+};
+
+interface SectionProfile {
+  kind: SectionKind;
+  pool: FeatureKind[];
+}
+
+const SECTION_PROFILES: SectionProfile[] = [
+  {
+    kind: 'introduce',
+    pool: ['gap', 'gap', 'platform', 'platform', 'spikes', 'spikes', 'spring', 'spring'],
+  },
+  {
+    kind: 'practise',
+    pool: ['gap', 'gap', 'platform', 'platform', 'spikes', 'spikes', 'spring', 'moving'],
+  },
+  {
+    kind: 'combine',
+    pool: ['gap', 'gap', 'platform', 'platform', 'spikes', 'spikes', 'moving', 'spring'],
+  },
+  {
+    kind: 'final',
+    pool: ['gap', 'gap', 'platform', 'spikes', 'spikes', 'moving', 'moving', 'spring'],
+  },
+];
+
+function chooseFeatureKind(ctx: BuildCtx, pool: FeatureKind[]): FeatureKind {
+  const unique = [...new Set(pool)];
+  const last = ctx.recentFeatures;
+  const allowed = unique.filter(
+    (kind) =>
+      !(last.length >= 2 && last[last.length - 1] === kind && last[last.length - 2] === kind),
+  );
+  return pick(ctx.rng, allowed.length > 0 ? allowed : unique);
+}
+
+function buildSection(ctx: BuildCtx, section: LevelSection, difficulty: number): void {
+  const profile = SECTION_PROFILES[difficulty];
+  const bounds: SectionBounds = { start: section.start, end: section.end };
+  let x = section.start + 2;
+
+  while (x <= section.end - 3) {
+    let placed = false;
+    for (let attempt = 0; attempt < 6 && !placed; attempt++) {
+      const kind = chooseFeatureKind(ctx, profile.pool);
+      // Respect the "no feature more than twice in a row" rule even if a
+      // randomly chosen kind does not fit near the section edge.
+      const result = FEATURE_BUILDERS[kind](ctx, x, difficulty, bounds);
+      if (!result) continue;
+      section.features.push(kind);
+      ctx.recentFeatures.push(kind);
+      if (ctx.recentFeatures.length > 2) ctx.recentFeatures.shift();
+      x = result.nextX;
+      placed = true;
+    }
+    if (!placed) break;
   }
-  if (roll < 0.64) {
-    // spring
-    if (hasFloor(ctx, x) && getTile(ctx, x, 14) === '.') setTile(ctx, x, 14, 'S');
-    placeCoinsLine(ctx, [x, x + 1, x + 2], 10);
-    return x + int(ctx.rng, 3, 5);
+}
+
+/* ------------------------------------------------------------ pickups */
+
+function pickupColumnFree(ctx: BuildCtx, x: number, placed: number[]): boolean {
+  if (x < 6 || x > ctx.width - 7) return false;
+  if (!hasFloor(ctx, x)) return false;
+  if (getTile(ctx, x, GROUND_STAND_ROW) !== '.') return false;
+  if (occupied(ctx, x, GROUND_STAND_ROW)) return false;
+  return placed.every((px) => Math.abs(px - x) >= 2);
+}
+
+/** Find a valid ground column near `center`, or null within `radius`. */
+function findPickupColumn(
+  ctx: BuildCtx,
+  center: number,
+  radius: number,
+  placed: number[],
+): number | null {
+  for (let offset = 0; offset <= radius; offset++) {
+    for (const dir of offset === 0 ? [0] : [-1, 1]) {
+      const x = center + offset * dir;
+      if (pickupColumnFree(ctx, x, placed)) return x;
+    }
   }
-  if (roll < 0.76) {
-    // moving platform over gap
-    const gap = int(ctx.rng, 3, Math.max(3, ctx.maxGap));
-    for (let i = x; i < x + gap && i < endSafe; i++) clearColumn(ctx, i);
-    ctx.objects.push({ type: 'platform.moving', x, y: 13, dx: Math.max(2, gap - 1), dy: 0, speed: 90 });
-    placeCoinsLine(ctx, [x + 1, x + 2], 10);
-    return x + gap + int(ctx.rng, 3, 5);
-  }
-  // flat run with enemy/coins
-  const len = int(ctx.rng, 4, 7);
-  if (chance(ctx.rng, 0.7)) placeEnemy(ctx, x + Math.floor(len / 2));
-  if (chance(ctx.rng, 0.8)) placeCoinsLine(ctx, [x, x + 1, x + 2, x + 3].slice(0, Math.max(2, len - 1)), 14);
-  return x + len;
+  return null;
 }
 
 function placeSeasonPickups(ctx: BuildCtx): void {
   // Bottles only in summer, coffee only in winter. Spring/rainy/autumn get
   // no seasonal drinks — static pickups in level JSON are the authority.
-  if (ctx.season === 'summer') {
-    for (let i = 0; i < 3; i++) {
-      const x = int(ctx.rng, 12 + i * 18, Math.min(ctx.width - 14, 30 + i * 24));
-      const y = hasFloor(ctx, x) && getTile(ctx, x, 14) === '.' ? 14 : 11;
-      if (!occupied(ctx, x, y)) ctx.objects.push({ type: 'pickup.bottle', x, y });
-    }
-    for (const x of [Math.floor(ctx.width * 0.33), Math.floor(ctx.width * 0.66)]) {
-      if (!occupied(ctx, x, 14) && hasFloor(ctx, x)) ctx.objects.push({ type: 'pickup.bottle', x, y: 14 });
-    }
+  const season = ctx.season;
+  if (season !== 'summer' && season !== 'winter') return;
+
+  const type = season === 'summer' ? 'pickup.bottle' : 'pickup.coffee';
+  const maxGap = pickupMaxGapTiles(season, SEASON_DRINK_SECONDS[season]);
+  const startX = SPAWN_X;
+  const goalX = ctx.width - GOAL_X_OFFSET;
+  const span = goalX - startX;
+
+  // Aim for ~75% of the maximum gap between consecutive drinks; the remaining
+  // budget absorbs the random jitter and nudge onto valid ground.
+  const targetGap = Math.max(1, maxGap * 0.75);
+  const intervals = Math.max(1, Math.ceil(span / targetGap));
+  const spacing = span / intervals;
+  const count = Math.max(0, intervals - 1);
+  const jitter = spacing * 0.12;
+
+  const placed: number[] = [];
+  for (let i = 1; i <= count; i++) {
+    const ideal = Math.round(startX + i * spacing + (ctx.rng() * 2 - 1) * jitter);
+    const x = findPickupColumn(ctx, ideal, 4, placed);
+    if (x === null) continue;
+    placed.push(x);
   }
-  if (ctx.season === 'winter') {
-    for (let i = 0; i < 3; i++) {
-      const x = int(ctx.rng, 12 + i * 18, Math.min(ctx.width - 14, 30 + i * 24));
-      const y = hasFloor(ctx, x) && getTile(ctx, x, 14) === '.' ? 14 : 11;
-      if (!occupied(ctx, x, y)) ctx.objects.push({ type: 'pickup.coffee', x, y });
+
+  // Safety net: repair any gap wider than the allowed maximum by inserting a
+  // drink at the latest valid column that keeps the next hop legal.
+  placed.sort((a, b) => a - b);
+  for (let pass = 0; pass < 8; pass++) {
+    const points = [startX, ...placed, goalX];
+    let repaired = false;
+    for (let i = 0; i < points.length - 1; i++) {
+      if (points[i + 1] - points[i] <= maxGap) continue;
+      const hi = Math.min(goalX - 2, points[i] + maxGap);
+      for (let x = Math.floor(hi); x > points[i] + 1; x--) {
+        if (pickupColumnFree(ctx, x, placed)) {
+          placed.push(x);
+          repaired = true;
+          break;
+        }
+      }
+      if (repaired) break;
     }
-    for (const x of [Math.floor(ctx.width * 0.35), Math.floor(ctx.width * 0.7)]) {
-      if (!occupied(ctx, x, 14) && hasFloor(ctx, x)) ctx.objects.push({ type: 'pickup.coffee', x, y: 14 });
-    }
+    if (!repaired) break;
+    placed.sort((a, b) => a - b);
+  }
+
+  for (const x of placed) {
+    ctx.objects.push({ type, x, y: GROUND_STAND_ROW });
   }
 }
 
 function placePowerups(ctx: BuildCtx, count: number): void {
   const pool: PowerUpKind[] = ['pepper', 'shield', 'doublejump', 'magnet', 'health'];
+  const pickKind = (): PowerUpKind =>
+    ctx.season === 'rainy'
+      ? pick(ctx.rng, ['shield', 'pepper', 'health'] as PowerUpKind[])
+      : ctx.season === 'autumn'
+        ? pick(ctx.rng, ['pepper', 'shield', 'doublejump'] as PowerUpKind[])
+        : ctx.season === 'winter'
+          ? pick(ctx.rng, ['doublejump', 'shield', 'health'] as PowerUpKind[])
+          : ctx.season === 'summer'
+            ? pick(ctx.rng, ['pepper', 'shield', 'magnet'] as PowerUpKind[])
+            : pick(ctx.rng, pool);
+
+  const startX = PLAY_START + 4;
+  const endX = ctx.width - GOAL_X_OFFSET - 12;
+  const mid = Math.floor(ctx.width / 2);
+  const span = endX - startX;
+  const placed: number[] = [];
+
+  const search = (from: number, to: number): number | null => {
+    if (to < from) return null;
+    const target = int(ctx.rng, from, to);
+    for (let offset = 0; offset <= to - from; offset++) {
+      for (const dir of offset === 0 ? [0] : [-1, 1]) {
+        const candidate = target + offset * dir;
+        if (candidate < from || candidate > to) continue;
+        if (!pickupColumnFree(ctx, candidate, placed)) continue;
+        if (!placed.every((px) => Math.abs(px - candidate) >= 4)) continue;
+        return candidate;
+      }
+    }
+    return null;
+  };
+
   for (let i = 0; i < count; i++) {
-    const x = int(ctx.rng, 20 + i * 30, ctx.width - 20);
-    const kind = ctx.season === 'rainy' ? pick(ctx.rng, ['shield', 'pepper', 'health'] as PowerUpKind[])
-      : ctx.season === 'autumn' ? pick(ctx.rng, ['pepper', 'shield', 'doublejump'] as PowerUpKind[])
-      : ctx.season === 'winter' ? pick(ctx.rng, ['doublejump', 'shield', 'health'] as PowerUpKind[])
-      : ctx.season === 'summer' ? pick(ctx.rng, ['pepper', 'shield', 'magnet'] as PowerUpKind[])
-      : pick(ctx.rng, pool);
-    const y = hasFloor(ctx, x) && getTile(ctx, x, 14) === '.' ? 14 : 11;
-    if (!occupied(ctx, x, y)) ctx.objects.push({ type: 'powerup', kind, x, y });
+    const slotStart = startX + (span * i) / count;
+    const slotEnd = startX + (span * (i + 1)) / count;
+    let lo = Math.ceil(slotStart) + 1;
+    let hi = Math.floor(slotEnd) - 1;
+    // Guarantee one power-up strictly before the midpoint and one strictly
+    // after it, even when there are only two.
+    if (count >= 2 && i === 0) hi = Math.min(hi, mid - 1);
+    if (count >= 2 && i === count - 1) lo = Math.max(lo, mid + 1);
+
+    let x: number | null = lo <= hi ? search(lo, hi) : null;
+
+    // Fall back to the whole half (or whole playable span) for this slot.
+    if (x === null) {
+      const isFirst = count >= 2 && i === 0;
+      const isLast = count >= 2 && i === count - 1;
+      const fbLo = isLast ? mid + 1 : startX;
+      const fbHi = isFirst ? mid - 1 : endX;
+      x = search(fbLo, fbHi);
+    }
+
+    if (x === null) continue;
+    placed.push(x);
+    ctx.objects.push({ type: 'powerup', kind: pickKind(), x, y: GROUND_STAND_ROW });
   }
 }
 
+/* -------------------------------------------------------------- enemies */
+
+function canPlaceEnemy(
+  ctx: BuildCtx,
+  x: number,
+  chosen: number[],
+  minSeparation: number,
+  restAreas: LevelRestArea[],
+): boolean {
+  if (x < PLAY_START || x > ctx.width - PLAY_END_OFFSET) return false;
+  if (restAreas.some((r) => x >= r.start && x < r.end)) return false;
+  // A three-tile plain ground pad: keeps enemies off bridges, off spikes, and
+  // out of the narrow 1-2 tile ledges between hazards.
+  for (let dx = -1; dx <= 1; dx++) {
+    if (!hasFloor(ctx, x + dx)) return false;
+    if (getTile(ctx, x + dx, GROUND_STAND_ROW) !== '.') return false;
+  }
+  if (occupied(ctx, x, GROUND_STAND_ROW)) return false;
+  if (chosen.some((cx) => Math.abs(cx - x) < minSeparation)) return false;
+  return true;
+}
+
+function placeEnemies(
+  ctx: BuildCtx,
+  cfg: { enemyCount: [number, number] },
+  restAreas: LevelRestArea[],
+): void {
+  const [emin, emax] = cfg.enemyCount;
+  const target = int(ctx.rng, emin, emax);
+  const pool = enemyPoolFor(ctx.levelId);
+  const chosen: number[] = [];
+  const minX = PLAY_START;
+  const maxX = ctx.width - PLAY_END_OFFSET;
+
+  const add = (x: number): void => {
+    chosen.push(x);
+    ctx.objects.push({ ...pick(ctx.rng, pool), x, y: GROUND_STAND_ROW });
+  };
+
+  // Relax spacing in passes so enemies prefer to stay spread out.
+  for (const minSeparation of [8, 5, 3]) {
+    if (chosen.length >= target) break;
+    let guard = 0;
+    while (chosen.length < target && guard < 6000) {
+      guard++;
+      const x = int(ctx.rng, minX, maxX);
+      if (!canPlaceEnemy(ctx, x, chosen, minSeparation, restAreas)) continue;
+      add(x);
+    }
+  }
+
+  // Deterministic sweep from a random offset: guarantees the configured
+  // minimum count even if the random probes get unlucky, while still keeping
+  // rest areas, spawn/goal zones and hazards clear.
+  if (chosen.length < target) {
+    const span = maxX - minX + 1;
+    const offset = int(ctx.rng, 0, span - 1);
+    for (let i = 0; i < span && chosen.length < target; i++) {
+      const x = minX + ((offset + i) % span);
+      if (!canPlaceEnemy(ctx, x, chosen, 2, restAreas)) continue;
+      add(x);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- coins */
+
+/** Row a coin can float at on the highest surface in column `x`, or null. */
+function coinSurfaceRow(ctx: BuildCtx, x: number): number | null {
+  if (x < 0 || x >= ctx.width) return null;
+  for (let y = 8; y <= 13; y++) {
+    if (getTile(ctx, x, y) === '=') return y - 1;
+  }
+  if (hasFloor(ctx, x) && getTile(ctx, x, GROUND_STAND_ROW) === '.') {
+    return GROUND_STAND_ROW;
+  }
+  return null;
+}
+
+function canPlaceCoin(ctx: BuildCtx, x: number, y: number): boolean {
+  if (x < 5 || x > ctx.width - 6) return false;
+  if (getTile(ctx, x, y) !== '.') return false;
+  if (occupied(ctx, x, y)) return false;
+  return true;
+}
+
+function placeCoins(ctx: BuildCtx, cfg: { coinClusters: number }, sections: LevelSection[]): void {
+  const total = cfg.coinClusters;
+  const perSection = sections.map(() => Math.floor(total / sections.length));
+  let remainder = total - perSection.reduce((a, b) => a + b, 0);
+  while (remainder > 0) {
+    perSection[int(ctx.rng, 0, sections.length - 1)]++;
+    remainder--;
+  }
+
+  for (let s = 0; s < sections.length; s++) {
+    const section = sections[s];
+    let placed = 0;
+    let attempts = 0;
+    while (placed < perSection[s] && attempts < 200) {
+      attempts++;
+      const x = int(ctx.rng, section.start + 1, Math.max(section.start + 1, section.end - 4));
+      const row = coinSurfaceRow(ctx, x);
+      if (row === null) continue;
+      const run = Math.min(int(ctx.rng, 2, 3), section.end - 1 - x);
+      const spots: Array<[number, number]> = [];
+      for (let k = 0; k < run; k++) {
+        const xk = x + k;
+        if (coinSurfaceRow(ctx, xk) !== row) break;
+        if (!canPlaceCoin(ctx, xk, row)) break;
+        spots.push([xk, row]);
+      }
+      if (spots.length < 2) continue;
+      for (const [cx, cy] of spots) ctx.objects.push({ type: 'coin', x: cx, y: cy });
+      placed++;
+    }
+
+    // Fallback: if the random clusters did not all land, scan for single spots.
+    let scanAttempts = 0;
+    while (placed < perSection[s] && scanAttempts < 400) {
+      scanAttempts++;
+      const x = int(ctx.rng, section.start + 1, Math.max(section.start + 1, section.end - 2));
+      const row = coinSurfaceRow(ctx, x);
+      if (row === null || !canPlaceCoin(ctx, x, row)) continue;
+      ctx.objects.push({ type: 'coin', x, y: row });
+      placed++;
+    }
+  }
+}
+
+/* --------------------------------------------------------------- builder */
+
 export function generateLevel(template: LevelDef, seed: number): LevelDef {
+  return generateLevelWithMeta(template, seed).level;
+}
+
+export function generateLevelWithMeta(
+  template: LevelDef,
+  seed: number,
+): { level: LevelDef; meta: GeneratedLevelMeta } {
   // Keep handcrafted boss arena stable.
-  if (template.id === '2-1' && template.world === 2) return structuredClone(template);
+  if (template.id === '2-1' && template.world === 2) {
+    return {
+      level: structuredClone(template),
+      meta: { sections: [], restAreas: [] },
+    };
+  }
 
   const season = (template.season ?? 'spring') as Season;
   const cfg = generationFor(template.id, season);
@@ -186,101 +623,111 @@ export function generateLevel(template: LevelDef, seed: number): LevelDef {
   const width = cfg.width;
   const height = cfg.height;
   const grid = Array.from({ length: height }, () => Array.from({ length: width }, () => '.'));
-  const ctx: BuildCtx = { rng, width, height, season, levelId: template.id, grid, objects: [], maxGap: cfg.maxGap };
+  const ctx: BuildCtx = {
+    rng,
+    width,
+    height,
+    season,
+    levelId: template.id,
+    grid,
+    objects: [],
+    maxGap: cfg.maxGap,
+    recentFeatures: [],
+  };
 
-  // Base ground
+  // Base ground everywhere, then carve features over it.
   fillGround(ctx, 0, width - 1);
-  // Start and end safe zones
-  fillGround(ctx, 0, 12);
-  fillGround(ctx, width - 14, width - 1);
 
-  // Carve/features
-  let x = 14;
-  while (x < width - 16) {
-    const nx = addFeature(ctx, x);
-    x = Math.max(x + 1, nx);
-    // occasional flat recovery
-    if (chance(ctx.rng, 0.3)) {
-      const len = int(ctx.rng, 3, 6);
-      fillGround(ctx, x, Math.min(width - 15, x + len));
-      x += len;
+  // Split the playable span into four sections with flat rest areas between.
+  const playStart = PLAY_START;
+  const playEnd = width - PLAY_END_OFFSET;
+  const usable = playEnd - playStart - REST_TILES * (SECTION_COUNT - 1);
+  const baseLen = Math.floor(usable / SECTION_COUNT);
+  const extra = usable - baseLen * SECTION_COUNT;
+  const sectionKinds: SectionKind[] = ['introduce', 'practise', 'combine', 'final'];
+
+  const sections: LevelSection[] = [];
+  const restAreas: LevelRestArea[] = [];
+  let cursor = playStart;
+  for (let i = 0; i < SECTION_COUNT; i++) {
+    const len = baseLen + (i >= SECTION_COUNT - extra ? 1 : 0);
+    const section: LevelSection = {
+      kind: sectionKinds[i],
+      start: cursor,
+      end: cursor + len,
+      features: [],
+    };
+    buildSection(ctx, section, i);
+    sections.push(section);
+    cursor += len;
+    if (i < SECTION_COUNT - 1) {
+      restAreas.push({ start: cursor, end: cursor + REST_TILES });
+      cursor += REST_TILES;
     }
   }
 
-  // Ensure end runway
-  for (let i = width - 16; i < width; i++) fillGround(ctx, i, i);
-  for (let i = width - 16; i < width; i++) { setTile(ctx, i, 14, '.'); }
-
-  // Remove spikes too close to start/end
-  for (let i = 0; i < width; i++) {
-    if ((i < 10 || i > width - 12) && getTile(ctx, i, 14) === '^') setTile(ctx, i, 14, '.');
+  // Rest areas are flat and clear: strip anything that might have spilled in.
+  for (const rest of restAreas) {
+    for (let x = rest.start; x < rest.end; x++) {
+      if (getTile(ctx, x, GROUND_STAND_ROW) !== '.') setTile(ctx, x, GROUND_STAND_ROW, '.');
+      if (getTile(ctx, x, BRIDGE_ROW) === '=') setTile(ctx, x, BRIDGE_ROW, '.');
+    }
   }
 
-  // NPC from template (or default)
+  // Start and end safe zones stay flat runway with no hazards.
+  for (let x = 0; x <= SPAWN_SAFE_END; x++) {
+    fillGround(ctx, x, x);
+    setTile(ctx, x, GROUND_STAND_ROW, '.');
+  }
+  for (let x = width - GOAL_SAFE_LEN; x < width; x++) {
+    fillGround(ctx, x, x);
+    setTile(ctx, x, GROUND_STAND_ROW, '.');
+  }
+
+  // NPC from template (or default).
   const npc = (template.objects ?? []).find((o) => String(o.type).startsWith('npc.'));
   ctx.objects.push(
     npc
-      ? { ...npc, x: 3, y: 14 }
-      : { type: 'npc.keeper', x: 3, y: 14, name: 'Guide', lines: ['Keep moving.'] },
+      ? { ...npc, x: 3, y: GROUND_STAND_ROW }
+      : { type: 'npc.keeper', x: 3, y: GROUND_STAND_ROW, name: 'Guide', lines: ['Keep moving.'] },
   );
 
   placeSeasonPickups(ctx);
   placePowerups(ctx, cfg.powerups);
+  placeEnemies(ctx, cfg, restAreas);
+  placeCoins(ctx, cfg, sections);
 
-  // Enemies
-  const [emin, emax] = cfg.enemyCount;
-  const targetEnemies = int(ctx.rng, emin, emax);
-  let attempts = 0;
-  while (ctx.objects.filter((o) => String(o.type).startsWith('enemy.')).length < targetEnemies && attempts < 300) {
-    attempts++;
-    placeEnemy(ctx, int(ctx.rng, 12, width - 14));
+  // Goal.
+  const goalX = width - GOAL_X_OFFSET;
+  for (let i = goalX - 2; i < width; i++) {
+    fillGround(ctx, i, i);
+    setTile(ctx, i, GROUND_STAND_ROW, '.');
   }
+  ctx.objects.push({ type: 'goal', x: goalX, y: GROUND_STAND_ROW });
 
-  // Coins scatter on safe floors
-  for (let i = 0; i < cfg.coinClusters; i++) {
-    const cx = int(ctx.rng, 8, width - 10);
-    if (hasFloor(ctx, cx) && getTile(ctx, cx, 14) === '.') {
-      placeCoinsLine(ctx, [cx, cx + 1, cx + 2].filter((v) => hasFloor(ctx, v)), 14);
-    } else {
-      placeCoinsLine(ctx, [cx, cx + 1], 11);
-    }
-  }
-
-  // Guarantee a landing after any gap: if a column is empty and neighbors also empty, fill below.
-  for (let i = 10; i < width - 10; i++) {
-    if (!hasFloor(ctx, i) && !hasFloor(ctx, i - 1) && !hasFloor(ctx, i + 1) && !hasFloor(ctx, i + 2) && !hasFloor(ctx, i - 2)) {
-      // too-wide void; add bridge
-      placePlatform(ctx, i - 1, i + 2, 12);
-    }
-  }
-
-  // Goal
-  const goalX = width - 4;
-  for (let i = goalX - 2; i < width; i++) { fillGround(ctx, i, i); setTile(ctx, i, 14, '.'); }
-  ctx.objects.push({ type: 'goal', x: goalX, y: 14 });
-
-  // Player start safety
-  for (let i = 0; i < 8; i++) { fillGround(ctx, i, i); setTile(ctx, i, 14, '.'); }
-
-  // Final cleanup: remove objects in solid/spike tiles or off-floor enemies
+  // Final cleanup: drop anything that ended up inside solid/hazard tiles,
+  // off the map, or floating without floor support.
   const cleaned = ctx.objects.filter((o) => {
     const ox = Math.round(Number(o.x));
     const oy = Math.round(Number(o.y));
     if (ox < 1 || ox >= width - 1 || oy < 1 || oy >= height - 1) return false;
     const t = getTile(ctx, ox, oy);
-    if (t === '#' || t === '^') return String(o.type).startsWith('enemy.') ? false : false;
+    if (t === '#' || t === '^') return false;
     if (String(o.type).startsWith('enemy.') && !hasFloor(ctx, ox)) return false;
     return true;
   });
 
   return {
-    ...template,
-    tileSize: template.tileSize,
-    season,
-    playerStart: { x: 2, y: 13 },
-    legend: { '#': 'solid', '=': 'oneway', '^': 'spike', 'S': 'spring' },
-    map: ctx.grid.map((row) => row.join('')),
-    objects: cleaned,
+    level: {
+      ...template,
+      tileSize: template.tileSize,
+      season,
+      playerStart: { x: SPAWN_X, y: 13 },
+      legend: { '#': 'solid', '=': 'oneway', '^': 'spike', S: 'spring' },
+      map: ctx.grid.map((row) => row.join('')),
+      objects: cleaned,
+    },
+    meta: { sections, restAreas },
   };
 }
 

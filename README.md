@@ -251,7 +251,7 @@ export const WORLDS: World[] = [
 npm run validate
 ```
 
-Non-boss levels use the procedural generator. Add a profile in `src/config/generation.ts` if you want a custom width, enemy count, or pickups; unknown IDs fall back to the `1-1` profile.
+Non-boss levels use the procedural generator. World 1 levels are long (~264-296 tiles) layouts split into four sections (`introduce`, `practise`, `combine`, `final`) separated by flat rest areas; seasonal drinks are paced from the live speed/physics config so meters never run out between them. Add a profile in `src/config/generation.ts` if you want a custom width, enemy count, or pickups; unknown IDs fall back to the `1-1` profile. `src/utils/levelReachability.ts` provides `isGoalReachable()` for base-movement passability checks.
 
 Level objects are placed in tile coordinates. Real examples from the repo:
 
@@ -309,7 +309,7 @@ Unknown object types are warned about and skipped, not treated as a crash.
 │   ├── scenes/               Boot, Preload, Title, LevelSelect, Game, HUD, Pause, Result, HighScore, Tutorial, Settings
 │   ├── systems/              Input, save, run state, level builder, seasons, hardcore
 │   ├── ui/                   Menu buttons, cream panels, toggles, touch controls, tuning panel
-│   ├── utils/                Math and level validation
+│   ├── utils/                Math, level validation, reachability checks
 │   ├── main.ts               Phaser config and scene list
 │   └── types.ts              Shared data types
 ├── tests/
@@ -336,6 +336,7 @@ There is no HTTP API in this repository. The game is a static client with no net
 | `src/levels/worlds.ts` | `WORLDS`, `allLevels`, `getLevel`, `registerLevel`, `resolveRunLevel`, `createRunSeed`, `nextLevel`, `levelNumber` | Level registry, runtime level registration, seeded generation |
 | `src/core/Registry.ts` | `registerEntity`, `hasEntity`, `registeredTypes`, `createEntity` | Maps JSON `type` strings to entity factories |
 | `src/utils/validateLevel.ts` | `validateLevel`, `assertValidLevel` | Structural level validation |
+| `src/utils/levelReachability.ts` | `isGoalReachable` | Base-movement passability check for generated levels |
 | `src/systems/SaveManager.ts` | `save`, `SaveManager` | Progress, unlocks, and best scores |
 | `src/systems/Hardcore.ts` | `hardcore` | Separate hardcore unlock/active state |
 | `src/main.ts` | `game`, `window.__DECODING_SEASONS__` | Phaser instance exposed for Playwright and devtools |
@@ -352,7 +353,7 @@ There is no HTTP API in this repository. The game is a static client with no net
 | `npm run typecheck` | Run `tsc --noEmit` |
 | `npm run format` | Run Prettier across the project |
 
-Unit tests cover math helpers, the entity registry, save migration, progression, level validation, and the procedural generator. End-to-end tests cover the title menu, level completion and unlocking, every level, the boss and hardcore flow, and seasonal pickups.
+Unit tests cover math helpers, the entity registry, save migration, progression, level validation, and the procedural generator (including 200-seed-per-level checks for width, reachability without power-ups, drink spacing, power-up spread, and enemy-free safe zones). End-to-end tests cover the title menu, level completion and unlocking, every level, the boss and hardcore flow, and seasonal pickups.
 
 The E2E config builds and serves the game itself, so you do not need to keep `npm run dev` running.
 
