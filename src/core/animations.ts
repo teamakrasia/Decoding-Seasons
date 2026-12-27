@@ -36,6 +36,28 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
     6,
     -1,
   );
+
+  create(
+    scene,
+    'leak-walk',
+    [
+      { key: TEX.leak, frame: 0 },
+      { key: TEX.leak, frame: 1 },
+    ],
+    5,
+    -1,
+  );
+
+  create(
+    scene,
+    'race-fly',
+    [
+      { key: TEX.race, frame: 0 },
+      { key: TEX.race, frame: 1 },
+    ],
+    8,
+    -1,
+  );
 }
 
 function create(

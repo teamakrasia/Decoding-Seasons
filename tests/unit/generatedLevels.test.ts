@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ENEMY_PLACEMENT } from '@/config/enemies';
 import { generationFor, pickupMaxGapTiles, SEASON_DRINK_SECONDS } from '@/config/generation';
 import { GAME } from '@/config/game';
 import { TUNING } from '@/config/physics';
@@ -10,6 +11,14 @@ import { isGoalReachable } from '@/utils/levelReachability';
 import { validateLevel } from '@/utils/validateLevel';
 
 const IDS = ['1-1', '1-2', '1-3', '1-4', '1-5'] as const;
+const NEW_ENEMY_TYPES = ENEMY_PLACEMENT.introOrder;
+const REQUIRED_NEW_ENEMIES: Record<(typeof IDS)[number], readonly string[]> = {
+  '1-1': [],
+  '1-2': ['enemy.leak'],
+  '1-3': ['enemy.race'],
+  '1-4': ['enemy.null'],
+  '1-5': NEW_ENEMY_TYPES,
+};
 const SEEDS_PER_LEVEL = 200;
 const SPAWN_SAFE_END = 12;
 const GOAL_SAFE_LEN = 14;
@@ -258,6 +267,149 @@ describe('generated levels (200 seeds per level)', () => {
             expect(map[y].includes('='), `${label} row ${y} has no unreachable platform`).toBe(
               false,
             );
+          }
+        }
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'uses the new enemy pools per level and keeps 1-1 to its original enemies',
+    () => {
+      for (const id of IDS) {
+        const required = REQUIRED_NEW_ENEMIES[id];
+        for (const { seed, level, meta } of samplesFor(id)) {
+          const label = `${id}#${seed}`;
+          const types = new Set(enemyObjects(level).map((o) => String(o.type)));
+          expect(
+            meta.enemyIntros.map((intro) => intro.type),
+            `${label} intro order`,
+          ).toEqual(required);
+          for (let i = 1; i < meta.enemyIntros.length; i++) {
+            const prev = meta.enemyIntros[i - 1]!;
+            const curr = meta.enemyIntros[i]!;
+            expect(
+              Math.abs(curr.x - prev.x),
+              `${label} ${curr.type} distant from ${prev.type}`,
+            ).toBeGreaterThan(ENEMY_PLACEMENT.introClearanceTiles);
+          }
+          for (const type of required) {
+            expect(types.has(type), `${label} includes ${type}`).toBe(true);
+          }
+          if (id === '1-1') {
+            for (const type of NEW_ENEMY_TYPES) {
+              expect(types.has(type), `${label} keeps out ${type}`).toBe(false);
+            }
+            for (const type of types) {
+              expect(['enemy.chaser', 'enemy.walker'], `${label} ${type}`).toContain(type);
+            }
+          }
+        }
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'introduces each new enemy once on flat clear ground before mixing it in',
+    () => {
+      const clearance = ENEMY_PLACEMENT.introClearanceTiles;
+      const flat = ENEMY_PLACEMENT.introFlatTiles;
+      for (const id of IDS) {
+        for (const { seed, level, meta } of samplesFor(id)) {
+          const label = `${id}#${seed}`;
+          const map = level.map;
+          const enemies = enemyObjects(level);
+          const objects = level.objects ?? [];
+
+          for (const intro of meta.enemyIntros) {
+            const atSpot = enemies.filter((e) => Math.round(Number(e.x)) === intro.x);
+            expect(atSpot, `${label} ${intro.type} at ${intro.x}`).toHaveLength(1);
+            const placed = atSpot[0]!;
+            expect(placed.type, `${label} intro type`).toBe(intro.type);
+
+            // Flat, hazard-free runway around the intro: no gaps, spikes or
+            // springs right next to the solo introduction.
+            for (let dx = -flat; dx <= flat; dx++) {
+              const cx = intro.x + dx;
+              expect(map[15][cx], `${label} intro ${intro.x} floor ${cx}`).toBe('#');
+              expect(map[14][cx], `${label} intro ${intro.x} stand ${cx}`).toBe('.');
+            }
+
+            // Flyers additionally need clear air over their patrol pad.
+            if (intro.type === 'enemy.race') {
+              const air = ENEMY_PLACEMENT.raceClearRadiusTiles;
+              for (let dx = -air; dx <= air; dx++) {
+                const cx = intro.x + dx;
+                for (let y = 8; y <= 13; y++) {
+                  expect(
+                    map[y][cx],
+                    `${label} race intro ${intro.x} clear row ${y} col ${cx}`,
+                  ).toBe('.');
+                }
+              }
+            }
+
+            // Nothing else (enemy or moving platform) nearby.
+            for (const object of objects) {
+              if (object === placed) continue;
+              const type = String(object.type);
+              if (!type.startsWith('enemy.') && !type.startsWith('platform.')) continue;
+              const ox = Number(object.x);
+              expect(
+                Math.abs(ox - intro.x),
+                `${label} ${intro.type} intro ${intro.x} has ${type} at ${ox}`,
+              ).toBeGreaterThan(clearance);
+            }
+
+            // Mixed appearances of this new enemy come only after its intro.
+            for (const enemy of enemies) {
+              if (enemy === placed || enemy.type !== intro.type) continue;
+              expect(
+                Number(enemy.x),
+                `${label} mixed ${intro.type} before/next to intro ${intro.x}`,
+              ).toBeGreaterThan(intro.x + clearance);
+            }
+          }
+        }
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'never puts a Race Condition over a gap, spike strip or required jump',
+    () => {
+      const radius = ENEMY_PLACEMENT.raceClearRadiusTiles;
+      for (const id of ['1-3', '1-5'] as const) {
+        for (const { seed, level } of samplesFor(id)) {
+          const label = `${id}#${seed}`;
+          const map = level.map;
+          const objects = level.objects ?? [];
+          const races = enemyObjects(level).filter((o) => o.type === 'enemy.race');
+          expect(races.length, `${label} race count`).toBeGreaterThan(0);
+          for (const race of races) {
+            const x = Math.round(Number(race.x));
+            for (let dx = -radius; dx <= radius; dx++) {
+              const cx = x + dx;
+              expect(map[15][cx], `${label} race ${x} floor ${cx}`).toBe('#');
+              expect(map[14][cx], `${label} race ${x} hazard ${cx}`).toBe('.');
+              for (let y = 8; y <= 13; y++) {
+                expect(map[y][cx], `${label} race ${x} overhead ${y},${cx}`).toBe('.');
+              }
+            }
+            for (const object of objects) {
+              if (object.type !== 'platform.moving') continue;
+              const ox = Number(object.x);
+              const dx = Number(object.dx ?? 0);
+              const left = Math.min(ox, ox + dx) - 1;
+              const right = Math.max(ox, ox + dx) + 1;
+              expect(
+                left <= x + radius && right >= x - radius,
+                `${label} race ${x} swept by moving platform ${ox}+${dx}`,
+              ).toBe(false);
+            }
           }
         }
       }

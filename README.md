@@ -47,7 +47,7 @@ It is for players who want a short, readable platformer with some weird compiler
 - **Seasonal hazards:** water loss, slippery ground, wind gusts, and freezing, each with its own counterplay.
 - **Boss fight:** The Error has six hit points, a stun window, projectiles, and weather phases that cycle all five seasons before a mixed-weather finale.
 - **Power-ups:** hotfix/pepper, double jump, shield, magnet, health, water bottles, and coffee.
-- **Enemy variety:** walkers, chasers, jumpers, shooters, and a boss.
+- **Enemy variety:** walkers, chasers, jumpers, shooters, Memory Leaks, Race Conditions, Null Pointers, and a boss.
 - **Procedural layouts:** non-boss levels are rebuilt from a seed at runtime; the boss arena stays fixed.
 - **Movement feel:** acceleration-based movement, variable-height jumps, coyote time, and jump buffering.
 - **Progression:** level unlocks, best coins and score per level, and persistent settings.
@@ -62,10 +62,10 @@ It is for players who want a short, readable platformer with some weird compiler
 | ID | Name | Season | Notes |
 | :--- | :--- | :--- | :--- |
 | `1-1` | Spring | Spring | Safe baseline. No season meter. Chasers and a spring. |
-| `1-2` | Summer | Summer | Water meter, bottles, a moving platform, and pepper. |
-| `1-3` | Rainy | Rainy | Slippery ground, spike sections, and a shield. |
-| `1-4` | Autumn | Autumn | Wind gusts, shield, magnet, and pepper. |
-| `1-5` | Winter | Winter | Freeze meter, coffee, and double jump. |
+| `1-2` | Summer | Summer | Water meter, bottles, a moving platform, pepper, and Memory Leaks. |
+| `1-3` | Rainy | Rainy | Slippery ground, spike sections, a shield, and Race Conditions. |
+| `1-4` | Autumn | Autumn | Wind gusts, shield, magnet, pepper, and Null Pointers. |
+| `1-5` | Winter | Winter | Freeze meter, coffee, double jump, and all three new enemies. |
 | `2-1` | The Error | Summer → Autumn → Winter → Spring → Rainy → Mixed | Boss arena. Six HP, seasonal weather flips, hidden exit. |
 
 World names come from `src/levels/worlds.ts`:
@@ -107,6 +107,9 @@ Every 25 coins grants one extra life outside hardcore.
 - **Chaser:** follows the player but stops at walls and ledges.
 - **Jumper:** waits, then hops toward the player on a cooldown.
 - **Shooter:** fires aimed projectiles; the `mobile` variant patrols while shooting.
+- **Memory Leak** (`enemy.leak`, from `1-2`): slow patrol blob that drops up to three puddles at a time. Each puddle warns for `0.3 s`, hurts for `2.5 s`, then disappears.
+- **Race Condition** (`enemy.race`, from `1-3`): sine-wave flyer with a harmless afterimage `0.25 s` behind. Only its solid body can hurt you or be stomped.
+- **Null Pointer** (`enemy.null`, from `1-4`): harmless outline for `2 s`, flickers for `0.4 s`, then turns solid for `1.5 s` and dashes once toward you, stopping at walls and ledges. Only the solid form hurts or can be stomped.
 - **The Error** (level `2-1`): six HP. It patrols and throws `null` / `NaN` projectiles, then stuns itself. A stomp only deals damage while it is stunned. The arena opens in summer, then each hit cycles the weather through autumn, winter, spring and rainy; at 1 HP all five seasons mix for the final phase, which fires faster and persists through the defeat sequence. Defeating it opens the hidden exit.
 
 ### Progression and modes
@@ -118,7 +121,8 @@ Every 25 coins grants one extra life outside hardcore.
 - **Menu screens:** Tutorial shows the core controls. High Score lists the best coins and score for every seasonal level. Settings stores music and SFX toggles, resets scores, and deletes saved data.
 - **Result screen:** shows coins, score, lives, best score, and a post-level lore panel.
 - **Tuning:** press `` ` `` during play to edit physics values live; overrides persist under `decoding-seasons.tuning.v1`.
-- **Audio:** `public/audio/level.mp3` plays on normal stages/menus and `public/audio/boss.mp3` plays on the boss stage. Core SFX (jump, click, hit, stomp, boss attack, pickup, level clear, defeat) are synthesized in-browser and respect the SFX toggle.
+- **Audio:** music tracks play per context (menu, season, boss, results, cutscenes). SFX — including the new Memory Leak drop, Race Condition whoosh, and Null Pointer dash cues — are synthesized in-browser and respect the SFX toggle.
+- **Seasonal obstacle skins:** spikes, one-way planks, and moving platforms use season-specific art for spring, summer, rainy, autumn, and winter; the boss arena keeps its dusk stone look. Collision is identical across skins.
 
 ## Controls
 
@@ -251,7 +255,7 @@ export const WORLDS: World[] = [
 npm run validate
 ```
 
-Non-boss levels use the procedural generator. World 1 levels are long (~264-296 tiles) layouts split into four sections (`introduce`, `practise`, `combine`, `final`) separated by flat rest areas; seasonal drinks are paced from the live speed/physics config so meters never run out between them. Add a profile in `src/config/generation.ts` if you want a custom width, enemy count, or pickups; unknown IDs fall back to the `1-1` profile. `src/utils/levelReachability.ts` provides `isGoalReachable()` for base-movement passability checks.
+Non-boss levels use the procedural generator. World 1 levels are long (~264-296 tiles) layouts split into four sections (`introduce`, `practise`, `combine`, `final`) separated by flat rest areas; seasonal drinks are paced from the live speed/physics config so meters never run out between them. Enemy pools roll out the new enemies from `1-2` to `1-4` and mix them all in `1-5`; each new enemy first appears once on flat ground with nothing nearby (placement rules and enemy numbers live in `src/config/enemies.ts`). Add a profile in `src/config/generation.ts` if you want a custom width, enemy count, or pickups; unknown IDs fall back to the `1-1` profile. `src/utils/levelReachability.ts` provides `isGoalReachable()` for base-movement passability checks.
 
 Level objects are placed in tile coordinates. Real examples from the repo:
 

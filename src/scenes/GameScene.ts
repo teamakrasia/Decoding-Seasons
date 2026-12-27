@@ -32,6 +32,7 @@ import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
 import { BossProjectile } from '@/entities/BossProjectile';
 import type { PowerUp } from '@/entities/PowerUp';
+import type { Puddle } from '@/entities/Puddle';
 import { Projectile } from '@/entities/Projectile';
 import { SeasonPickup } from '@/entities/SeasonPickup';
 import type { Spring } from '@/entities/Spring';
@@ -54,6 +55,7 @@ export interface WorldGroups {
   platforms: Phaser.Physics.Arcade.Group;
   powerups: Phaser.Physics.Arcade.Group;
   projectiles: Phaser.Physics.Arcade.Group;
+  puddles: Phaser.Physics.Arcade.Group;
 }
 
 interface GameSceneData {
@@ -136,6 +138,7 @@ export class GameScene extends Phaser.Scene {
       platforms: this.physics.add.group({ allowGravity: false }),
       powerups: this.physics.add.group({ allowGravity: false }),
       projectiles: this.physics.add.group({ allowGravity: true }),
+      puddles: this.physics.add.group({ allowGravity: false }),
     };
 
     this.level = new LevelManager(this, def);
@@ -342,6 +345,10 @@ export class GameScene extends Phaser.Scene {
       this.handleProjectile(object as Projectile | BossProjectile);
     });
 
+    this.physics.add.overlap(this.player, this.groups.puddles, (_p, object) => {
+      this.handlePuddle(object as Puddle);
+    });
+
     this.physics.add.collider(this.groups.projectiles, this.level.solids, (object) => {
       const projectile = object as Projectile | BossProjectile;
       if (projectile instanceof BossProjectile) projectile.poof();
@@ -422,8 +429,13 @@ export class GameScene extends Phaser.Scene {
   private handleEnemy(enemy: Enemy): void {
     if (!enemy.alive) return;
 
+    const canHurt = enemy.canHurt();
+    const canStomp = enemy.canBeStomped();
+    if (!canHurt && !canStomp) return;
+
     const player = this.player;
-    const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
+    const stomping =
+      canStomp && player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
 
     if (enemy instanceof Boss) {
       const boss = enemy;
@@ -460,7 +472,13 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (!canHurt) return;
     this.damagePlayer(enemy.x, false);
+  }
+
+  private handlePuddle(puddle: Puddle): void {
+    if (!puddle.active || !puddle.harmful) return;
+    this.damagePlayer(puddle.x, false);
   }
 
   private handleSpring(spring: Spring): void {

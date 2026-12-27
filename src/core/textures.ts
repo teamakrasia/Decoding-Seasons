@@ -1,6 +1,12 @@
 import Phaser from 'phaser';
 import { seededRandom } from '@/utils/math';
-import { bakeMaterial, createObstacleSkins } from '@/core/graphics';
+import {
+  bakeMaterial,
+  createObstacleSkins,
+  isPlatformSkinTheme,
+  onewaySkinKey,
+  platformSkinKey,
+} from '@/core/graphics';
 
 /**
  * All base art is **generated at runtime** with the canvas API.
@@ -17,6 +23,12 @@ import { bakeMaterial, createObstacleSkins } from '@/core/graphics';
 export const TEX = {
   hero: 'hero',
   walker: 'walker',
+  leak: 'leak',
+  race: 'race',
+  nullSolid: 'null-solid',
+  nullOutline: 'null-outline',
+  puddleWarn: 'puddle-warn',
+  puddleActive: 'puddle-active',
   npc: 'npc',
   coin: 'coin',
   goal: 'goal',
@@ -76,7 +88,12 @@ export function groundTexturesFor(theme?: string): { grass: string; dirt: string
 
 /** Pick the one-way platform texture for a level theme. */
 export function onewayTextureFor(theme?: string): string {
-  return theme === 'dusk' ? DUSK_TEXTURES.oneway : TEX.tileOneway;
+  return isPlatformSkinTheme(theme) ? onewaySkinKey(theme) : TEX.tileOneway;
+}
+
+/** Pick the moving-platform texture for a level theme. */
+export function platformTextureFor(theme?: string): string {
+  return isPlatformSkinTheme(theme) ? platformSkinKey(theme) : TEX.platform;
 }
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -696,6 +713,211 @@ function drawWalker(ctx: Ctx, palette: WalkerPalette = WALKER_PURPLE): void {
   frame(32, 2, -1);
 }
 
+/** Memory Leak: a wobbling toxic goo blob, two 32×32 frames. */
+function drawLeak(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, squash: number) => {
+    const h = 18 + squash;
+    const top = 29 - h;
+
+    // Ground ooze footprint and hanging drip.
+    ctx.fillStyle = '#147a68';
+    ctx.beginPath();
+    ctx.ellipse(ox + 16, 29, 12, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2dd4a8';
+    ctx.fillRect(ox + 6, 26, 3, 4 - squash);
+
+    // Main blob.
+    ctx.fillStyle = '#147a68';
+    rounded(ctx, ox + 4, top, 24, h, 10);
+    ctx.fill();
+    ctx.fillStyle = '#2dd4a8';
+    rounded(ctx, ox + 6, top + 2, 20, h - 4, 8);
+    ctx.fill();
+
+    // Glossy highlight and bubbles.
+    ctx.fillStyle = '#8ff7dd';
+    rounded(ctx, ox + 8, top + 3, 13, 6, 4);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    circle(ctx, ox + 21, top + 11, 1.6);
+    ctx.fill();
+    circle(ctx, ox + 10, top + 14, 1.2);
+    ctx.fill();
+
+    // Eyes.
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, ox + 12, top + 10, 3);
+    ctx.fill();
+    circle(ctx, ox + 20, top + 10, 3);
+    ctx.fill();
+    ctx.fillStyle = '#0d3b33';
+    circle(ctx, ox + 12.8, top + 10.4, 1.4);
+    ctx.fill();
+    circle(ctx, ox + 20.8, top + 10.4, 1.4);
+    ctx.fill();
+  };
+  frame(0, 0);
+  frame(32, 2);
+}
+
+/** Race Condition: a coral dart-bird flapping on its sine path, two frames. */
+function drawRace(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, wingUp: boolean) => {
+    // Trail fin.
+    ctx.fillStyle = '#a82a44';
+    ctx.beginPath();
+    ctx.moveTo(ox + 7, 16);
+    ctx.lineTo(ox + 1, wingUp ? 11 : 21);
+    ctx.lineTo(ox + 9, 19);
+    ctx.closePath();
+    ctx.fill();
+
+    // Swept wing.
+    ctx.fillStyle = '#ffb3c0';
+    ctx.beginPath();
+    if (wingUp) {
+      ctx.moveTo(ox + 11, 14);
+      ctx.lineTo(ox + 17, 3);
+      ctx.lineTo(ox + 23, 14);
+    } else {
+      ctx.moveTo(ox + 11, 18);
+      ctx.lineTo(ox + 17, 29);
+      ctx.lineTo(ox + 23, 18);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Body.
+    ctx.fillStyle = '#a82a44';
+    rounded(ctx, ox + 7, 11, 21, 11, 5);
+    ctx.fill();
+    ctx.fillStyle = '#ff5d73';
+    rounded(ctx, ox + 9, 12, 17, 7, 3);
+    ctx.fill();
+
+    // Nose and eye.
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.moveTo(ox + 27, 15);
+    ctx.lineTo(ox + 32, 17);
+    ctx.lineTo(ox + 27, 19);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, ox + 22, 15, 2.4);
+    ctx.fill();
+    ctx.fillStyle = '#3b1220';
+    circle(ctx, ox + 22.6, 15.2, 1.1);
+    ctx.fill();
+  };
+  frame(0, true);
+  frame(32, false);
+}
+
+/** Null Pointer: dark solid form or its harmless sketching outline. */
+function drawNull(ctx: Ctx, solid: boolean): void {
+  ctx.clearRect(0, 0, 32, 32);
+  const body = (): void => {
+    ctx.beginPath();
+    ctx.moveTo(16, 3);
+    ctx.lineTo(26, 9);
+    ctx.lineTo(26, 22);
+    ctx.lineTo(21, 26);
+    ctx.lineTo(16, 23);
+    ctx.lineTo(11, 26);
+    ctx.lineTo(6, 22);
+    ctx.lineTo(6, 9);
+    ctx.closePath();
+  };
+  if (solid) {
+    body();
+    ctx.fillStyle = '#272b4d';
+    ctx.fill();
+    ctx.strokeStyle = '#8f9bff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#555fa8';
+    rounded(ctx, 9, 7, 14, 5, 2.5);
+    ctx.fill();
+    ctx.fillStyle = '#7ef2d0';
+    circle(ctx, 12, 16, 2.4);
+    ctx.fill();
+    circle(ctx, 20, 16, 2.4);
+    ctx.fill();
+    ctx.fillStyle = '#14162b';
+    circle(ctx, 12.5, 16.4, 1.1);
+    ctx.fill();
+    circle(ctx, 20.5, 16.4, 1.1);
+    ctx.fill();
+  } else {
+    body();
+    ctx.fillStyle = 'rgba(143, 155, 255, 0.16)';
+    ctx.fill();
+    ctx.strokeStyle = '#8f9bff';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([3, 2]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(143, 155, 255, 0.55)';
+    circle(ctx, 12, 16, 1.8);
+    ctx.fill();
+    circle(ctx, 20, 16, 1.8);
+    ctx.fill();
+  }
+}
+
+/** Memory Leak puddle: amber "!" warning, then a harmful toxic puddle. */
+function drawPuddle(ctx: Ctx, active: boolean): void {
+  ctx.clearRect(0, 0, 48, 18);
+  if (active) {
+    ctx.fillStyle = '#0b463c';
+    ctx.beginPath();
+    ctx.ellipse(24, 11, 22, 6.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1f9e83';
+    ctx.beginPath();
+    ctx.ellipse(24, 11, 18.5, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8ff7dd';
+    ctx.fillRect(11, 8.5, 7, 1.8);
+    ctx.fillRect(29, 12, 4, 1.4);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.arc(18, 11.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(33, 10, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // High-contrast amber ellipse with a dark "!" so the 0.3 s telegraph
+    // reads even next to a bright seasonal background and under the blob.
+    ctx.fillStyle = 'rgba(255, 214, 102, 0.82)';
+    ctx.beginPath();
+    ctx.ellipse(24, 11, 22, 6.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#4a3008';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(24, 11, 21.5, 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffe89a';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.ellipse(24, 11, 21.5, 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#4a3008';
+    ctx.fillRect(23, 6.5, 2, 5);
+    ctx.beginPath();
+    ctx.arc(24, 14, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawHero(ctx: Ctx): void {
   const ink = '#241a12';
   const body = '#f7a83c';
@@ -853,6 +1075,12 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, (ctx) => drawWalker(ctx));
   makeCanvas(scene, TEX.enemyBody, 64, 32, (ctx) => drawWalker(ctx, WALKER_NEUTRAL));
+  makeCanvas(scene, TEX.leak, 64, 32, drawLeak);
+  makeCanvas(scene, TEX.race, 64, 32, drawRace);
+  makeCanvas(scene, TEX.nullSolid, 32, 32, (ctx) => drawNull(ctx, true));
+  makeCanvas(scene, TEX.nullOutline, 32, 32, (ctx) => drawNull(ctx, false));
+  makeCanvas(scene, TEX.puddleWarn, 48, 18, (ctx) => drawPuddle(ctx, false));
+  makeCanvas(scene, TEX.puddleActive, 48, 18, (ctx) => drawPuddle(ctx, true));
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
@@ -893,6 +1121,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
 
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.enemyBody, 2, 32);
+  addStripFrames(scene, TEX.leak, 2, 32);
+  addStripFrames(scene, TEX.race, 2, 32);
 
   createObstacleSkins(scene);
   const flat: string[] = [TEX.particle, TEX.rain, TEX.snow, TEX.leaf, TEX.dust];

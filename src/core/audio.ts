@@ -33,7 +33,10 @@ export type SfxKey =
   | 'npc-talk'
   | 'meter-warn'
   | 'goal'
-  | 'bump';
+  | 'bump'
+  | 'leak-drop'
+  | 'race-whoosh'
+  | 'null-dash';
 
 type Tone = {
   freq: number;
@@ -162,6 +165,19 @@ const SFX: Record<SfxKey, Tone | Tone[]> = {
     { freq: 196, endFreq: 392, duration: 0.22, type: 'triangle', gain: 0.04 },
   ],
   bump: { freq: 120, endFreq: 68, duration: 0.055, type: 'sine', gain: 0.038 },
+  // Phase 2 enemy cues.
+  'leak-drop': [
+    { freq: 210, endFreq: 88, duration: 0.15, type: 'sine', gain: 0.045 },
+    { freq: 720, endFreq: 260, duration: 0.09, noise: true, filter: 'bandpass', q: 3, gain: 0.022 },
+  ],
+  'race-whoosh': [
+    { freq: 700, endFreq: 2400, duration: 0.2, noise: true, filter: 'bandpass', q: 2.2, gain: 0.026, attack: 0.05, release: 0.08 },
+    { freq: 520, endFreq: 840, duration: 0.12, type: 'triangle', gain: 0.014 },
+  ],
+  'null-dash': [
+    { freq: 760, endFreq: 190, duration: 0.12, type: 'square', gain: 0.032 },
+    { freq: 1900, endFreq: 520, duration: 0.12, noise: true, filter: 'highpass', q: 1.2, gain: 0.022 },
+  ],
 };
 
 /* ------------------------------------------------------------------ music */

@@ -65,7 +65,7 @@ Objects are placed in tile units and may sit on empty tiles.
 | `id`          | string                         | yes      | Unique. Shown on level-select cards and saved as the key.  |
 | `world`       | number                         | yes      | Groups levels in level select.                             |
 | `name`        | string                         | yes      | Display name.                                              |
-| `theme`       | `"meadow" \| "cave" \| "dusk"` | no       | Defaults to `"meadow"`. Unknown themes fall back silently. |
+| `theme`       | `"meadow" \| "cave" \| "dusk" \| "spring" \| "summer" \| "rainy" \| "autumn" \| "winter"` | no | Defaults to `"meadow"`. Unknown themes fall back silently. Seasonal themes also select themed platform/spike skins. |
 | `tileSize`    | number                         | no       | Defaults to `32`. Change only if you know why.             |
 | `playerStart` | `{ x, y }`                     | yes      | Tile coordinates. Must not be inside a solid tile.         |
 | `legend`      | `{ "<char>": "<kind>" }`       | yes      | Maps map characters to tile kinds.                         |
@@ -136,6 +136,9 @@ passed through untouched — that is how each type gets its own options.
 | `coin`            | —                   | Collectible worth 10 points. Bobs.                   |
 | `goal`            | —                   | Level exit. **Every level needs exactly one.**       |
 | `enemy.walker`    | —                   | Patrols, turns at walls and ledges. Stomp to defeat. |
+| `enemy.leak`      | —                   | Slow blob; drops warning-first puddles. Stomp to defeat. |
+| `enemy.race`      | —                   | Sine-wave flyer with a harmless afterimage. Stomp the solid body. |
+| `enemy.null`      | —                   | Outline/flicker/solid cycle; dashes while solid. Stomp only while solid. |
 | `npc.keeper`      | `name`, `lines[]`   | Friendly NPC. Bumps into them to read dialogue.      |
 | `platform.moving` | `dx`, `dy`, `speed` | Glides back and forth. `dx`/`dy` are in tiles.       |
 

@@ -153,6 +153,27 @@ That is the whole change: new file, one line, one JSON object. Stomping, points,
 and death already work because `GameScene.handleEnemy` talks to the `Enemy`
 base class.
 
+### Conditional contact, tunables, and the new enemies
+
+Override `canHurt()` and/or `canBeStomped()` on your `Enemy` subclass when the
+enemy is only dangerous part of the time. `GameScene.handleEnemy` checks both
+before applying contact damage or a stomp. The three late-game enemies are
+worked examples:
+
+- `src/entities/enemies/MemoryLeak.ts` (`enemy.leak`) patrols and spawns
+  `Puddle` objects (in the dedicated `scene.groups.puddles` group) that only
+  harm after their warning finishes.
+- `src/entities/enemies/RaceCondition.ts` (`enemy.race`) is a gravity-free
+  flyer whose afterimage is a separate image object, not a physics body.
+- `src/entities/enemies/NullPointer.ts` (`enemy.null`) cycles outline →
+  flicker → solid and only hurts or can be stomped while solid.
+
+Keep enemy numbers in `src/config/enemies.ts` (`ENEMIES`); generator rules for
+solo introductions and Race Condition clearance are in `ENEMY_PLACEMENT` there.
+If an enemy needs its own sound, add a key and recipe to `SFX` in
+`src/core/audio.ts` and call `playSfx(scene, 'your-key')`; it automatically
+respects the SFX toggle.
+
 ### The one thing to remember: groups
 
 `Enemy` handles patrol logic, death, and points, but it does **not** add itself
@@ -173,7 +194,8 @@ through it and it will fall through the floor.
 - [ ] body size/offset set in the constructor
 - [ ] `scene.groups.enemies.add(this)` in the constructor
 - [ ] registered in `src/content/index.ts`
-- [ ] used in a level JSON
+- [ ] tunables in `src/config/` (see `enemies.ts`)
+- [ ] used in a level JSON (or added to a generator enemy pool)
 - [ ] `npm run typecheck && npm test`
 
 ---
@@ -328,9 +350,13 @@ export const THEMES = {
 };
 ```
 
-The background is three parallax layers of ellipses; the theme only changes
-colours. That is enough to make a level feel like a different place without any
-new art.
+The background is layered parallax scenery driven by the theme. Seasonal
+obstacles are themed too: `createObstacleSkins` in `src/core/graphics.ts`
+generates `oneway-<theme>`, `platform-<theme>`, and `spike-<theme>` textures for
+the themes in `PLATFORM_SKIN_THEMES` (`spring`, `summer`, `rainy`, `autumn`,
+`winter`, `dusk`; dusk one-way uses `tile-stone-oneway`). Levels with an
+unlisted/undefined theme fall back to the classic textures. Collision sizes do
+not change between skins, so adding a skin is purely visual.
 
 ---
 
@@ -349,15 +375,11 @@ new art.
 
 ## 8. Audio
 
-The base game is silent: no `AudioManager`, no mute key, no files. Adding sound
-is an optional extension rather than a gap. The seams:
-
-1. put files in `public/audio/`,
-2. load them in `PreloadScene`,
-3. call a guarded `this.sound.play('jump')` at the event site (e.g. `Player`
-   after a jump, or from an event-bus listener),
-4. start music on the first user gesture — browsers block audio before it,
-5. add a mute toggle and persist it, like the tuning panel persists numbers.
-
-The game must remain playable with every audio file deleted. If you ship a
-track, record its license.
+Music plays from `public/audio/` via `src/core/audio.ts` (loaded in
+`PreloadScene`); synthesized SFX use the same module's WebAudio `SFX` recipes and
+`playSfx(scene, key)`. `playSfx` is a no-op when `save.settings.sfx` is off, so
+new sounds automatically respect the Settings/Pause toggle. Add a key to
+`SfxKey` and a recipe to `SFX` for a new effect, then call `playSfx` at the
+event site (examples: `leak-drop`, `race-whoosh`, `null-dash`). The game must
+remain playable with every audio file deleted. If you ship a track, record its
+license.

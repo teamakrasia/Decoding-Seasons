@@ -1,4 +1,5 @@
-﻿import { generationFor, pickupMaxGapTiles, SEASON_DRINK_SECONDS } from '@/config/generation';
+﻿import { ENEMY_PLACEMENT, type NewEnemyType } from '@/config/enemies';
+import { generationFor, pickupMaxGapTiles, SEASON_DRINK_SECONDS } from '@/config/generation';
 import type { LevelDef, PowerUpKind, Season, SpawnSpec } from '@/types';
 
 type Rng = () => number;
@@ -57,10 +58,17 @@ export interface LevelRestArea {
   end: number;
 }
 
+/** A guaranteed solo introduction spot for one of the new enemies. */
+export interface EnemyIntro {
+  type: NewEnemyType;
+  x: number;
+}
+
 /** Extra build metadata, used by the generator unit tests. */
 export interface GeneratedLevelMeta {
   sections: LevelSection[];
   restAreas: LevelRestArea[];
+  enemyIntros: EnemyIntro[];
 }
 
 interface BuildCtx {
@@ -115,24 +123,30 @@ function enemyPoolFor(levelId: string): SpawnSpec[] {
     return [
       { type: 'enemy.chaser', x: 0, y: 0 },
       { type: 'enemy.jumper', x: 0, y: 0 },
+      { type: 'enemy.leak', x: 0, y: 0 },
     ];
   if (levelId === '1-3')
     return [
       { type: 'enemy.chaser', x: 0, y: 0 },
       { type: 'enemy.jumper', x: 0, y: 0 },
       { type: 'enemy.shooter', x: 0, y: 0 },
+      { type: 'enemy.race', x: 0, y: 0 },
     ];
   if (levelId === '1-4')
     return [
       { type: 'enemy.chaser', x: 0, y: 0, speedMultiplier: 1.75 },
       { type: 'enemy.jumper', x: 0, y: 0 },
       { type: 'enemy.shooter', x: 0, y: 0 },
+      { type: 'enemy.null', x: 0, y: 0 },
     ];
   if (levelId === '1-5')
     return [
       { type: 'enemy.chaser', x: 0, y: 0 },
       { type: 'enemy.jumper', x: 0, y: 0 },
       { type: 'enemy.shooter', x: 0, y: 0, mobile: true },
+      { type: 'enemy.leak', x: 0, y: 0 },
+      { type: 'enemy.race', x: 0, y: 0 },
+      { type: 'enemy.null', x: 0, y: 0 },
     ];
   return [
     { type: 'enemy.chaser', x: 0, y: 0 },
@@ -491,21 +505,224 @@ function canPlaceEnemy(
   return true;
 }
 
+function isNewEnemyType(type: string): type is NewEnemyType {
+  return (ENEMY_PLACEMENT.introOrder as readonly string[]).includes(type);
+}
+
+/** Solid floor with no hazard or gap across `x ± radius`. */
+function hasFlatGroundPad(ctx: BuildCtx, x: number, radius: number): boolean {
+  for (let dx = -radius; dx <= radius; dx++) {
+    const cx = x + dx;
+    if (cx < PLAY_START || cx > ctx.width - PLAY_END_OFFSET) return false;
+    if (!hasFloor(ctx, cx)) return false;
+    if (getTile(ctx, cx, GROUND_STAND_ROW) !== '.') return false;
+  }
+  return true;
+}
+
+/**
+ * True when the columns `x ± radius` also have no overhead platform, bridge or
+ * solid tile in the flyer's vertical band. Ground features only occupy rows 12
+ * and 13, so checking rows 8..13 keeps the whole air band clear.
+ */
+function hasClearOverhead(ctx: BuildCtx, x: number, radius: number): boolean {
+  for (let dx = -radius; dx <= radius; dx++) {
+    const cx = x + dx;
+    for (let y = 8; y <= 13; y++) {
+      if (getTile(ctx, cx, y) !== '.') return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Race Condition drifts inside a three-column flat pad with clear air and no
+ * moving platform sweeping through its patrol, so it never blocks a jump.
+ */
+/** True when a moving platform's swept body (3 tiles wide) comes near `x ± radius`. */
+function movingPlatformNear(ctx: BuildCtx, x: number, radius: number): boolean {
+  const margin = radius + 2;
+  return ctx.objects.some((o) => {
+    if (String(o.type) !== 'platform.moving') return false;
+    const ox = Number(o.x);
+    const dx = Number(o.dx ?? 0);
+    // The 96px sprite is centred on tile `ox` and sweeps to `ox + dx`.
+    const left = Math.min(ox, ox + dx) - 1;
+    const right = Math.max(ox, ox + dx) + 1;
+    return left <= x + margin && right >= x - margin;
+  });
+}
+
+function isRaceSpotClear(ctx: BuildCtx, x: number): boolean {
+  const radius = ENEMY_PLACEMENT.raceClearRadiusTiles;
+  if (!hasFlatGroundPad(ctx, x, radius)) return false;
+  if (!hasClearOverhead(ctx, x, radius)) return false;
+  return !movingPlatformNear(ctx, x, radius);
+}
+
+function findIntroSpot(
+  ctx: BuildCtx,
+  type: NewEnemyType,
+  restAreas: LevelRestArea[],
+  reserved: number[],
+): number | null {
+  const clearance = ENEMY_PLACEMENT.introClearanceTiles;
+  const pad = ENEMY_PLACEMENT.introFlatTiles;
+  const minX = PLAY_START;
+  const maxX = ctx.width - PLAY_END_OFFSET;
+  // Intros always step left-to-right in `introOrder`, so their order along
+  // the level matches the order they are taught.
+  const scanStart =
+    reserved.length > 0 ? Math.max(...reserved) + clearance + 1 : minX;
+
+  // Intros prefer left-to-right in `introOrder` (so their order along the
+  // level matches the order they are taught). If the space after the previous
+  // intro is too crowded, wrap around and use a quiet spot before it instead.
+  const ranges: Array<[number, number]> = [
+    [scanStart, maxX],
+    [minX, Math.min(scanStart - 1, maxX)],
+  ];
+
+  // Prefer a spot with literally nothing else nearby; if the level is busy,
+  // retry with clear ground and air still guaranteed (hazards, gaps, spikes
+  // and springs are map tiles, so they must be cleared via the flat pad).
+  for (const strict of [true, false]) {
+    for (const [from, to] of ranges) {
+      for (let x = from; x <= to; x++) {
+        if (reserved.some((rx) => Math.abs(rx - x) <= clearance)) continue;
+        if (!canPlaceEnemy(ctx, x, [], 0, restAreas)) continue;
+        if (!hasFlatGroundPad(ctx, x, pad)) continue;
+        if (type === 'enemy.race') {
+          // Prefer a fully clear intro window; when the level is dense, keep
+          // the patrol pad columns themselves clear of overhead tiles (the
+          // race's body plus drift stays within x ± 1 column).
+          const airRadius = strict ? pad : ENEMY_PLACEMENT.raceClearRadiusTiles;
+          if (!hasClearOverhead(ctx, x, airRadius)) continue;
+          if (movingPlatformNear(ctx, x, ENEMY_PLACEMENT.raceClearRadiusTiles)) continue;
+        } else if (strict && !hasClearOverhead(ctx, x, pad)) {
+          continue;
+        }
+        const blocked = ctx.objects.some((o) => {
+          if (Math.abs(Math.round(Number(o.x)) - x) > clearance) return false;
+          if (strict) return true;
+          const objectType = String(o.type);
+          return objectType.startsWith('enemy.') || objectType.startsWith('platform.');
+        });
+        if (blocked) continue;
+        return x;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Guaranteed last resort for a crowded seed: choose a flat ground window
+ * outside rest areas with nothing else within the intro clearance, then clear
+ * hazards and overhead bridges/platforms inside the window so the new enemy
+ * still gets a quiet solo introduction. Gaps are never filled and rest areas
+ * stay enemy-free, so reachability and pacing rules are preserved.
+ */
+function carveIntroSpot(
+  ctx: BuildCtx,
+  type: NewEnemyType,
+  restAreas: LevelRestArea[],
+  reserved: number[],
+): number | null {
+  const clearance = ENEMY_PLACEMENT.introClearanceTiles;
+  const pad = ENEMY_PLACEMENT.introFlatTiles;
+  const minX = PLAY_START + pad;
+  const maxX = ctx.width - PLAY_END_OFFSET - pad;
+  const scanStart = reserved.length > 0 ? Math.max(...reserved) + clearance + 1 : minX;
+  const ranges: Array<[number, number]> = [
+    [Math.min(scanStart, maxX), maxX],
+    [minX, Math.min(scanStart - 1, maxX)],
+  ];
+
+  for (const [from, to] of ranges) {
+    for (let x = from; x <= to; x++) {
+      if (reserved.some((rx) => Math.abs(rx - x) <= clearance)) continue;
+      if (restAreas.some((r) => x + pad >= r.start && x - pad < r.end)) continue;
+      if (ctx.objects.some((o) => Math.abs(Math.round(Number(o.x)) - x) <= clearance)) {
+        continue;
+      }
+      if (type === 'enemy.race' && movingPlatformNear(ctx, x, clearance)) continue;
+
+      let floor = true;
+      for (let dx = -pad; dx <= pad; dx++) {
+        if (!hasFloor(ctx, x + dx)) {
+          floor = false;
+          break;
+        }
+      }
+      if (!floor) continue;
+
+      for (let dx = -pad; dx <= pad; dx++) {
+        const cx = x + dx;
+        const stand = getTile(ctx, cx, GROUND_STAND_ROW);
+        if (stand === '^' || stand === 'S') setTile(ctx, cx, GROUND_STAND_ROW, '.');
+        for (let y = 8; y <= 13; y++) {
+          if (getTile(ctx, cx, y) === '=') setTile(ctx, cx, y, '.');
+        }
+      }
+      return x;
+    }
+  }
+  return null;
+}
+
 function placeEnemies(
   ctx: BuildCtx,
   cfg: { enemyCount: [number, number] },
   restAreas: LevelRestArea[],
-): void {
+): EnemyIntro[] {
   const [emin, emax] = cfg.enemyCount;
   const target = int(ctx.rng, emin, emax);
   const pool = enemyPoolFor(ctx.levelId);
   const chosen: number[] = [];
+  const intros: EnemyIntro[] = [];
+  const introX = new Map<NewEnemyType, number>();
   const minX = PLAY_START;
   const maxX = ctx.width - PLAY_END_OFFSET;
+  const clearance = ENEMY_PLACEMENT.introClearanceTiles;
 
-  const add = (x: number): void => {
+  // 1. Introduce every new enemy once, in order, on quiet flat ground before
+  // any mixed enemy types are scattered through the level.
+  for (const type of ENEMY_PLACEMENT.introOrder) {
+    const spec = pool.find((item) => item.type === type);
+    if (!spec) continue;
+    const spot = findIntroSpot(ctx, type, restAreas, intros.map((intro) => intro.x));
+    const x =
+      spot ?? carveIntroSpot(ctx, type, restAreas, intros.map((intro) => intro.x));
+    if (x === null) continue;
+    intros.push({ type, x });
+    introX.set(type, x);
     chosen.push(x);
-    ctx.objects.push({ ...pick(ctx.rng, pool), x, y: GROUND_STAND_ROW });
+    ctx.objects.push({ ...spec, x, y: GROUND_STAND_ROW });
+  }
+
+  const nearIntro = (x: number): boolean =>
+    intros.some((intro) => Math.abs(intro.x - x) <= clearance);
+
+  const specAllowedAt = (spec: SpawnSpec, x: number): boolean => {
+    const type = String(spec.type);
+    if (isNewEnemyType(type)) {
+      const intro = introX.get(type);
+      // Mixed appearances of a new enemy only start after its solo intro.
+      if (intro === undefined || x <= intro + clearance) return false;
+    }
+    if (type === 'enemy.race') return isRaceSpotClear(ctx, x);
+    return true;
+  };
+
+  const tryPlace = (x: number, minSeparation: number): boolean => {
+    if (!canPlaceEnemy(ctx, x, chosen, minSeparation, restAreas)) return false;
+    if (nearIntro(x)) return false;
+    const allowed = pool.filter((spec) => specAllowedAt(spec, x));
+    if (allowed.length === 0) return false;
+    chosen.push(x);
+    ctx.objects.push({ ...pick(ctx.rng, allowed), x, y: GROUND_STAND_ROW });
+    return true;
   };
 
   // Relax spacing in passes so enemies prefer to stay spread out.
@@ -515,23 +732,23 @@ function placeEnemies(
     while (chosen.length < target && guard < 6000) {
       guard++;
       const x = int(ctx.rng, minX, maxX);
-      if (!canPlaceEnemy(ctx, x, chosen, minSeparation, restAreas)) continue;
-      add(x);
+      tryPlace(x, minSeparation);
     }
   }
 
   // Deterministic sweep from a random offset: guarantees the configured
   // minimum count even if the random probes get unlucky, while still keeping
-  // rest areas, spawn/goal zones and hazards clear.
+  // rest areas, spawn/goal zones, intros and hazards clear.
   if (chosen.length < target) {
     const span = maxX - minX + 1;
     const offset = int(ctx.rng, 0, span - 1);
     for (let i = 0; i < span && chosen.length < target; i++) {
       const x = minX + ((offset + i) % span);
-      if (!canPlaceEnemy(ctx, x, chosen, 2, restAreas)) continue;
-      add(x);
+      tryPlace(x, 2);
     }
   }
+
+  return intros;
 }
 
 /* ---------------------------------------------------------------- coins */
@@ -613,7 +830,7 @@ export function generateLevelWithMeta(
   if (template.id === '2-1' && template.world === 2) {
     return {
       level: structuredClone(template),
-      meta: { sections: [], restAreas: [] },
+      meta: { sections: [], restAreas: [], enemyIntros: [] },
     };
   }
 
@@ -694,7 +911,7 @@ export function generateLevelWithMeta(
 
   placeSeasonPickups(ctx);
   placePowerups(ctx, cfg.powerups);
-  placeEnemies(ctx, cfg, restAreas);
+  const enemyIntros = placeEnemies(ctx, cfg, restAreas);
   placeCoins(ctx, cfg, sections);
 
   // Goal.
@@ -727,7 +944,7 @@ export function generateLevelWithMeta(
       map: ctx.grid.map((row) => row.join('')),
       objects: cleaned,
     },
-    meta: { sections, restAreas },
+    meta: { sections, restAreas, enemyIntros },
   };
 }
 

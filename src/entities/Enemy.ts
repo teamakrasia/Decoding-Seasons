@@ -32,6 +32,16 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   protected abstract tick(time: number, delta: number): void;
 
+  /** Whether side contact hurts the player right now (instant enemies always do). */
+  canHurt(): boolean {
+    return true;
+  }
+
+  /** Whether a stomp from above defeats this enemy right now. */
+  canBeStomped(): boolean {
+    return true;
+  }
+
   /** Stomped: flatten, fade, then remove. */
   kill(): void {
     if (!this.alive) return;

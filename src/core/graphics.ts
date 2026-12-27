@@ -58,6 +58,261 @@ const SPIKES: Record<string, [string, string]> = {
   winter: ['#6fc8f5', '#ffffff'],
 };
 
+export const spikeKey = (theme?: string): string => (theme && theme in SPIKES ? `spike-${theme}` : 'spike');
+
+/** Themes with their own one-way / moving platform skins. */
+export const PLATFORM_SKIN_THEMES = [
+  'spring',
+  'summer',
+  'rainy',
+  'autumn',
+  'winter',
+  'dusk',
+] as const;
+export type PlatformSkinTheme = (typeof PLATFORM_SKIN_THEMES)[number];
+
+/** Dusk keeps the carved stone slab already drawn in textures.ts. */
+export function isPlatformSkinTheme(theme: unknown): theme is PlatformSkinTheme {
+  return typeof theme === 'string' && (PLATFORM_SKIN_THEMES as readonly string[]).includes(theme);
+}
+
+export function onewaySkinKey(theme: PlatformSkinTheme): string {
+  return theme === 'dusk' ? 'tile-stone-oneway' : `oneway-${theme}`;
+}
+
+export function platformSkinKey(theme: PlatformSkinTheme): string {
+  return `platform-${theme}`;
+}
+
+interface PlankPalette {
+  body: string;
+  top: string;
+  shade: string;
+  seam: string;
+  accent: string;
+  support: string;
+}
+
+const PLANK_PALETTES: Record<PlatformSkinTheme, PlankPalette> = {
+  spring: {
+    body: '#b9783f',
+    top: '#76c96a',
+    shade: '#855126',
+    seam: 'rgba(35, 70, 25, 0.35)',
+    accent: '#ffb7d5',
+    support: '#5d7a3a',
+  },
+  summer: {
+    body: '#c7863b',
+    top: '#ffd66b',
+    shade: '#8c571f',
+    seam: 'rgba(80, 40, 0, 0.32)',
+    accent: '#fff0a8',
+    support: '#a8672a',
+  },
+  rainy: {
+    body: '#3e6177',
+    top: '#8ecbe0',
+    shade: '#264253',
+    seam: 'rgba(0, 20, 35, 0.45)',
+    accent: '#c4f1ff',
+    support: '#1b3140',
+  },
+  autumn: {
+    body: '#a9552c',
+    top: '#f5a623',
+    shade: '#733419',
+    seam: 'rgba(50, 15, 0, 0.38)',
+    accent: '#ffc15e',
+    support: '#5e2a15',
+  },
+  winter: {
+    body: '#7fb4d8',
+    top: '#ffffff',
+    shade: '#4f7fa3',
+    seam: 'rgba(30, 60, 90, 0.35)',
+    accent: '#dff4ff',
+    support: '#5f90b5',
+  },
+  dusk: {
+    body: '#514250',
+    top: '#c28e9b',
+    shade: '#342a3f',
+    seam: 'rgba(20, 12, 28, 0.55)',
+    accent: '#d2a3ae',
+    support: '#271e34',
+  },
+};
+
+/**
+ * One-way jump plank for a theme. The walkable face starts at y=6 and ends at
+ * y=14, exactly matching the 8px static strip built by `LevelManager`.
+ */
+function drawOnewaySkin(ctx: CanvasRenderingContext2D, theme: PlatformSkinTheme): void {
+  const p = PLANK_PALETTES[theme];
+  ctx.clearRect(0, 0, 32, 32);
+
+  ctx.fillStyle = p.support;
+  ctx.fillRect(6, 14, 3, 4);
+  ctx.fillRect(23, 14, 3, 4);
+
+  ctx.fillStyle = p.body;
+  ctx.fillRect(0, 6, 32, 8);
+  ctx.fillStyle = p.top;
+  ctx.fillRect(0, 6, 32, 3);
+  ctx.fillStyle = p.shade;
+  ctx.fillRect(0, 12, 32, 2);
+  ctx.fillStyle = p.seam;
+  ctx.fillRect(0, 6, 1, 8);
+  ctx.fillRect(31, 6, 1, 8);
+
+  if (theme === 'spring') {
+    // Moss tufts and a blossom bud on top.
+    ctx.fillStyle = p.shade;
+    ctx.fillRect(4, 8, 2, 2);
+    ctx.fillRect(21, 8, 2, 2);
+    ctx.fillStyle = p.accent;
+    ctx.fillRect(11, 7, 2, 2);
+    ctx.fillRect(26, 6, 2, 2);
+  } else if (theme === 'summer') {
+    // Sun-bleached rope lashings.
+    ctx.fillStyle = p.seam;
+    ctx.fillRect(5, 6, 2, 8);
+    ctx.fillRect(25, 6, 2, 8);
+    ctx.fillStyle = p.accent;
+    ctx.fillRect(5, 8, 2, 1);
+    ctx.fillRect(25, 8, 2, 1);
+  } else if (theme === 'rainy') {
+    // Wet highlight streak and beads.
+    ctx.fillStyle = p.accent;
+    ctx.fillRect(2, 9, 12, 1);
+    ctx.fillRect(19, 10, 9, 1);
+    ctx.fillStyle = p.top;
+    ctx.fillRect(8, 13, 2, 2);
+    ctx.fillRect(22, 13, 2, 2);
+  } else if (theme === 'autumn') {
+    // Fallen leaf resting on the plank.
+    ctx.fillStyle = p.accent;
+    ctx.beginPath();
+    ctx.moveTo(17, 9);
+    ctx.lineTo(23, 10);
+    ctx.lineTo(19, 12);
+    ctx.lineTo(15, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = p.shade;
+    ctx.fillRect(5, 7, 6, 1);
+  } else if (theme === 'winter') {
+    // Icicles hanging under the snow cap.
+    ctx.fillStyle = p.accent;
+    for (const x of [3, 10, 17, 25]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 14);
+      ctx.lineTo(x + 2, 14);
+      ctx.lineTo(x + 1, 18);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = p.shade;
+    ctx.fillRect(0, 11, 32, 1);
+  } else {
+    // Dusk: carved stone face with a centre mortar joint.
+    ctx.fillStyle = PLANK_PALETTES.dusk.shade;
+    ctx.fillRect(0, 15, 32, 2);
+    ctx.fillStyle = '#805f76';
+    ctx.fillRect(0, 9, 32, 2);
+    ctx.fillStyle = '#342a3f';
+    ctx.fillRect(15, 9, 2, 7);
+    ctx.fillStyle = '#675261';
+    ctx.fillRect(17, 11, 1, 4);
+  }
+}
+
+/** Moving platform art per theme. Same 96x24 footprint; walkable face at y=2. */
+function drawPlatformSkin(ctx: CanvasRenderingContext2D, theme: PlatformSkinTheme): void {
+  const p = PLANK_PALETTES[theme];
+  ctx.clearRect(0, 0, 96, 24);
+
+  ctx.fillStyle = p.body;
+  ctx.beginPath();
+  ctx.moveTo(5, 2);
+  ctx.arcTo(96, 2, 96, 20, 5);
+  ctx.arcTo(96, 20, 0, 20, 5);
+  ctx.arcTo(0, 20, 0, 2, 5);
+  ctx.arcTo(0, 2, 96, 2, 5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = p.top;
+  ctx.fillRect(2, 3, 92, 5);
+  ctx.fillStyle = p.shade;
+  ctx.fillRect(2, 17, 92, 3);
+
+  if (theme === 'dusk') {
+    ctx.fillStyle = p.accent;
+    ctx.fillRect(2, 3, 92, 1);
+    ctx.fillStyle = p.shade;
+    for (const x of [24, 48, 72]) ctx.fillRect(x, 4, 2, 13);
+    ctx.fillStyle = '#675261';
+    for (const x of [10, 36, 60, 84]) ctx.fillRect(x, 9, 4, 1);
+  } else {
+    // Shared fastening bolts; the trim differs per season.
+    ctx.fillStyle = p.seam;
+    for (const x of [10, 48, 86]) {
+      ctx.beginPath();
+      ctx.arc(x, 12, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (theme === 'spring') {
+    // Hanging moss and a pink blossom.
+    ctx.fillStyle = '#4f9e56';
+    for (const x of [18, 30, 62, 78]) ctx.fillRect(x, 20, 4, 2 + (x % 3));
+    ctx.fillStyle = p.accent;
+    ctx.fillRect(40, 4, 4, 3);
+    ctx.fillRect(52, 9, 3, 2);
+  } else if (theme === 'summer') {
+    // Rope wraps near both ends.
+    ctx.fillStyle = p.accent;
+    for (const x of [14, 15, 16, 78, 79, 80]) ctx.fillRect(x, 3, 1, 16);
+    ctx.fillStyle = p.shade;
+    ctx.fillRect(38, 4, 20, 1);
+  } else if (theme === 'rainy') {
+    // Rain sheen and droplets dripping off the edge.
+    ctx.fillStyle = p.accent;
+    ctx.fillRect(8, 9, 26, 1);
+    ctx.fillRect(56, 10, 24, 1);
+    ctx.fillStyle = p.top;
+    for (const x of [22, 44, 70]) ctx.fillRect(x, 20, 2, 3);
+  } else if (theme === 'autumn') {
+    // Leaf scuffs and a bright amber trim.
+    ctx.fillStyle = p.accent;
+    for (const x of [20, 44, 70]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 8);
+      ctx.lineTo(x + 7, 10);
+      ctx.lineTo(x + 2, 12);
+      ctx.lineTo(x - 4, 10);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (theme === 'winter') {
+    // Snow lounges on top and icicles hang below.
+    ctx.fillStyle = p.top;
+    for (const x of [8, 30, 56, 78]) ctx.fillRect(x, 1, 12, 4);
+    ctx.fillStyle = p.accent;
+    for (const x of [6, 20, 36, 52, 66, 82]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 20);
+      ctx.lineTo(x + 4, 20);
+      ctx.lineTo(x + 2, 24);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+
 export function createObstacleSkins(scene: Phaser.Scene): void {
   for (const [season, [base, tip]] of Object.entries(SPIKES)) {
     const key = `spike-${season}`;
@@ -81,9 +336,24 @@ export function createObstacleSkins(scene: Phaser.Scene): void {
     });
     tex.refresh();
   }
-}
 
-export const spikeKey = (theme?: string): string => (theme && theme in SPIKES ? `spike-${theme}` : 'spike');
+  for (const theme of PLATFORM_SKIN_THEMES) {
+    if (theme !== 'dusk') {
+      const onewayKey = onewaySkinKey(theme);
+      if (!scene.textures.exists(onewayKey)) {
+        const tex = scene.textures.createCanvas(onewayKey, 32, 32)!;
+        drawOnewaySkin(tex.getContext(), theme);
+        tex.refresh();
+      }
+    }
+    const platformKey = platformSkinKey(theme);
+    if (!scene.textures.exists(platformKey)) {
+      const tex = scene.textures.createCanvas(platformKey, 96, 24)!;
+      drawPlatformSkin(tex.getContext(), theme);
+      tex.refresh();
+    }
+  }
+}
 
 const mix = (a: number, b: number, t: number): number =>
   [16, 8, 0].reduce((out, n) => out | (Math.round(((a >> n) & 255) * (1 - t) + ((b >> n) & 255) * t) << n), 0);

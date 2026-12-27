@@ -3,6 +3,9 @@ import { Coin } from '@/entities/Coin';
 import { Boss } from '@/entities/enemies/Boss';
 import { Chaser } from '@/entities/enemies/Chaser';
 import { Jumper } from '@/entities/enemies/Jumper';
+import { MemoryLeak } from '@/entities/enemies/MemoryLeak';
+import { NullPointer } from '@/entities/enemies/NullPointer';
+import { RaceCondition } from '@/entities/enemies/RaceCondition';
 import { Shooter } from '@/entities/enemies/Shooter';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
@@ -145,6 +148,15 @@ registerEntity('enemy.shooter', (scene, spec) => {
     texture: textureOption(data),
   });
 });
+
+/* Memory Leak: slow goo blob that leaves temporary damaging puddles. */
+registerEntity('enemy.leak', (scene, spec) => new MemoryLeak(scene, spec.x, spec.y));
+
+/* Race Condition: sine-wave flyer with a harmless trailing afterimage. */
+registerEntity('enemy.race', (scene, spec) => new RaceCondition(scene, spec.x, spec.y));
+
+/* Null Pointer: outline / flicker / solid-dash cycle; only solid hurts. */
+registerEntity('enemy.null', (scene, spec) => new NullPointer(scene, spec.x, spec.y));
 
 /* The Error: seasonal boss with three phases. */
 registerEntity('enemy.boss', (scene, spec) => {
