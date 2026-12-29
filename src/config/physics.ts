@@ -38,7 +38,9 @@ export const TUNING = {
   /** Upward speed from a spring, px/s. */
   springVelocity: 1000,
 
-  /** Fastest slide down a held wall, px/s. Kept slow so wall-to-wall swaps stay easy. */
+  /** How long the hero sticks to a wall before starting to slide, ms. */
+  wallHugMs: 320,
+  /** Fastest slide down a wall, px/s. Kept slow so wall-to-wall swaps stay easy. */
   wallSlideSpeed: 65,
   /** How quickly sliding slows to wallSlideSpeed, px/s². */
   wallSlideAccel: 5200,
@@ -117,6 +119,7 @@ export const TUNING_META: Record<TuningKey, TuningMeta> = {
   jumpBufferMs: { label: 'jump buffer (ms)', step: 10, min: 0, max: 300 },
   stompBounce: { label: 'stomp bounce', step: 10, min: 0, max: 900 },
   springVelocity: { label: 'spring power', step: 20, min: 0, max: 1800 },
+  wallHugMs: { label: 'wall hug time (ms)', step: 20, min: 0, max: 1000 },
   wallSlideSpeed: { label: 'wall slide speed', step: 10, min: 0, max: 600 },
   wallSlideAccel: { label: 'wall slide accel', step: 100, min: 200, max: 8000 },
   wallJumpX: { label: 'wall jump x', step: 10, min: 100, max: 600 },

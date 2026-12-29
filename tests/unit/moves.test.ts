@@ -3,6 +3,7 @@ import {
   canDash,
   climbJumpVelocity,
   dashDirection,
+  heldWallJump,
   nearestAnchor,
   pullStep,
   shouldClimb,
@@ -13,11 +14,21 @@ import { padKeys } from '@/systems/gamepad';
 import { InputManager } from '@/systems/InputManager';
 
 describe('movement rules', () => {
-  it('attaches only when airborne and holding into the wall', () => {
+  it('hugs any airborne wall contact and only breaks ties with direction', () => {
     expect(wallSide(false, true, false, -1)).toBe(-1);
-    expect(wallSide(false, false, true, 1)).toBe(1);
-    expect(wallSide(false, true, false, 1)).toBe(0);
+    expect(wallSide(false, true, false, 1)).toBe(-1);
+    expect(wallSide(false, false, true, 0)).toBe(1);
+    expect(wallSide(false, true, true, -1)).toBe(-1);
+    expect(wallSide(false, true, true, 1)).toBe(1);
     expect(wallSide(true, true, false, -1)).toBe(0);
+  });
+
+  it('wall jumps when holding jump and pressing away from the hugged wall', () => {
+    expect(heldWallJump(-1, 1, true)).toBe(true);
+    expect(heldWallJump(1, -1, true)).toBe(true);
+    expect(heldWallJump(-1, -1, true)).toBe(false);
+    expect(heldWallJump(-1, 1, false)).toBe(false);
+    expect(heldWallJump(0, 1, true)).toBe(false);
   });
 
   it('gates dash by cooldown and one air dash', () => {

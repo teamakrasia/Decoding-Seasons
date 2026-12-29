@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { canDash, dashDirection, wallSide } from '@/entities/movement/moves';
+import { canDash, dashDirection, heldWallJump, wallSide } from '@/entities/movement/moves';
 import type { Traversal } from '@/entities/movement/Traversal';
 import type { MeleeCombat } from '@/entities/combat/MeleeCombat';
 import { HeroMotion } from '@/art/heroMotion';
@@ -58,6 +58,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private airDash = true;
   private wallCoyote = 0;
   private lastWall = 0;
+  private wallHugSide: -1 | 0 | 1 = 0;
+  private wallHugStart = 0;
   private lockUntil = 0;
   private buffer = 0;
   private jumpCutDone = true;
@@ -142,7 +144,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const onGround = this.body.blocked.down;
     const maxRun = TUNING.maxRun * this.speedMultiplier;
     const dir = (snap.right ? 1 : 0) - (snap.left ? 1 : 0);
-    const wall = wallSide(onGround, this.body.blocked.left, this.body.blocked.right, dir);
+    const wallLeft = this.body.blocked.left || (!onGround && this.traversal?.solidBeside(-1) === true);
+    const wallRight = this.body.blocked.right || (!onGround && this.traversal?.solidBeside(1) === true);
+    const rawWall = wallSide(onGround, wallLeft, wallRight, dir);
+    // Any wall contact hugs automatically. Pressing away walks off unless jump
+    // is held (that launches a wall jump instead). Contact is ignored during
+    // the short post-jump lock so the hero cannot instantly re-grab the wall
+    // they just left.
+    let wall: -1 | 0 | 1 = time >= this.lockUntil ? rawWall : 0;
+    if (wall !== 0 && dir === -wall && !snap.jumpHeld) wall = 0;
 
     // Refill air jumps on solid ground, even while a jump is buffered.
     if (onGround) this.airJumps = this.maxAirJumps;
@@ -246,13 +256,28 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (!locked && !fast) this.body.setVelocityX(approach(this.body.velocity.x, target, accel * dt));
 
     if (wall !== 0) {
+      if (this.wallHugSide !== wall) {
+        this.wallHugSide = wall;
+        this.wallHugStart = time;
+      }
       this.lastWall = wall;
       this.wallCoyote = TUNING.wallJumpCoyoteMs;
-      if (this.body.velocity.y > TUNING.wallSlideSpeed) {
+      // Hug: freeze on the wall briefly — and for as long as jump is held —
+      // then slide gently. Only falling speed is affected; upward momentum
+      // carries through.
+      const hugging = snap.jumpHeld || time - this.wallHugStart < TUNING.wallHugMs;
+      if (hugging) {
+        if (this.body.velocity.y > 0) {
+          this.body.setVelocityY(
+            Math.max(0, this.body.velocity.y - TUNING.wallSlideAccel * dt),
+          );
+        }
+      } else if (this.body.velocity.y > TUNING.wallSlideSpeed) {
         this.body.setVelocityY(Math.max(TUNING.wallSlideSpeed, this.body.velocity.y - TUNING.wallSlideAccel * dt));
       }
       this.fallSpeed = 0;
     } else {
+      this.wallHugSide = 0;
       this.wallCoyote = onGround ? 0 : Math.max(0, this.wallCoyote - delta);
     }
 
@@ -264,37 +289,37 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     let airJumped = false;
 
     // --- jump ------------------------------------------------------------
-    // A grounded jump wins. If there is no coyote time left, the subclass gets
-    // a chance to spend the press on an air jump instead.
-    if (this.buffer > 0) {
-      if (this.coyote > 0) {
-        this.body.setVelocityY(-TUNING.jumpVelocity);
-        this.buffer = 0;
-        this.coyote = 0;
-        this.jumpCutDone = false;
-        this.jumpStartedAt = time;
-        this.fallSpeed = 0;
-        playSfx(this.scene, 'jump');
-      } else if (this.wallCoyote > 0) {
-        this.facing = -this.lastWall;
-        this.setFlipX(this.facing < 0);
-        this.body.setVelocity(this.facing * TUNING.wallJumpX, -TUNING.wallJumpY);
-        this.lockUntil = time + TUNING.wallJumpLockMs;
-        this.wallCoyote = 0;
-        this.buffer = 0;
-        this.jumpCutDone = false;
-        this.jumpStartedAt = time;
-        this.fallSpeed = 0;
-        this.motion.wallJump(time);
-        playSfx(this.scene, 'wall-jump');
-      } else if (this.tryAirJump()) {
-        airJumped = true;
-        this.buffer = 0;
-        this.jumpCutDone = false;
-        this.jumpStartedAt = time;
-        this.fallSpeed = 0;
-        playSfx(this.scene, 'jump');
-      }
+    // Grounded jump wins. A wall jump triggers from a buffered press, or by
+    // holding jump and pressing away from a hugged wall (wall-to-wall climb).
+    const wallJump = this.wallCoyote > 0 && (this.buffer > 0 || heldWallJump(wall, dir, snap.jumpHeld));
+    if (this.buffer > 0 && this.coyote > 0) {
+      this.body.setVelocityY(-TUNING.jumpVelocity);
+      this.buffer = 0;
+      this.coyote = 0;
+      this.jumpCutDone = false;
+      this.jumpStartedAt = time;
+      this.fallSpeed = 0;
+      playSfx(this.scene, 'jump');
+    } else if (wallJump) {
+      this.facing = -this.lastWall;
+      this.setFlipX(this.facing < 0);
+      this.body.setVelocity(this.facing * TUNING.wallJumpX, -TUNING.wallJumpY);
+      this.lockUntil = time + TUNING.wallJumpLockMs;
+      this.wallCoyote = 0;
+      this.wallHugSide = 0;
+      this.buffer = 0;
+      this.jumpCutDone = false;
+      this.jumpStartedAt = time;
+      this.fallSpeed = 0;
+      this.motion.wallJump(time);
+      playSfx(this.scene, 'wall-jump');
+    } else if (this.buffer > 0 && this.tryAirJump()) {
+      airJumped = true;
+      this.buffer = 0;
+      this.jumpCutDone = false;
+      this.jumpStartedAt = time;
+      this.fallSpeed = 0;
+      playSfx(this.scene, 'jump');
     }
 
     // Release early => shorter hop. Only cut once per jump. A tiny grace window

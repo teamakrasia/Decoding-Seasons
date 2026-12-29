@@ -1,16 +1,28 @@
 /** Pure movement rules, kept apart from Phaser so they can be unit tested. */
 
-/** -1 wall on the left, 1 on the right, 0 none. Needs airborne + holding into it. */
+/**
+ * -1 wall on the left, 1 on the right, 0 none. Any airborne wall contact
+ * hugs the wall; `dir` only chooses a side when wedged between two walls.
+ */
 export function wallSide(
   onGround: boolean,
   blockedLeft: boolean,
   blockedRight: boolean,
-  dir: number,
+  dir = 0,
 ): -1 | 0 | 1 {
   if (onGround) return 0;
-  if (blockedLeft && dir < 0) return -1;
-  if (blockedRight && dir > 0) return 1;
+  if (blockedLeft && blockedRight) return dir < 0 ? -1 : 1;
+  if (blockedLeft) return -1;
+  if (blockedRight) return 1;
   return 0;
+}
+
+/**
+ * Holding jump while hugging a wall and pressing away from it launches a
+ * wall jump toward the pressed direction (away from the wall).
+ */
+export function heldWallJump(wall: number, dir: number, jumpHeld: boolean): boolean {
+  return wall !== 0 && jumpHeld && dir === -wall;
 }
 
 export function canDash(time: number, readyAt: number, onGround: boolean, airReady: boolean): boolean {

@@ -12,6 +12,11 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-29 - Wall hug and hold-jump wall swap
+- **Changed**: Wall contact now auto-hugs (sticks briefly, 320 ms, and indefinitely while jump is held) before a slow slide; holding jump and pressing away from a hugged wall triggers a wall jump to the opposite side, making wall-to-wall climbs easy. Buffered-press wall jumps still work.
+- **Files**: `src/entities/Player.ts`, `src/entities/movement/moves.ts`, `src/entities/movement/Traversal.ts`, `src/config/physics.ts`, `tests/unit/moves.test.ts`, `README.md`, `docs/TUNING.md`, `docs/PROGRESS.md`. Verified: typecheck, 119 unit tests, advanced-movement-combat E2E 4/4.
+
+
 ### 2026-12-29 - Slower wall slide for wall-to-wall swaps
 - **Changed**: Kept the hold-into-wall wall slide/jump mechanism, but slowed the wall slide from 110 to 65 px/s (accel 5200 px/s²) so the hero no longer plummets past the opposite wall before the player can swap to it.
 - **Files**: `src/config/physics.ts`, `tests/e2e/advanced-movement-combat.spec.ts`, `docs/TUNING.md`, `docs/PROGRESS.md`. Verified: typecheck, 118 unit tests, advanced-movement-combat E2E 4/4.

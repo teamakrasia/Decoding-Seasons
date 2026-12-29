@@ -47,6 +47,21 @@ export class Traversal {
     return this.hook !== null;
   }
 
+  /**
+   * True when a solid tile sits immediately beside the body on `side`.
+   * Arcade's blocked flags can drop once horizontal velocity reaches zero, so
+   * wall-hug, slide and wall-jump probe the level directly to stay attached.
+   */
+  solidBeside(side: -1 | 1): boolean {
+    const b = this.player.body;
+    const x = side < 0 ? b.left - 3 : b.right + 3;
+    return (
+      this.level.isSolidAt(x, b.top + 5) ||
+      this.level.isSolidAt(x, b.center.y) ||
+      this.level.isSolidAt(x, b.bottom - 5)
+    );
+  }
+
   /** Drop any hook/vine ownership and hand gravity back to the player. */
   release(): void {
     this.hook = null;

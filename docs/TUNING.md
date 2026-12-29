@@ -83,8 +83,9 @@ If a value feels good locally but wrong on a fresh load, it is still only in
 
 | Key                   | Default | What it does                                                        |
 | --------------------- | ------- | ------------------------------------------------------------------- |
-| `wallSlideSpeed`      | 65      | Maximum downward speed while sliding on a held wall, px/s.          |
-| `wallSlideAccel`      | 5200    | How quickly a wall slide slows to `wallSlideSpeed`, px/s².          |
+| `wallHugMs`           | 320     | How long the hero sticks to a wall before starting to slide, ms.     |
+| `wallSlideSpeed`      | 65      | Maximum downward speed while sliding down a wall, px/s.             |
+| `wallSlideAccel`      | 5200    | How quickly a wall hug/slide slows downward speed, px/s².           |
 | `wallJumpX`           | 330     | Horizontal push away from the wall on a wall jump, px/s.            |
 | `wallJumpY`           | 620     | Upward speed on a wall jump, px/s.                                  |
 | `wallJumpLockMs`      | 140     | Time steering input is ignored after a wall jump, ms.               |
