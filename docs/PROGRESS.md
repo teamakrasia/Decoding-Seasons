@@ -12,6 +12,10 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-29 - Slower wall slide for wall-to-wall swaps
+- **Changed**: Kept the hold-into-wall wall slide/jump mechanism, but slowed the wall slide from 110 to 65 px/s (accel 5200 px/s²) so the hero no longer plummets past the opposite wall before the player can swap to it.
+- **Files**: `src/config/physics.ts`, `tests/e2e/advanced-movement-combat.spec.ts`, `docs/TUNING.md`, `docs/PROGRESS.md`. Verified: typecheck, 118 unit tests, advanced-movement-combat E2E 4/4.
+
 ### 2026-12-29 - Advanced movement and action combat overhaul
 - **Changed**: Extended the existing `Player` controller (no rewrite/parallel controller) with one `PlayerInput` snapshot per frame and ability modules:
   - **Traversal** (`src/entities/movement/`): wall slide + wall jump, vine climbing with snap-to-column and top exit hop, pull-grapple and swing-grapple anchors, directional/air dash with cooldown, one air dash, and brief dash i-frames. Movement priority is dead > hurt > dash > grapple > climb > wall-slide/air > ground.

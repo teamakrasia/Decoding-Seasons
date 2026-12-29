@@ -38,9 +38,9 @@ export const TUNING = {
   /** Upward speed from a spring, px/s. */
   springVelocity: 1000,
 
-  /** Fastest slide down a held wall, px/s. */
-  wallSlideSpeed: 110,
-  /** How quickly sliding reaches wallSlideSpeed, px/s². */
+  /** Fastest slide down a held wall, px/s. Kept slow so wall-to-wall swaps stay easy. */
+  wallSlideSpeed: 65,
+  /** How quickly sliding slows to wallSlideSpeed, px/s². */
   wallSlideAccel: 5200,
   /** Wall jump launch, px/s. */
   wallJumpX: 330,

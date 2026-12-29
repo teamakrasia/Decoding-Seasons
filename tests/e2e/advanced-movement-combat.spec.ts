@@ -231,7 +231,7 @@ test('movement: dash, vine climb exit, wall jump and pull/swing grapple', async 
   expect(result.plateau.x).toBeGreaterThan(0);
   expect(Math.round(result.plateau.y)).toBeLessThan(260);
   expect(result.sliding).toBe(true);
-  expect(result.wallSlideVy).toBeLessThanOrEqual(210);
+  expect(result.wallSlideVy).toBeLessThanOrEqual(90);
   expect(result.wallJump.vy).toBeLessThan(-300);
   expect(result.wallJump.vx).toBeLessThan(-100);
   expect(result.pullAttached).toEqual({ hook: true, mode: 'pull' });
