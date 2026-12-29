@@ -1,20 +1,19 @@
 import type { LevelDef } from '@/types';
 
-export type TrialKind = 'wall' | 'chasm' | 'dash';
+export type TrialKind = 'wall' | 'rock-climb' | 'chasm' | 'dash';
 export interface Trial { kind: TrialKind; x: number; width: number }
 
-const WIDTH: Record<TrialKind, number> = { wall: 10, chasm: 20, dash: 15 };
-const ORDER: TrialKind[] = ['wall', 'dash', 'chasm'];
-const SPACING = 70;
+const WIDTH: Record<TrialKind, number> = { wall: 10, 'rock-climb': 22, chasm: 20, dash: 15 };
+const ORDER: TrialKind[] = ['rock-climb', 'wall', 'dash', 'chasm'];
+const SPACING = 65;
 
 /**
- * Which trials a level introduces. New abilities are layered in one level at a
- * time: vines in 1-1, dash in 1-2, grapple chasms from 1-3 onward. Unknown or
- * handcrafted levels keep the full set.
+ * Which trials a level introduces. Every level now includes mandatory floating
+ * rock climbing sections where you must attach, climb up/down, and jump onward.
  */
 const PROGRESSION: Record<string, TrialKind[]> = {
-  '1-1': ['wall'],
-  '1-2': ['wall', 'dash'],
+  '1-1': ['rock-climb', 'wall'],
+  '1-2': ['rock-climb', 'dash', 'wall'],
 };
 
 function trialKindsFor(levelId: string): TrialKind[] {
@@ -24,7 +23,20 @@ function trialKindsFor(levelId: string): TrialKind[] {
 /** One column of a trial, top to bottom. */
 function column(kind: TrialKind, i: number, height: number): string {
   const col = Array.from({ length: height }, (_, y): string => (y >= 15 ? '#' : '.'));
-  if (kind === 'wall') {
+  if (kind === 'rock-climb') {
+    // Floating rock island trial over an open pit:
+    //   cols 0..6:   starting ledge with vine 'V' at col 6 (rows 5..14)
+    //   cols 7..17:  open pit beneath the hanging floating rocks
+    //   cols 7..9:   floating rock 1 (rows 5..12) with climbable 'V' on right face (col 10)
+    //   cols 13..15: high hanging rock 2 (rows 4..10) with climbable 'V' on left face (col 13)
+    //   cols 18..21: exit ledge
+    if (i >= 7 && i < 18) for (let y = 15; y < height; y++) col[y] = '.';
+    if (i === 6) for (let y = 5; y <= 14; y++) col[y] = 'V';
+    if (i >= 7 && i <= 9) for (let y = 5; y <= 12; y++) col[y] = '#';
+    if (i === 10) for (let y = 5; y <= 12; y++) col[y] = 'V';
+    if (i === 13) for (let y = 4; y <= 10; y++) col[y] = 'V';
+    if (i >= 14 && i <= 15) for (let y = 4; y <= 10; y++) col[y] = '#';
+  } else if (kind === 'wall') {
     // A cliff with a vine on its left face: climb the vine, hop right onto
     // the ledge, then walk along the plateau back down to the ground.
     if (i === 4) for (let y = 5; y <= 14; y++) col[y] = 'V';
@@ -75,6 +87,10 @@ export function addTrials(level: LevelDef): { level: LevelDef; trials: Trial[] }
     map = map.map((row, y) => row.slice(0, x) + cols.map((c) => c[y]).join('') + row.slice(x));
     objects = objects.map((o) => (Number(o.x) >= x ? { ...o, x: Number(o.x) + w } : o));
     if (kind === 'wall') objects.push({ type: 'coin', x: x + 7, y: 6 });
+    if (kind === 'rock-climb') {
+      objects.push({ type: 'coin', x: x + 8, y: 4 });
+      objects.push({ type: 'coin', x: x + 14, y: 3 });
+    }
     // Flyers guard every other trial.
     if (n % 2 === 1) objects.push({ type: 'enemy.swooper', x: x + Math.floor(w / 2), y: 4 });
     trials.push({ kind, x, width: w });

@@ -23,6 +23,7 @@ export interface ShooterOptions {
  * ledges and walls). The projectile itself is handled by GameScene.
  */
 export class Shooter extends Enemy {
+  protected override stompable = false;
   private dir = -1;
   private nextShotAt = 0;
   private readonly mobile: boolean;

@@ -6,11 +6,11 @@ import { isGoalReachable } from '@/utils/levelReachability';
 import { validateLevel } from '@/utils/validateLevel';
 
 const EXPECTED: Record<string, string[]> = {
-  '1-1': ['wall'],
-  '1-2': ['wall', 'dash'],
-  '1-3': ['wall', 'dash', 'chasm'],
-  '1-4': ['wall', 'dash', 'chasm'],
-  '1-5': ['wall', 'dash', 'chasm'],
+  '1-1': ['rock-climb', 'wall'],
+  '1-2': ['rock-climb', 'dash', 'wall'],
+  '1-3': ['rock-climb', 'wall', 'dash', 'chasm'],
+  '1-4': ['rock-climb', 'wall', 'dash', 'chasm'],
+  '1-5': ['rock-climb', 'wall', 'dash', 'chasm'],
 };
 
 describe('traversal trials', () => {

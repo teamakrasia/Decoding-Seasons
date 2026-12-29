@@ -38,6 +38,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   crowd: CrowdSide = 0;
   /** Flyers ignore ground crowding. */
   readonly crowds: boolean = true;
+  /** False for armored/spiked foes that must be slashed, pogoed, or dodged. */
+  protected stompable = true;
   /** How fast the enemy patrols, px/s. */
   speed = 60;
 
@@ -75,7 +77,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   /** Whether a stomp from above defeats this enemy right now. */
   canBeStomped(): boolean {
-    return true;
+    return this.stompable;
   }
 
   /** Whether melee / dash / pogo hitboxes can damage this enemy right now. */

@@ -7,6 +7,7 @@ import { BOSS_TUNING } from '@/config/boss';
 import { bossPhaseForSeason } from '@/config/bossBackdrop';
 import type { BossWeatherPhase } from '@/config/bossBackdrop';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { TRAINING_SIGNS } from '@/levels/training';
 import { HARDCORE } from '@/config/hardcore';
 import { TUNING } from '@/config/physics';
 import { POWERUP_TUNING } from '@/config/powerups';
@@ -165,6 +166,10 @@ export class GameScene extends Phaser.Scene {
     const key = `${levelId}:${this.runSeed}`;
     if (checkpoint.key !== key) Object.assign(checkpoint, { key, x: spawn.x, y: spawn.y });
     else this.player.setPosition(checkpoint.x, checkpoint.y);
+
+    if (this.levelDef.id === 'training') {
+      this.drawTrainingSigns();
+    }
 
     // Camera first: the ambient overlays and screen-space effects below need
     // the final zoom in order to fill the viewport correctly.
@@ -540,7 +545,8 @@ export class GameScene extends Phaser.Scene {
    */
   onBossDamaged(boss: Boss): void {
     gameState.addScore(150);
-    this.burst(boss.x, boss.y, 0x9a6cff, 10);
+    this.burst(boss.x, boss.y, 0x9a6cff, 12);
+    this.hitStop(48);
     // Non-lethal hits map the boss HP onto the five phases. The killing blow
     // leaves the final mixed weather running through the defeat tween and
     // plays `boss-defeat` from Boss.defeat().
@@ -555,12 +561,28 @@ export class GameScene extends Phaser.Scene {
   /** Feedback for a melee hit that did not come from a stomp. */
   onMeleeHit(enemy: Enemy, outcome: HitOutcome): void {
     const killed = outcome === 'killed';
-    this.burst(enemy.x, enemy.y, 0x9a6cff, killed ? 8 : 5);
-    this.cameras.main.shake(killed ? 70 : 36, killed ? 0.0035 : 0.0018);
+    this.burst(enemy.x, enemy.y, 0xffffff, killed ? 10 : 6);
+    this.cameras.main.shake(killed ? 85 : 42, killed ? 0.0045 : 0.0022);
+    this.hitStop(killed ? 55 : 32);
     if (killed) {
       gameState.addScore(enemy.points);
       playSfx(this, 'enemy-defeat');
     }
+  }
+
+  private hitStopTimer?: number;
+
+  private hitStop(ms: number): void {
+    const world = this.physics?.world;
+    if (!world || world.isPaused) return;
+    world.pause();
+    if (this.hitStopTimer !== undefined) window.clearTimeout(this.hitStopTimer);
+    this.hitStopTimer = window.setTimeout(() => {
+      this.hitStopTimer = undefined;
+      if (this.sys?.isActive() && this.physics?.world) {
+        this.physics.world.resume();
+      }
+    }, ms);
   }
 
   private handlePuddle(puddle: Puddle): void {
@@ -644,6 +666,10 @@ export class GameScene extends Phaser.Scene {
     if (!this.player.hurt(fromX, this.time.now)) return;
     playSfx(this, 'hurt');
     this.burst(this.player.x, this.player.y, 0xff6b6b, 5);
+    if (this.levelDef.id === 'training') {
+      this.toast('Try again — unlimited tries!');
+      return;
+    }
     if (!gameState.loseLife()) this.gameOver();
   }
 
@@ -684,10 +710,11 @@ export class GameScene extends Phaser.Scene {
 
     this.player.kill();
     playSfx(this, 'hurt');
-    const alive = gameState.loseLife();
+    const isTraining = this.levelDef.id === 'training';
+    const alive = isTraining ? true : gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
 
-    this.time.delayedCall(780, () => {
+    this.time.delayedCall(620, () => {
       if (alive) this.scene.restart({ levelId: this.levelDef.id, seed: this.runSeed, skipHint: true });
       else this.gameOver();
     });
@@ -707,6 +734,15 @@ export class GameScene extends Phaser.Scene {
 
     this.player.body.setVelocity(0, 0);
     this.player.body.enable = false;
+
+    if (this.levelDef.id === 'training') {
+      this.toast('Training complete! Starting 1-1 Spring...');
+      this.time.delayedCall(650, () => {
+        gameState.startRun('1-1');
+        this.scene.start(SCENES.GAME, { levelId: '1-1' });
+      });
+      return;
+    }
 
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
@@ -996,7 +1032,37 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  private burst(x: number, y: number, tint: number, quantity: number): void {
+  private drawTrainingSigns(): void {
+    const ts = this.level.tileSize;
+    for (const sign of TRAINING_SIGNS) {
+      const sx = (sign.tileX + 0.5) * ts;
+      const sy = (sign.tileY + 0.5) * ts;
+      this.add
+        .rectangle(sx, sy, 166, 38, 0x152230, 0.86)
+        .setStrokeStyle(1.5, 0x7ef2d0, 0.8)
+        .setDepth(DEPTH.enemies - 1);
+      this.add
+        .text(sx, sy - 7, sign.title, {
+          fontFamily: '"Press Start 2P", monospace',
+          fontSize: '8px',
+          color: '#7ef2d0',
+          align: 'center',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.enemies);
+      this.add
+        .text(sx, sy + 9, sign.keys, {
+          fontFamily: '"Press Start 2P", monospace',
+          fontSize: '7px',
+          color: '#fff8e7',
+          align: 'center',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.enemies);
+    }
+  }
+
+  burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },

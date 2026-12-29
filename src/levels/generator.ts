@@ -195,7 +195,10 @@ function featGap(
   if (x - 1 < bounds.start || landing + 1 > bounds.end - 1) return null;
 
   for (let gx = x; gx < landing; gx++) clearColumn(ctx, gx);
-  for (let bx = x - 1; bx <= landing; bx++) bridgeAt(ctx, bx);
+  // Only give the gentlest introductory gap a safety bridge; later gaps must be jumped/dashed.
+  if (difficulty === 0 && ctx.levelId === '1-1') {
+    for (let bx = x - 1; bx <= landing; bx++) bridgeAt(ctx, bx);
+  }
   return { kind: 'gap', nextX: landing + 1 + featureSpacing(ctx, difficulty) };
 }
 
@@ -208,7 +211,7 @@ function featPlatform(
 ): FeatureResult | null {
   const len = difficulty === 0 ? int(ctx.rng, 3, 4) : int(ctx.rng, 3, 6);
   // Rows 13 (58px rise) and 12 (90px rise) are both inside the 111px base jump.
-  const row = difficulty === 0 ? 13 : pick(ctx.rng, [13, 12]);
+  const row = difficulty === 0 ? 13 : difficulty === 1 ? pick(ctx.rng, [13, 12, 11]) : pick(ctx.rng, [13, 12, 11, 10]);
   if (x + len > bounds.end - 1) return null;
 
   for (let px = x; px < x + len; px++) {
@@ -232,7 +235,10 @@ function featSpikes(
       setTile(ctx, sx, GROUND_STAND_ROW, '^');
     }
   }
-  for (let bx = x - 2; bx <= x + len + 1; bx++) bridgeAt(ctx, bx);
+  // Spikes should force a jump, dash, or downward pogo — no automatic bridge over every strip.
+  if (difficulty === 0 && ctx.levelId === '1-1') {
+    for (let bx = x - 1; bx <= x + len; bx++) bridgeAt(ctx, bx);
+  }
   return { kind: 'spikes', nextX: x + len + 2 + featureSpacing(ctx, difficulty) };
 }
 

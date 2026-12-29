@@ -665,8 +665,7 @@ export class TitleScene extends Phaser.Scene {
 
   private startNewGame(): void {
     if (!preparePlayPresentation()) return;
-    const first = selectableLevels(1)[0];
-    const levelId = first?.id ?? '1-1';
+    const levelId = 'training';
     gameState.startRun(levelId);
     playCutscene(this, 'intro', (from) => from.scene.start(SCENES.GAME, { levelId }), {
       replay: true,

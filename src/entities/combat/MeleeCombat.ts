@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import { TUNING } from '@/config/physics';
 import { playSfx } from '@/core/audio';
 import { Boss } from '@/entities/enemies/Boss';
@@ -20,6 +21,8 @@ interface ActiveAttack {
   until: number;
   /** Enemies already hit by this swing, so one swing never multi-hits. */
   hit: Set<Enemy>;
+  /** So a single downward swing bounces off spikes at most once. */
+  spikePogoed: boolean;
 }
 
 /**
@@ -36,11 +39,14 @@ export class MeleeCombat {
   private bufferedDown = false;
   private comboStep = 0;
   private comboExpiresAt = 0;
+  private readonly slashGfx: Phaser.GameObjects.Graphics;
 
   constructor(
     private readonly scene: GameScene,
     private readonly player: Player,
-  ) {}
+  ) {
+    this.slashGfx = scene.add.graphics().setDepth(player.depth + 2);
+  }
 
   get attacking(): boolean {
     return this.active !== undefined;
@@ -83,10 +89,27 @@ export class MeleeCombat {
     }
     if (time > attack.until) {
       this.active = undefined;
+      this.slashGfx.clear();
       return;
     }
 
     const box = attackBox(player.body, attack.facing, attack.kind);
+    this.drawSlash(box, attack, time);
+
+    // Hollow Knight-style spike pogo: downward slash bounces off hazard spikes.
+    if (attack.kind === 'down' && !attack.spikePogoed) {
+      const hazards = this.scene.groups.hazards.getChildren() as Phaser.GameObjects.GameObject[];
+      for (const h of hazards) {
+        const hBody = (h as { body?: Phaser.Physics.Arcade.Body | Phaser.Physics.Arcade.StaticBody }).body;
+        if (!hBody || !hBody.enable) continue;
+        if (rectsOverlap(box, hBody)) {
+          attack.spikePogoed = true;
+          this.pogo();
+          this.scene.burst(box.x + box.width / 2, box.y + box.height, 0xfff3b0, 6);
+          break;
+        }
+      }
+    }
     const enemies = this.scene.groups.enemies.getChildren() as Enemy[];
     for (const enemy of enemies) {
       if (!enemy.alive || attack.hit.has(enemy) || !enemy.canBeHit()) continue;
@@ -118,6 +141,7 @@ export class MeleeCombat {
   cancel(): void {
     this.active = undefined;
     this.bufferUntil = -1;
+    this.slashGfx.clear();
   }
 
   /** Reset all combat state, e.g. on a fresh level. */
@@ -163,6 +187,7 @@ export class MeleeCombat {
       facing,
       until: time + TUNING.attackDurationMs,
       hit: new Set(),
+      spikePogoed: false,
     };
 
     player.playAttackAnim(attackAnimKey(kind), time);
@@ -174,5 +199,34 @@ export class MeleeCombat {
   private pogo(): void {
     this.player.pogo();
     playSfx(this.scene, 'pogo');
+  }
+
+  private drawSlash(
+    box: { x: number; y: number; width: number; height: number },
+    attack: ActiveAttack,
+    time: number,
+  ): void {
+    const k = Math.max(0, Math.min(1, (attack.until - time) / TUNING.attackDurationMs));
+    const g = this.slashGfx;
+    g.clear();
+    const color = attack.kind === 'down' ? 0xffe066 : attack.kind === 'dash' ? 0x25d6f2 : 0xffffff;
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    g.fillStyle(color, 0.22 * k);
+    g.fillRoundedRect(box.x, box.y, box.width, box.height, 8);
+    g.lineStyle(4 * k + 1, color, 0.9 * k);
+    if (attack.kind === 'up' || attack.kind === 'down') {
+      const start = attack.kind === 'up' ? Math.PI : 0;
+      const end = attack.kind === 'up' ? Math.PI * 2 : Math.PI;
+      g.beginPath();
+      g.arc(cx, cy, Math.max(box.width, box.height) * 0.44, start, end, false);
+      g.strokePath();
+    } else {
+      const start = attack.facing >= 0 ? -Math.PI * 0.42 : Math.PI * 0.58;
+      const end = attack.facing >= 0 ? Math.PI * 0.42 : Math.PI * 1.42;
+      g.beginPath();
+      g.arc(cx, cy, Math.max(box.width, box.height) * 0.44, start, end, false);
+      g.strokePath();
+    }
   }
 }
