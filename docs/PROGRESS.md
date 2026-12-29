@@ -46,6 +46,7 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 - **Files**: `InputManager.ts`, `gamepad.ts`, `Player.ts`, `movement/moves.ts`, `TouchControls.ts`, `physics.ts`, `TutorialScene.ts`, `main.ts`, `README.md`, `moves.test.ts`.
 - **Verified**: typecheck, unit tests, build. Not tried on a physical controller or phone.
 
+
 ### 2026-12-27 - Fix step 3b: baked rich backgrounds on Low graphics
 
 - **Changed**: Restored the rich old background look for Low graphics by baking scenery/sky into static canvas textures instead of re-enabling per-frame live scenery. src/core/bakedScenery.ts bakes full 5-layer scenery (ridges, trees, cabins, seasonal props, landmarks, mist), spring sky (bands, sun, static clouds, ranges), and non-spring procedural sun/hills/clouds into a few Images with the same scroll factors/depths. Menu/title spring scenery uses the same baked path on Low. Weather particles and expensive postfx remain off on Low.

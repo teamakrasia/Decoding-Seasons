@@ -1019,8 +1019,8 @@ export class GameScene extends Phaser.Scene {
     if (!onTop || !contact) return;
 
     // Small horizontal nudge only; 1:1 felt like wind.
-    body.position.x += platformVx * dt * 0.3;
-    body.updateCenter();
+    actor.x += platformVx * dt * 0.3;
+    body.updateFromGameObject();
 
     // Keep contact on descending platforms without snapping position.
     if (platformVy > 0 && body.velocity.y < platformVy) {
