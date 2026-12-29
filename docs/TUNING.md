@@ -79,6 +79,50 @@ If a value feels good locally but wrong on a fresh load, it is still only in
 | `knockbackX`     | 210     | Horizontal knockback away from a hit, px/s.                     | More dramatic hits; can throw you into pits.                                               |
 | `knockbackY`     | 300     | Upward knockback when hit, px/s.                                | More “popped up” feel.                                                                     |
 
+### Wall, climb, grapple, and dash
+
+| Key                   | Default | What it does                                                        |
+| --------------------- | ------- | ------------------------------------------------------------------- |
+| `wallSlideSpeed`      | 110     | Maximum downward speed while sliding on a held wall, px/s.          |
+| `wallSlideAccel`      | 5200    | How quickly a wall slide reaches `wallSlideSpeed`, px/s².           |
+| `wallJumpX`           | 330     | Horizontal push away from the wall on a wall jump, px/s.            |
+| `wallJumpY`           | 620     | Upward speed on a wall jump, px/s.                                  |
+| `wallJumpLockMs`      | 140     | Time steering input is ignored after a wall jump, ms.               |
+| `wallJumpCoyoteMs`    | 110     | Grace window to wall jump after leaving the wall, ms.               |
+| `climbSpeed`          | 160     | Vertical climb speed on vines, px/s.                                |
+| `climbExitHop`        | 390     | Upward hop when climbing off the top of a vine, px/s.               |
+| `climbSnapSpeed`      | 420     | Horizontal snap toward the vine column centre, px/s.                |
+| `grappleRange`        | 270     | Maximum distance to latch onto an anchor or swing point, px.        |
+| `grapplePullSpeed`    | 620     | Pull speed toward an amber pull anchor, px/s.                       |
+| `grappleMinLength`    | 36      | Rope length floor for a pull (also sets the swing radius), px.      |
+| `grappleReleaseBoost` | 120     | Extra launch speed when releasing a pull, px/s.                     |
+| `swingAccel`          | 900     | Input-driven swing acceleration, px/s².                             |
+| `swingDamping`        | 0.985   | Per-frame velocity retention while swinging.                        |
+| `swingMaxSpeed`       | 780     | Speed cap while swinging, px/s.                                     |
+| `swingPullCorrection` | 8       | How strongly the rope keeps the hero at its length while swinging.  |
+| `dashSpeed`           | 620     | Dash horizontal speed, px/s.                                        |
+| `dashMs`              | 160     | Dash duration, ms. Distance ≈ `dashSpeed × dashMs / 1000`.          |
+| `dashCooldownMs`      | 450     | Minimum time between dashes, ms.                                    |
+| `dashIFramesMs`       | 120     | Brief invulnerability at the start of a dash, ms.                   |
+
+### Melee combat and pogo
+
+| Key                | Default | What it does                                                         |
+| ------------------ | ------- | -------------------------------------------------------------------- |
+| `pogoBounce`       | 430     | Upward bounce after a down-slash hits an enemy, px/s.                |
+| `attackDamage`     | 1       | Damage dealt per melee hit (basic enemies have 2 HP, flyers 1 HP).   |
+| `attackRange`      | 36      | Reach of side combo slashes, px.                                     |
+| `attackUpRange`    | 48      | Reach of the up slash above the body, px.                            |
+| `attackDownRange`  | 48      | Reach of the air down slash below the body, px.                      |
+| `attackHeight`     | 34      | Vertical thickness of side slash hitboxes, px.                       |
+| `attackUpWidth`    | 32      | Width of the up slash hitbox, px.                                    |
+| `attackDownWidth`  | 36      | Width of the down slash hitbox, px.                                  |
+| `dashAttackRange`  | 48      | Reach of the dash attack, px.                                        |
+| `attackCooldownMs` | 260     | Minimum time between attack presses, ms.                             |
+| `attackDurationMs` | 180     | How long the attack hitbox stays active and the pose locks, ms.      |
+| `comboWindowMs`    | 420     | Time after a side slash in which the next press advances the combo.  |
+| `comboBufferMs`    | 180     | How early an attack press is remembered before cooldown ends, ms.    |
+
 ### The jump-height formula
 
 Jump height in pixels is approximately:
@@ -162,6 +206,7 @@ Some numbers are structural and live where they are used:
 | Number                      | Where                   | Why not tuning?                      |
 | --------------------------- | ----------------------- | ------------------------------------ |
 | Enemy patrol speed          | `Walker.speed = 62`     | Per-enemy, not global feel.          |
+| Enemy melee HP / hit-stun   | `Enemy.ts` subclass fields | Per-enemy balance; override `hp`, `hitStunMs`, `hitInvulnMs`, `knockbackX/Y` in the subclass. |
 | Moving platform speed       | level JSON `speed`      | Per-platform.                        |
 | Coin bob speed              | `Coin` tween            | Cosmetic.                            |
 | Camera follow lerp/deadzone | `GameScene.setupCamera` | Changing it mid-run is disorienting. |
@@ -186,12 +231,12 @@ persisted, and reset with `0`.
 ```ts
 export const TUNING = {
   // …
-  dashSpeed: 520,
+  dashSpeed: 620,
 };
 
 export const TUNING_META = {
   // …
-  dashSpeed: { label: 'dash speed', step: 20, min: 100, max: 1200 },
+  dashSpeed: { label: 'dash speed', step: 20, min: 200, max: 1200 },
 };
 ```
 

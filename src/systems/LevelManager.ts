@@ -2,8 +2,9 @@ import { spikeKey } from '@/core/graphics';
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { createEntity } from '@/core/Registry';
-import { groundTexturesFor, onewayTextureFor } from '@/core/textures';
+import { TEX, groundTexturesFor, onewayTextureFor } from '@/core/textures';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
+import type { Anchor } from '@/entities/movement/moves';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
 import { tileCenter } from '@/utils/math';
@@ -35,6 +36,8 @@ export class LevelManager {
   readonly oneways: Phaser.Physics.Arcade.StaticGroup;
 
   goal?: Goal;
+  readonly anchors: Anchor[] = [];
+  private climbGrid = new Set<string>();
 
   private solidGrid = new Set<string>();
   private spawned: Phaser.GameObjects.GameObject[] = [];
@@ -73,6 +76,22 @@ export class LevelManager {
     return this.solidGrid.has(`${col},${row}`);
   }
 
+  isClimbAt(px: number, py: number): boolean {
+    return this.climbGrid.has(`${Math.floor(px / this.tileSize)},${Math.floor(py / this.tileSize)}`);
+  }
+
+  /** Whether a horizontal body span overlaps a climbable tile in the given row. */
+  isClimbOverlapping(left: number, right: number, py: number): boolean {
+    if (right <= left) return false;
+    const row = Math.floor(py / this.tileSize);
+    const first = Math.floor(left / this.tileSize);
+    const last = Math.floor((right - 0.01) / this.tileSize);
+    for (let col = first; col <= last; col++) {
+      if (this.climbGrid.has(`${col},${row}`)) return true;
+    }
+    return false;
+  }
+
   private kindAt(x: number, y: number): TileKind | null {
     const row = this.def.map[y];
     if (!row) return null;
@@ -92,6 +111,23 @@ export class LevelManager {
         const py = tileCenter(y, this.tileSize);
 
         switch (kind) {
+          case 'climb': {
+            this.climbGrid.add(`${x},${y}`);
+            const isTop = this.kindAt(x, y - 1) !== 'climb';
+            this.scene.add
+              .image(px, py, isTop ? TEX.vineTop : TEX.vine)
+              .setDepth(DEPTH.oneway);
+            break;
+          }
+          case 'anchor':
+          case 'swing': {
+            const swing = kind === 'swing';
+            this.anchors.push({ x: px, y: py, swing });
+            this.scene.add
+              .image(px, py, swing ? TEX.anchorSwing : TEX.anchorPull)
+              .setDepth(DEPTH.items);
+            break;
+          }
           case 'solid': {
             this.solidGrid.add(`${x},${y}`);
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';

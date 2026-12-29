@@ -51,6 +51,10 @@ export class TutorialScene extends Phaser.Scene {
         { action: 'Move left', keys: [{ label: 'LEFT' }] },
         { action: 'Move right', keys: [{ label: 'RIGHT' }] },
         { action: 'Jump', keys: [{ label: 'JUMP' }] },
+        { action: 'Attack', keys: [{ label: 'ATTACK' }] },
+        { action: 'Dash', keys: [{ label: 'DASH' }] },
+        { action: 'Grapple / swing', keys: [{ label: 'GRAPPLE' }] },
+        { action: 'Climb / aim attack', keys: [{ label: 'UP / DOWN' }] },
         { action: 'Pause', keys: [{ label: 'PAUSE' }] },
       ];
     }
@@ -58,6 +62,10 @@ export class TutorialScene extends Phaser.Scene {
       { action: 'Move left', keys: [{ label: 'A' }, { label: 'or', text: true }, { label: 'LEFT' }] },
       { action: 'Move right', keys: [{ label: 'D' }, { label: 'or', text: true }, { label: 'RIGHT' }] },
       { action: 'Jump', keys: [{ label: 'SPACE' }] },
+      { action: 'Attack', keys: [{ label: 'J' }, { label: 'or', text: true }, { label: 'X' }] },
+      { action: 'Dash', keys: [{ label: 'SHIFT' }] },
+      { action: 'Grapple / swing', keys: [{ label: 'E' }] },
+      { action: 'Climb / aim attack', keys: [{ label: 'W' }, { label: 'or', text: true }, { label: 'UP' }] },
       { action: 'Pause', keys: [{ label: 'ESC' }] },
       { action: 'Full screen', keys: [{ label: 'F11' }] },
     ];

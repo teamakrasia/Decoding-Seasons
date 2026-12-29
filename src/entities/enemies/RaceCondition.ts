@@ -23,6 +23,7 @@ interface TrailSample {
  */
 export class RaceCondition extends Enemy {
   private dir = -1;
+  override readonly crowds = false;
   private phase = 0;
   private clockMs = 0;
   private nextCueMs = 0;
@@ -43,6 +44,8 @@ export class RaceCondition extends Enemy {
 
     this.speed = CFG.speed;
     this.points = CFG.points;
+    this.hp = 1;
+    this.maxHp = 1;
     this.play('foe-race-fly');
     scene.groups.enemies.add(this);
 

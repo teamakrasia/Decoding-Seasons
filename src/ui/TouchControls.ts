@@ -54,6 +54,11 @@ export class TouchControls {
       this.makeButton(leftX, y, size, 'left'),
       this.makeButton(leftX + size + gap, y, size, 'right'),
       this.makeButton(width - this.px(insets.right) - margin - jumpSize / 2, y, jumpSize, 'jump'),
+      this.makeButton(width - this.px(insets.right) - margin - jumpSize / 2, y - jumpSize - gap, size, 'dash'),
+      this.makeButton(width - this.px(insets.right) - margin - jumpSize - gap - size / 2, y, size, 'attack'),
+      this.makeButton(width - this.px(insets.right) - margin - jumpSize - gap - size / 2, y - size - gap, size, 'grapple'),
+      this.makeButton(leftX, y - size - gap, size, 'up'),
+      this.makeButton(leftX + size + gap, y - size - gap, size, 'down'),
     );
 
     scene.input.on('pointerup', this.onPointerUp);
@@ -232,6 +237,24 @@ export class TouchControls {
     } else if (button.action === 'right') {
       glyph.fillTriangle(s * 0.18, cy, -s * 0.06, cy - s * 0.18, -s * 0.06, cy + s * 0.18);
       glyph.fillRect(-s * 0.17, cy - s * 0.055, s * 0.14, s * 0.11);
+    } else if (button.action === 'up') {
+      glyph.fillTriangle(-s * 0.18, cy + s * 0.1, s * 0.18, cy + s * 0.1, 0, cy - s * 0.15);
+    } else if (button.action === 'down') {
+      glyph.fillTriangle(-s * 0.18, cy - s * 0.1, s * 0.18, cy - s * 0.1, 0, cy + s * 0.15);
+    } else if (button.action === 'grapple') {
+      glyph.fillCircle(s * 0.09, cy - s * 0.09, s * 0.1);
+      glyph.fillTriangle(-s * 0.2, cy + s * 0.2, s * 0.02, cy - s * 0.08, s * 0.08, cy - s * 0.02);
+    } else if (button.action === 'dash') {
+      for (const x of [-s * 0.18, s * 0.02]) {
+        glyph.fillTriangle(x, cy - s * 0.16, x, cy + s * 0.16, x + s * 0.18, cy);
+      }
+    } else if (button.action === 'attack') {
+      // Crossed slash: reads as "strike" next to the jump/dash cluster.
+      glyph.lineStyle(s * 0.09, pressed ? 0x8a5a20 : 0x6b3d16, 0.9);
+      glyph.lineBetween(-s * 0.16, cy + s * 0.16, s * 0.16, cy - s * 0.16);
+      glyph.lineBetween(-s * 0.16, cy - s * 0.16, s * 0.16, cy + s * 0.16);
+      glyph.fillStyle(pressed ? 0x8a5a20 : 0x6b3d16, 0.9);
+      glyph.fillTriangle(0, cy - s * 0.2, -s * 0.08, cy - s * 0.08, s * 0.08, cy - s * 0.08);
     } else {
       glyph.fillTriangle(0, cy - s * 0.19, -s * 0.18, cy + s * 0.02, s * 0.18, cy + s * 0.02);
       glyph.fillRect(-s * 0.055, cy, s * 0.11, s * 0.17);

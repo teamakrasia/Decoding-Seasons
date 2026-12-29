@@ -29,6 +29,8 @@ export class MemoryLeak extends Enemy {
   protected tick(_time: number, delta: number): void {
     if (this.body.blocked.left) this.dir = 1;
     if (this.body.blocked.right) this.dir = -1;
+    // Turn away from a neighbour instead of pushing into it.
+    if (this.crowd === this.dir) this.dir = -this.dir;
 
     const scene = this.scene as GameScene;
     const level = scene.level;
@@ -38,7 +40,8 @@ export class MemoryLeak extends Enemy {
       if (!level.isSolidAt(aheadX, footY)) this.dir *= -1;
     }
 
-    this.setVelocityX(this.dir * this.speed);
+    // Boxed in (neighbour ahead after turning at a ledge or wall): wait.
+    this.setVelocityX(this.crowdedToward(this.dir) ? 0 : this.dir * this.speed);
     this.setFlipX(this.dir > 0);
 
     this.dropTimerMs += delta;

@@ -1,7 +1,10 @@
 # Assets and art
 
 The game ships with **zero external asset files** for its base art. Every texture is drawn at
-boot with the Canvas 2D API in `src/core/textures.ts`. That means:
+boot with the Canvas 2D API: tiles, hazards and effects in `src/core/textures.ts`,
+character/enemy/boss/projectile sheets in `src/art/sheets.ts` (baked by
+`src/art/register.ts`), and power-up/card/panel art in `src/art/items.ts` and
+`src/art/ui.ts`. That means:
 
 - `npm install` cannot fail on a missing image;
 - there are no licenses to audit;
@@ -33,24 +36,25 @@ All keys live in `TEX` in `src/core/textures.ts`.
 | `coin`        | 24×24  | Collectible                               |
 | `goal`        | 32×96  | Level exit, bottom-anchored               |
 | `npc`         | 32×32  | Friendly NPC                              |
+| `tile-vine` / `tile-vine-top` | 32×32 | Climbable vine column / its capped top tile |
+| `anchor-pull` | 32×32 | Amber pull-grapple ring                    |
+| `anchor-swing` | 32×32 | Blue swing-grapple ring                    |
+| `particle-dust` | 6×6 | Landing/dash dust puffs                      |
 | `walker`      | 64×32  | Enemy strip: 2 frames of 32×32            |
-| `hero`        | 256×32 | Player strip: 8 frames of 32×32           |
+| `hero`        | 256×32 | Legacy 8-frame fallback strip             |
 | `particle`    | 8×8    | Burst particles                           |
 
 ### The hero frame contract
 
-The player sheet is a horizontal strip. **Keep this order if you keep the
-default animation setup:**
+The shipped hero uses the baked `hero-v2` sheet from `src/art/sheets.ts`
+(91 frames, 18 animations in 64×64 cells; see [CHARACTERS.md](CHARACTERS.md)
+for the full list). `registerCharacterArt` creates the `player-*` animation
+keys at boot; `PLAYER_SPEC` supplies the collision body and texture key.
 
-```
-frame:  0      1    2    3    4      5     6     7
-       idle   run  run  run  run   jump  fall  hurt
-```
-
-Each frame is 32×32, so the strip is 256×32. `src/content/player.ts` names the
-frames, and `src/core/animations.ts` builds the animations from that spec. If
-your art uses a different order, edit `PLAYER_SPEC.anims`; do not edit the
-scenes.
+`src/core/textures.ts` still generates a legacy 8-frame 32×32 hero strip
+(`idle | run ×4 | jump | fall | hurt`) that `registerAnimations()` falls back
+to for any `player-*` key the baked sheet did not create. External sheets must
+provide the same animation keys to fully replace the built-in hero.
 
 The enemy strip (`walker`) is the same idea with 2 frames.
 
@@ -117,8 +121,10 @@ the image under that key too. To avoid duplicate-key confusion, use a new key
 ## Sizes and pixel-art rules
 
 - **Tiles:** 32×32. The camera and collision grid assume this by default.
-- **Hero:** 32×32 per frame, 8 frames wide.
-- **Enemies:** 32×32 per frame; the walker uses 2 frames.
+- **Hero:** built-in baked sheet uses 64×64 cells at 0.33 scale (91 frames,
+  18 animations); the legacy fallback strip is 32×32 × 8 frames.
+- **Enemies:** 32×32 legacy frames; built-in enemies use baked `foe-*` sheets
+  from `src/art/sheets.ts`.
 - **Platform:** 96×24. A 3-tile platform reads well at this camera scale.
 - **Goal:** 32×96, anchored at its bottom.
 - **Coins:** 24×24.
@@ -271,14 +277,11 @@ collision geometry is unchanged). `groundTexturesFor('dusk')` and
 `onewayTextureFor('dusk')` select them in `src/systems/LevelManager.ts`.
 Other themes keep the original generated tiles.
 
-### World 2 level-select cover
+### Level-select cards
 
-The boss card preview is `public/cards/the-error.png` (550x280 RGBA, exported
-from the Figma cover component `41:2019`) and is loaded as `card-error` via
-`BOSS_COVER_CARD` in `src/config/backdrops.ts`. `LevelSelectScene` draws it
-for boss levels without the old seasonal purple tint; the locked state still
-applies the standard veil, tint and `LOCKED` label. World 1 cards keep their
-seasonal covers.
+All six card previews, the cream panel, power-up icons, hero, keepers,
+enemies and boss are drawn at boot from `src/art/`. No image files are needed
+for them.
 
 ---
 
@@ -317,6 +320,7 @@ with `@font-face` in `index.html`, and use the family name in `GAME.FONT`.
 
 Music lives in `public/audio/` (`level.mp3`, `boss.mp3`) and is loaded in
 `BootScene.preload()`. Sound effects (jump, click, hit, stomp, boss attack,
+dash, wall jump, grapple attach/release, attack, attack hit,
 pickup, level clear, defeat) are synthesized in-browser rather than loaded
 from files — see `src/core/audio.ts`.
 

@@ -4,18 +4,57 @@
  * `input.left`, `input.right`, `input.jumpHeld`, `input.consumeJump()`.
  */
 
-export type TouchAction = 'left' | 'right' | 'jump';
+export type TouchAction =
+  | 'left'
+  | 'right'
+  | 'jump'
+  | 'dash'
+  | 'grapple'
+  | 'attack'
+  | 'up'
+  | 'down';
+
+/** One frame's worth of player intent, consumed exactly once by the controller. */
+export interface PlayerInput {
+  left: boolean;
+  right: boolean;
+  up: boolean;
+  down: boolean;
+  jumpHeld: boolean;
+  jumpPressed: boolean;
+  dashPressed: boolean;
+  grappleHeld: boolean;
+  grapplePressed: boolean;
+  attackHeld: boolean;
+  attackPressed: boolean;
+}
 
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const DOWN_KEYS = ['ArrowDown', 'KeyS'];
-const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
+const UP_KEYS = ['ArrowUp', 'KeyW'];
+const JUMP_KEYS = ['Space', 'KeyZ', 'KeyK'];
+const DASH_KEYS = ['ShiftLeft', 'ShiftRight', 'KeyL'];
+const GRAPPLE_KEYS = ['KeyE'];
+const ATTACK_KEYS = ['KeyJ', 'KeyX'];
 
-const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS]);
+const CAPTURED = new Set([
+  ...LEFT_KEYS,
+  ...RIGHT_KEYS,
+  ...DOWN_KEYS,
+  ...UP_KEYS,
+  ...JUMP_KEYS,
+  ...DASH_KEYS,
+  ...GRAPPLE_KEYS,
+  ...ATTACK_KEYS,
+]);
 
 export class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
+  private dashQueued = false;
+  private grappleQueued = false;
+  private attackQueued = false;
   /**
    * Pointer ownership for on-screen controls. Each active Phaser pointer id
    * maps to at most one action, so two thumbs can hold right + jump without
@@ -41,6 +80,9 @@ export class InputManager {
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
+      if (DASH_KEYS.includes(event.code)) this.dashQueued = true;
+      if (GRAPPLE_KEYS.includes(event.code)) this.grappleQueued = true;
+      if (ATTACK_KEYS.includes(event.code)) this.attackQueued = true;
     }
   };
 
@@ -74,7 +116,57 @@ export class InputManager {
   }
 
   get down(): boolean {
-    return DOWN_KEYS.some((k) => this.held.has(k));
+    return this.hasTouch('down') || DOWN_KEYS.some((k) => this.held.has(k));
+  }
+
+  get up(): boolean {
+    return this.hasTouch('up') || UP_KEYS.some((k) => this.held.has(k));
+  }
+
+  get grapple(): boolean {
+    return this.hasTouch('grapple') || GRAPPLE_KEYS.some((k) => this.held.has(k));
+  }
+
+  get attackHeld(): boolean {
+    return this.hasTouch('attack') || ATTACK_KEYS.some((k) => this.held.has(k));
+  }
+
+  consumeGrapple(): boolean {
+    const queued = this.grappleQueued;
+    this.grappleQueued = false;
+    return queued;
+  }
+
+  consumeDash(): boolean {
+    const queued = this.dashQueued;
+    this.dashQueued = false;
+    return queued;
+  }
+
+  consumeAttack(): boolean {
+    const queued = this.attackQueued;
+    this.attackQueued = false;
+    return queued;
+  }
+
+  /**
+   * Capture all player intents for one frame. Controllers should call this
+   * once and pass the snapshot down, so abilities never compete for a press.
+   */
+  snapshot(): PlayerInput {
+    return {
+      left: this.left,
+      right: this.right,
+      up: this.up,
+      down: this.down,
+      jumpHeld: this.jumpHeld,
+      jumpPressed: this.consumeJump(),
+      dashPressed: this.consumeDash(),
+      grappleHeld: this.grapple,
+      grapplePressed: this.consumeGrapple(),
+      attackHeld: this.attackHeld,
+      attackPressed: this.consumeAttack(),
+    };
   }
 
   /** True while a jump button is held — used for variable jump height. */
@@ -106,6 +198,9 @@ export class InputManager {
       const previous = this.touchByPointer.get(pointerId);
       this.touchByPointer.set(pointerId, action);
       if (action === 'jump' && previous !== 'jump') this.jumpQueued = true;
+      if (action === 'dash' && previous !== 'dash') this.dashQueued = true;
+      if (action === 'grapple' && previous !== 'grapple') this.grappleQueued = true;
+      if (action === 'attack' && previous !== 'attack') this.attackQueued = true;
       return;
     }
 
@@ -127,6 +222,9 @@ export class InputManager {
   /** Drop transient state between levels/overlays so nothing leaks through. */
   clearTransient(): void {
     this.jumpQueued = false;
+    this.dashQueued = false;
+    this.grappleQueued = false;
+    this.attackQueued = false;
     this.touchByPointer.clear();
   }
 
@@ -135,6 +233,9 @@ export class InputManager {
     this.held.clear();
     this.touchByPointer.clear();
     this.jumpQueued = false;
+    this.dashQueued = false;
+    this.grappleQueued = false;
+    this.attackQueued = false;
   }
 
   destroy(): void {

@@ -68,4 +68,41 @@ describe('validateLevel', () => {
     const { errors } = validateLevel(level({ map: [] }));
     expect(errors.join('\n')).toContain('non-empty');
   });
+
+  it('accepts climb, anchor and swing tiles in a well-formed movement level', () => {
+    const { errors, warnings } = validateLevel(
+      level({
+        legend: { '#': 'solid', '^': 'spike', V: 'climb', o: 'anchor', O: 'swing' },
+        map: [
+          '#######',
+          '#.O...#',
+          '#.#o#.#',
+          '#.V...#',
+          '#.V...#',
+          '#######',
+        ],
+      }),
+    );
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('warns about isolated vines and boxed-in grapple anchors', () => {
+    const { errors, warnings } = validateLevel(
+      level({
+        legend: { '#': 'solid', V: 'climb', o: 'anchor' },
+        map: [
+          '#######',
+          '#.#o#.#',
+          '#.###.#',
+          '#.V...#',
+          '#.....#',
+          '#######',
+        ],
+      }),
+    );
+    expect(errors).toEqual([]);
+    expect(warnings.join('\n')).toContain('climb tile at (2, 3)');
+    expect(warnings.join('\n')).toContain('anchor tile at (3, 1)');
+  });
 });

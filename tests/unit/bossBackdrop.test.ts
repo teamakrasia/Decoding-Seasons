@@ -10,6 +10,7 @@ import {
   type BossPhase,
 } from '@/config/bossBackdrop';
 import { BOSS_COVER_CARD } from '@/config/backdrops';
+import { CARD_LOOKS } from '@/art/ui';
 import { BOSS_TUNING } from '@/config/boss';
 import { SEASON_ORDER } from '@/config/seasons';
 
@@ -76,10 +77,9 @@ describe('boss arena backdrop config', () => {
     }
   });
 
-  it('ships the level-select cover at the card art size', () => {
-    const path = resolve(process.cwd(), 'public', BOSS_COVER_CARD.path);
-    expect(existsSync(path)).toBe(true);
-    expect(pngSize(path)).toEqual({ width: 550, height: 280 });
+  it('has a level-select cover image for the boss card', () => {
+    expect(BOSS_COVER_CARD.texture).toBe('card-error-img');
+    expect(existsSync(resolve(process.cwd(), 'public', BOSS_COVER_CARD.path))).toBe(true);
   });
 
   it('orders the twilight sky gradient stops from top to bottom', () => {

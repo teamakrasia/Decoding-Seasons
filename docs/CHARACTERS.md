@@ -1,12 +1,16 @@
 # Draw a character and load it
 
+> The built-in hero, keepers and enemies are drawn in code in `src/art/`
+> (`sheets.ts`, `items.ts`, `ui.ts`); tiles and effects live in
+> `src/core/textures.ts`. The PNG paths below are only for adding your own art.
+
 There are **two ways** to make a character look like yours. Pick one; you do
 not need both.
 
-| Path                  | You edit                                       | Use it when                             |
-| --------------------- | ---------------------------------------------- | --------------------------------------- |
-| **A — Draw in code**  | `src/core/textures.ts` (`drawHero`, `drawNpc`) | You want to stay in one file, no images |
-| **B — Draw an image** | `public/assets/` + `PreloadScene` + a spec     | You want real sprites from an editor    |
+| Path                  | You edit                                                         | Use it when                             |
+| --------------------- | ---------------------------------------------------------------- | --------------------------------------- |
+| **A — Draw in code**  | `src/art/sheets.ts` (characters, 18 hero animations) or `src/core/textures.ts` (tiles/effects) | You want to stay in code, no images |
+| **B — Draw an image** | `public/assets/` + `PreloadScene`, then point the texture/anim keys at it | You want real sprites from an editor |
 
 The game ships with Path A already done for you: every sprite is drawn with
 Canvas at boot. Path B is how you replace that placeholder art with your own.
@@ -53,31 +57,37 @@ Any pixel-art editor works. You do **not** need paid software.
 Settings that save time:
 
 - **Transparent background.** Delete the background layer; do not paint white.
-- **32×32 per frame.** The game's hero and NPC bodies assume this scale.
+- **Built-in hero cells are 64×64** (baked at `scale: 0.33`); tiles and NPC
+  frames are 32×32. Your own sheet can use any cell size if you update `size`,
+  `scale` and `footY` in `src/art/sheets.ts`.
 - **Export at 1×.** Do not scale up. `pixelArt: true` handles display scaling.
 - **PNG or WebP.** Never JPEG for sprites — it fuzzes edges.
 - **Keep the character centred**, feet near the bottom of the frame, with a
   little empty space around the outline.
 
-### The hero needs eight frames
+### The built-in hero is a baked multi-animation sheet
 
-The player is one horizontal strip. Keep this order:
+The hero is drawn in `src/art/sheets.ts` (the `hero` entry, texture key
+`hero-v2`; `hero-v2-hd` is the sharper copy used by menus and cutscenes).
+Each cell is **64×64** with the feet at `footY: 46` and `scale: 0.33`. The
+sheet has **91 frames across 18 animations**:
 
 ```
-frame:   0      1    2    3    4      5     6     7
-        idle   run  run  run  run   jump  fall  hurt
+idle, run, jump, fall, land, air, stomp, hurt, death,
+wallslide, climb, walljump, dash, grapple,
+attack1, attack2, attack3, attackUp, attackDown
 ```
 
-So the canvas is **256×32** (8 × 32) and the file is `public/assets/hero.png`.
-More frames than eight are fine _only_ if you also update the arrays in
-`PLAYER_SPEC.anims`; the animation names are data, not scene code.
+`registerCharacterArt` in `src/art/register.ts` bakes the sheet into a canvas
+texture at boot and creates the `player-*` animations (`player-idle`,
+`player-run`, `player-climb`, `player-grapple`, `player-dash`,
+`player-wallslide`, `player-attack1`…`player-attackDown`). `HeroMotion` in
+`src/art/heroMotion.ts` picks the animation for each movement/combat state;
+`MeleeCombat` picks attack poses through `attackAnimKey()`.
 
-<img src="images/hero-sheet-guide.png" alt="The hero sheet enlarged: frame 0 idle, frames 1–4 run, 5 jump, 6 fall, 7 hurt." width="900">
-
-The guide shows an example hero sheet enlarged 3×. The grey checkerboard
-means “transparent”, and the order is exactly what the game expects. If your
-sheet does not look like this, the animation will be wrong even if the drawing
-is good.
+The old 8-frame `images/hero-sheet-guide.png` drawing is **not** the built-in
+hero format anymore — it only shows the minimal fallback order accepted by
+`PLAYER_SPEC.anims` if no baked sheet exists.
 
 ### An NPC needs one frame
 
@@ -90,51 +100,65 @@ The drawing can be any shape; the pink box is the collision body the game uses.
 
 ## Load the hero (Path B, step by step)
 
-### 1. Put the file in place
+The gameplay hero needs all 18 `player-*` animations. The simplest external-art
+route is to preload your own frames and register matching animation keys
+**before** `registerAnimations()` runs in `BootScene` (that function skips keys
+which already exist), or change the `hero` sheet entry in `src/art/sheets.ts`.
+
+### 1. Put the files in place
 
 ```
 public/assets/hero.png
 ```
 
-### 2. Preload it
+### 2. Preload a spritesheet
 
-Open `src/scenes/BootScene.ts`, find `PreloadScene.preload()`, and add:
+In `src/scenes/BootScene.ts` → `PreloadScene.preload()`:
 
 ```ts
 this.load.spritesheet('my-hero', 'assets/hero.png', {
-  frameWidth: 32,
-  frameHeight: 32,
+  frameWidth: 64,
+  frameHeight: 64,
 });
 ```
 
 - `my-hero` is the **texture key**. It is the name the rest of the code uses.
 - `assets/hero.png` is the URL, relative to `public/`.
+- Cells can be any size; if you use 64×64 with the character at the same
+  baseline as the built-in sheet, the existing `PLAYER_SPEC.body` works.
 
-### 3. Point the player at it
+### 3. Register the hero animations and point the spec at it
 
-Open `src/content/player.ts` and change one line:
+Create `player-idle`, `player-run`, `player-climb`, `player-grapple`,
+`player-dash`, `player-wallslide`, `player-walljump`, `player-air`,
+`player-land`, `player-stomp`, `player-hurt`, `player-death`,
+`player-attack1`, `player-attack2`, `player-attack3`, `player-attackUp`,
+`player-attackDown`, `player-jump`, `player-fall` on your texture, then set:
 
 ```ts
+// src/content/player.ts
 export const PLAYER_SPEC: PlayerSpec = {
-  texture: 'my-hero', // was 'hero'
+  texture: 'my-hero',
+  body: { width: 16, height: 25, offsetX: 24, offsetY: 21 },
   // ...
 };
 ```
 
-That is the whole swap. `BootScene` registers the animations from
-`PLAYER_SPEC.anims` after loading, and the title screen now uses
-`PLAYER_SPEC.texture`, so your character appears everywhere.
+Also change the `hero-v2-hd` uses in `TitleScene`/`CutsceneScene` if you want
+the menu and story sprites to match. Editing the `hero` sheet in
+`src/art/sheets.ts` instead keeps `hero-v2` and `hero-v2-hd` in sync
+automatically.
 
 ### 4. Fix the collision box if the art is bigger
 
 `PLAYER_SPEC.body` is independent of the drawing:
 
 ```ts
-body: { width: 16, height: 24, offsetX: 8, offsetY: 5 },
+body: { width: 16, height: 25, offsetX: 24, offsetY: 21 },
 ```
 
 - `width` / `height` are the collision box in pixels.
-- `offsetX` / `offsetY` move that box inside the 32×32 frame.
+- `offsetX` / `offsetY` move that box inside the 64×64 sheet cell.
 - Keep the box **narrower** than the drawing and anchored at the feet.
 
 If your hero sinks into the floor, `height` is too tall or `offsetY` is too
@@ -268,12 +292,16 @@ and place `{ "type": "enemy.slime", "x": 20, "y": 14 }` in a level.
 
 ## Path A — draw in code instead
 
-If you do not want image files at all, edit the drawing functions in
-`src/core/textures.ts`:
+If you do not want image files at all, edit the procedural art:
 
-- `drawHero(ctx)` draws eight frames at `ox = index * 32`.
-- `drawNpc(ctx)` draws the single robot NPC.
-- `drawWalker(ctx)` draws the two-frame enemy strip.
+- `src/art/sheets.ts` — the `hero` entry (hero poses and all 18 animations),
+  keepers, enemies, projectiles, boss sheets. The `figure()` helper draws the
+  shared hooded base; `pose()` adds lean/squash/stretch and `oval`/`path` draw
+  limbs and slash trails.
+- `src/core/textures.ts` — tiles, vines (`drawVine`), grapple anchors
+  (`drawAnchor`), spikes, springs, particles and plain fallback sprites.
+- `src/art/heroMotion.ts` — which `player-*` animation plays for each state,
+  plus dust puffs, dash/wall-jump afterimages and attack pose locks.
 
 They use plain Canvas 2D: `fillRect`, paths, gradients, arcs. Change colours,
 add a hat, or replace the whole silhouette. Reload and it is in the game. This
@@ -301,9 +329,9 @@ preload.
 | Symptom                             | Likely cause                                           | Fix                                                              |
 | ----------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------- |
 | Hero is a green/black “missing” box | texture key not loaded, or wrong path                  | check the console 404; use `assets/hero.png`                     |
-| Hero loads but never animates       | animation frames point at a missing texture            | confirm `PLAYER_SPEC.texture` matches the `load.spritesheet` key |
+| Hero loads but never animates       | animation frames point at a missing texture            | confirm `PLAYER_SPEC.texture` matches the `load.spritesheet` key and `player-*` anims exist |
 | Only the first frame shows          | loaded with `load.image` instead of `load.spritesheet` | use `load.spritesheet` with `frameWidth`/`frameHeight`           |
-| Frames look shuffled                | strip order differs from `PLAYER_SPEC.anims`           | reorder the sheet or edit the frame arrays                       |
+| Frames look shuffled                | sheet frame order differs from the animations          | reorder the sheet or edit the animation frame ranges             |
 | Hero sinks or floats                | collision box does not match the art                   | adjust `body.width/height/offsetX/offsetY`; enable debug         |
 | NPC is a missing box                | `"texture"` in JSON ≠ preload key                      | make the two strings identical                                   |
 | Works in dev, missing after build   | file was outside `public/`                             | move it into `public/assets/`                                    |

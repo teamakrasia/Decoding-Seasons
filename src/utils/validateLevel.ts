@@ -6,7 +6,7 @@ export interface ValidationResult {
   warnings: string[];
 }
 
-const MAX_SIZE = 400;
+const MAX_SIZE = 1600;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -97,6 +97,44 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
     }
   }
   unknown.forEach((char) => fail(`map uses "${char}" but the legend does not define it`));
+
+  // ---- movement tiles --------------------------------------------------
+  // Vines, anchors and swing points are overlay tiles. Flag the two mistakes
+  // that silently make them unreachable: a lone climb tile with no vertical
+  // run, and a hook boxed in on all four sides by solid tiles.
+  const kindAt = (x: number, y: number): TileKind | null => {
+    const char = rows[y]?.[x] ?? '.';
+    return kindForChar(level as LevelDef, char);
+  };
+  const seenMovementIssue = new Set<string>();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const kind = kindAt(x, y);
+      if (kind === 'climb') {
+        const verticalNeighbour = kindAt(x, y - 1) === 'climb' || kindAt(x, y + 1) === 'climb';
+        if (!verticalNeighbour) {
+          const key = `climb@${x},${y}`;
+          if (!seenMovementIssue.has(key)) {
+            seenMovementIssue.add(key);
+            warn(`climb tile at (${x}, ${y}) has no adjacent climb tile; vines are climbed vertically`);
+          }
+        }
+      } else if (kind === 'anchor' || kind === 'swing') {
+        const boxed =
+          kindAt(x - 1, y) === 'solid' &&
+          kindAt(x + 1, y) === 'solid' &&
+          kindAt(x, y - 1) === 'solid' &&
+          kindAt(x, y + 1) === 'solid';
+        if (boxed) {
+          const key = `${kind}@${x},${y}`;
+          if (!seenMovementIssue.has(key)) {
+            seenMovementIssue.add(key);
+            warn(`${kind} tile at (${x}, ${y}) is enclosed by solid tiles and cannot be reached`);
+          }
+        }
+      }
+    }
+  }
 
   // ---- spawn -----------------------------------------------------------
   const start = level.playerStart as { x: number; y: number };

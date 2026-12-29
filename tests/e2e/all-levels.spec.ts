@@ -237,6 +237,8 @@ test('the boss takes twelve stunned stomps and unlocks hardcore', async ({ page 
   });
 
   // The defeat tween holds the mixed-weather finale before the exit opens.
+  // Under software WebGL the game clock runs slowly, so allow for the 2.2 s
+  // in-game delay taking several times longer in wall-clock time.
   await page.waitForFunction(
     () => {
       const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
@@ -244,7 +246,7 @@ test('the boss takes twelve stunned stomps and unlocks hardcore', async ({ page 
       return Boolean(scene.level.goal?.body?.enable);
     },
     null,
-    { timeout: 5000 },
+    { timeout: 15000 },
   );
   const afterBoss = await page.evaluate(() => {
     const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;

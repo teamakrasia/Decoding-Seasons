@@ -24,16 +24,22 @@ export class NullPointer extends Enemy {
     this.body.setSize(CFG.body.width, CFG.body.height);
     this.body.setOffset(CFG.body.offsetX, CFG.body.offsetY);
     this.points = CFG.points;
+    this.hp = 1;
+    this.maxHp = 1;
     this.setAlpha(CFG.outlineAlpha);
     this.play('foe-null-ghost');
     scene.groups.enemies.add(this);
   }
 
   override canHurt(): boolean {
-    return this.alive && this.mode === 'solid';
+    return this.alive && this.mode === 'solid' && !this.isHitStunned();
   }
 
   override canBeStomped(): boolean {
+    return this.alive && this.mode === 'solid';
+  }
+
+  override canBeHit(): boolean {
     return this.alive && this.mode === 'solid';
   }
 
@@ -96,7 +102,7 @@ export class NullPointer extends Enemy {
     const aheadX = this.x + this.dashDir * (this.body.halfWidth + 4);
     const ledge = level ? !level.isSolidAt(aheadX, this.body.bottom + 4) : false;
 
-    if (blocked || ledge) {
+    if (blocked || ledge || this.crowdedToward(this.dashDir)) {
       this.dashStopped = true;
       this.setVelocityX(0);
       this.play('foe-null-idle', true);

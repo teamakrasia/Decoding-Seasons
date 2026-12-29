@@ -914,6 +914,25 @@ export function generateLevelWithMeta(
   const enemyIntros = placeEnemies(ctx, cfg, restAreas);
   placeCoins(ctx, cfg, sections);
 
+  // Optional vine towers and grapple points. Nothing here is solid on the sides,
+  // so the ground route is never blocked.
+  let n = 0;
+  for (let x = PLAY_START + 8; x < width - PLAY_END_OFFSET - 8; x += 36, n++) {
+    if (restAreas.some((r) => x + 3 >= r.start && x <= r.end)) continue;
+    const free = [6, 7, 8].every((y) => [0, 1, 2, 3].every((d) => getTile(ctx, x + d, y) === '.'));
+    if (!free || ctx.objects.some((o) => Math.round(Number(o.x)) === x)) continue;
+    // Keep enemy introductions and patrol pads uncluttered.
+    if (ctx.objects.some((o) => String(o.type).startsWith('enemy.') && Math.abs(Number(o.x) - x - 1) < 9)) continue;
+    if (n % 3 === 0) {
+      for (let y = 8; y <= GROUND_STAND_ROW; y++) if (getTile(ctx, x, y) === '.') setTile(ctx, x, y, 'V');
+      for (let d = 1; d <= 3; d++) setTile(ctx, x + d, 8, 'L');
+      ctx.objects.push({ type: 'coin', x: x + 2, y: 7 }, { type: 'coin', x: x + 3, y: 7 });
+    } else {
+      setTile(ctx, x + 1, 7, n % 3 === 1 ? 'o' : 'O');
+      ctx.objects.push({ type: 'coin', x: x + 1, y: 5 });
+    }
+  }
+
   // Goal.
   const goalX = width - GOAL_X_OFFSET;
   for (let i = goalX - 2; i < width; i++) {
@@ -940,7 +959,7 @@ export function generateLevelWithMeta(
       tileSize: template.tileSize,
       season,
       playerStart: { x: SPAWN_X, y: 13 },
-      legend: { '#': 'solid', '=': 'oneway', '^': 'spike', S: 'spring' },
+      legend: { '#': 'solid', '=': 'oneway', '^': 'spike', S: 'spring', L: 'oneway', V: 'climb', o: 'anchor', O: 'swing' },
       map: ctx.grid.map((row) => row.join('')),
       objects: cleaned,
     },

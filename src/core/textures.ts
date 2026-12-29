@@ -39,6 +39,10 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  vine: 'tile-vine',
+  vineTop: 'tile-vine-top',
+  anchorPull: 'anchor-pull',
+  anchorSwing: 'anchor-swing',
   bottle: 'bottle',
   coffee: 'coffee',
   powerupPepper: 'powerup-pepper',
@@ -1100,11 +1104,81 @@ function drawHero(ctx: Ctx): void {
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
 }
 
+function drawVine(ctx: Ctx, top: boolean): void {
+  const leaf = (x: number, y: number, rx: number, ry: number, rot: number, fill: string) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.restore();
+  };
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#2f5a33';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(16, top ? 11 : 0);
+  ctx.bezierCurveTo(13, 10, 19, 22, 16, 32);
+  ctx.stroke();
+  ctx.strokeStyle = '#5c9a52';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(15, top ? 11 : 0);
+  ctx.bezierCurveTo(12, 10, 18, 22, 15, 32);
+  ctx.stroke();
+  leaf(9, 8, 7, 3.2, -0.55, '#6fbf63');
+  leaf(23, 13, 7, 3.2, 0.55, '#57a84f');
+  leaf(9, 20, 7, 3.2, -0.6, '#4f9c48');
+  leaf(23, 25, 7, 3.2, 0.5, '#6fbf63');
+  leaf(10, 8, 4, 1.4, -0.55, '#a6e08f');
+  leaf(24, 25, 4, 1.4, 0.5, '#a6e08f');
+  if (top) {
+    leaf(16, 6, 8, 4, 0, '#6fbf63');
+    leaf(16, 6, 4.5, 2, 0, '#a6e08f');
+    ctx.fillStyle = '#2f5a33';
+    ctx.beginPath();
+    ctx.arc(16, 4, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawAnchor(ctx: Ctx, color: string, core: string, swing: boolean): void {
+  ctx.strokeStyle = '#2a1d12';
+  ctx.lineWidth = 6;
+  circle(ctx, 16, 16, 9);
+  ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3.2;
+  circle(ctx, 16, 16, 9);
+  ctx.stroke();
+  ctx.fillStyle = core;
+  circle(ctx, 16, 16, 4);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(16, 16, 9, -2.4, -1.2);
+  ctx.stroke();
+  if (swing) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(16, 16, 13, 0.4, 2.2);
+    ctx.stroke();
+  }
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.tileDirt, 32, 32, (ctx) => drawDirt(ctx));
   makeCanvas(scene, TEX.tileGrass, 32, 32, (ctx) => drawGrassTop(ctx));
+  makeCanvas(scene, TEX.vine, 32, 32, (ctx) => drawVine(ctx, false));
+  makeCanvas(scene, TEX.vineTop, 32, 32, (ctx) => drawVine(ctx, true));
+  makeCanvas(scene, TEX.anchorPull, 32, 32, (ctx) => drawAnchor(ctx, '#ffb52e', '#ffe7a8', false));
+  makeCanvas(scene, TEX.anchorSwing, 32, 32, (ctx) => drawAnchor(ctx, '#25d6f2', '#c9fbff', true));
 
   // One ground pair per season so levels can look wet / dry / snowy.
   for (const season of SEASONS) {

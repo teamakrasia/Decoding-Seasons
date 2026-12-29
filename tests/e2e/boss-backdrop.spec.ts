@@ -522,7 +522,7 @@ test('level select uses the Error cover art only on the boss card', async ({ pag
   expect(world1.worldId).toBe(1);
   expect(world1.cards.map((card: any) => card.id)).toEqual(['1-1', '1-2', '1-3', '1-4', '1-5']);
   for (const card of world1.cards) {
-    expect(card.art, card.id).not.toBe('card-error');
+    expect(card.art, card.id).not.toBe('card-error-img');
     expect(card.art, card.id).toMatch(/^card-(spring|summer|rainy|autumn|winter)$/);
   }
 
@@ -534,7 +534,7 @@ test('level select uses the Error cover art only on the boss card', async ({ pag
   expect(lockedWorld2.cards).toHaveLength(1);
   expect(lockedWorld2.cards[0]).toMatchObject({
     id: '2-1',
-    art: 'card-error',
+    art: 'card-error-img',
     tinted: true,
     locked: true,
   });
@@ -547,7 +547,7 @@ test('level select uses the Error cover art only on the boss card', async ({ pag
   expect(unlockedWorld2.cards).toHaveLength(1);
   expect(unlockedWorld2.cards[0]).toMatchObject({
     id: '2-1',
-    art: 'card-error',
+    art: 'card-error-img',
     tinted: false,
     locked: false,
   });

@@ -99,9 +99,21 @@ Adding an enemy is a class plus one line. All enemies share
 
 - an Arcade dynamic body and `scene.groups` setup is done by the caller, not
   the base class (the factory passes a position, you choose a texture/body),
-- `alive`, `points`, `speed`,
+- `alive`, `points`, `speed`, and melee health: `hp` / `maxHp` (default 2),
+- `takeHit(damage, { fromX, dir })` returning `'none' | 'hit' | 'killed'`.
+  Non-lethal hits automatically subtract HP, pause the enemy's `tick` for
+  `hitStunMs`, apply `knockbackX/Y` away from `fromX`, flash it white, and grant
+  brief `hitInvulnMs` immunity against double ticks from one swing,
+- `canHurt()` (false while hit-stunned, so a struck enemy is safe to touch),
+  `canBeStomped()`, `canBeHit()`, and `isHitStunned()`,
 - `kill()` with the squash-and-fade animation,
-- a `tick(time, delta)` hook called from `preUpdate` while alive.
+- a `tick(time, delta)` hook called from `preUpdate` while alive and not stunned.
+
+Melee cannot defeat a default 2 HP enemy in one swing (`attackDamage` is 1 by
+default): land a second hit, use a dash attack, or use the down-slash pogo.
+Stomps still defeat ordinary enemies in one hit. Light flyers override `hp = 1`
+(and `maxHp = 1`); the boss overrides `canBeHit()`/`takeHit()` so only its
+stunned window takes damage.
 
 ### Example: a hopping enemy
 
@@ -155,10 +167,13 @@ base class.
 
 ### Conditional contact, tunables, and the new enemies
 
-Override `canHurt()` and/or `canBeStomped()` on your `Enemy` subclass when the
-enemy is only dangerous part of the time. `GameScene.handleEnemy` checks both
-before applying contact damage or a stomp. The three late-game enemies are
-worked examples:
+Override `canHurt()`, `canBeStomped()`, and/or `canBeHit()` on your `Enemy`
+subclass when the enemy is only dangerous or vulnerable part of the time
+(call `super` or preserve the hit-stun check when overriding `canHurt()`).
+`GameScene.handleEnemy` checks contact/stomp rules, and `MeleeCombat` checks
+`canBeHit()` before calling `takeHit()`. The late-game enemies are worked
+examples, and `src/entities/enemies/Swooper.ts` (`enemy.swooper`) is a
+one-HP flyer that warns, dives at the player's position, then returns home:
 
 - `src/entities/enemies/MemoryLeak.ts` (`enemy.leak`) patrols and spawns
   `Puddle` objects (in the dedicated `scene.groups.puddles` group) that only
@@ -204,34 +219,37 @@ through it and it will fall through the floor.
 
 ### Change the art only
 
-The hero contract is an 8-frame strip, each frame 32×32, in this order:
+The built-in hero is drawn procedurally in `src/art/sheets.ts` (the `hero`
+sheet, baked as texture `hero-v2` with `hero-v2-hd` for menus/cutscenes). It
+uses 64×64 cells and 18 animations — 91 frames in total:
 
 ```
-0 idle | 1 2 3 4 run | 5 jump | 6 fall | 7 hurt
+idle, run, jump, fall, land, air, stomp, hurt, death,
+wallslide, climb, walljump, dash, grapple,
+attack1, attack2, attack3, attackUp, attackDown
 ```
 
-1. Save your sheet as `public/assets/hero.png` at 256×32.
-2. Load it in `src/scenes/BootScene.ts` → `PreloadScene.preload()`:
+`registerCharacterArt` in `src/art/register.ts` bakes those frames into a
+canvas spritesheet during `BootScene.create()` and creates the `player-*`
+animation keys (`player-idle`, `player-run`, `player-climb`, `player-dash`,
+`player-attack1`…). `PLAYER_SPEC` in `src/content/player.ts` supplies the
+collision body inside that frame and the starting texture key.
 
-   ```ts
-   this.load.spritesheet('my-hero', 'assets/hero.png', {
-     frameWidth: 32,
-     frameHeight: 32,
-   });
-   ```
+1. Edit the `hero` sheet's `anims` / `draw` functions in `src/art/sheets.ts` to
+   change the baked art; this keeps the HD copy in sync for menus and story
+   scenes. Add new animations to the `anims` map and play them from
+   `HeroMotion` (`src/art/heroMotion.ts`).
+2. To use external PNG art instead, preload your spritesheet in
+   `PreloadScene.preload()` and register matching `player-*` animations before
+   `registerAnimations()` runs (it skips keys that already exist), or swap the
+   `hero` sheet's key/texture. Then point `PLAYER_SPEC.texture` at your key.
+3. `PLAYER_SPEC.anims` is only a fallback for boots without the baked sheet;
+   gameplay motion is chosen by `HeroMotion`, not by those frame arrays.
 
-3. Point the spec at it in `src/content/player.ts`:
-
-   ```ts
-   export const PLAYER_SPEC: PlayerSpec = {
-     texture: 'my-hero',
-     body: { width: 16, height: 24, offsetX: 8, offsetY: 5 },
-     // …
-   };
-   ```
-
-Animations are generated from `PLAYER_SPEC.anims`, so if your sheet uses a
-different frame order, change the arrays — not the scene code.
+If your cells are a different size, update the sheet's `size`, `footY`, and
+`scale` in `src/art/sheets.ts`, then adjust `PLAYER_SPEC.body`
+(`width`/`height`/`offsetX`/`offsetY`) so the collision box still wraps the
+drawn character.
 
 ### Change how the hero moves
 
@@ -253,17 +271,19 @@ export function createPlayer(scene: GameScene, x: number, y: number): Player {
 }
 ```
 
-The controller in `src/entities/Player.ts` is deliberately one readable file:
-acceleration, variable jump, coyote time, jump buffer, stomp bounce, hurt
-knockback. Copy it and change one thing at a time.
+The controller in `src/entities/Player.ts` reads one `PlayerInput` snapshot per
+frame and owns acceleration, variable jump, coyote time, jump buffer, wall
+slide/jump, dash, hurt knockback and death. Climb/grapple rules live in
+`src/entities/movement/` (`Traversal.ts`, `moves.ts`) and melee state in
+`src/entities/combat/` (`MeleeCombat.ts`, `attack.ts`); `Player` delegates to
+them. Override hooks or tune via `TUNING`; copy it and change one thing at a
+time.
 
 ### Change the size of the hero
 
 `body.width/height` and `offsetX/offsetY` in `PLAYER_SPEC` are the collision
-box inside the 32×32 frame. If your art is 48×48, also update `HERO_FRAME_SIZE`
-in `src/core/textures.ts` or use `this.load.spritesheet` with the right frame
-size and override `PLAYER_SPEC.texture`/body offsets. Keep the body slightly
-narrower than the art; it makes ledges forgiving.
+box inside the sheet frame (see `size`/`scale` in `src/art/sheets.ts`). Keep
+the body slightly narrower than the art; it makes ledges forgiving.
 
 ---
 
@@ -380,6 +400,7 @@ Music plays from `public/audio/` via `src/core/audio.ts` (loaded in
 `playSfx(scene, key)`. `playSfx` is a no-op when `save.settings.sfx` is off, so
 new sounds automatically respect the Settings/Pause toggle. Add a key to
 `SfxKey` and a recipe to `SFX` for a new effect, then call `playSfx` at the
-event site (examples: `leak-drop`, `race-whoosh`, `null-dash`). The game must
+event site (examples: `leak-drop`, `race-whoosh`, `null-dash`, `dash`,
+`wall-jump`, `grapple-attach`, `grapple-release`, `attack`, `attack-hit`). The game must
 remain playable with every audio file deleted. If you ship a track, record its
 license.
