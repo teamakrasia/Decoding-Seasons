@@ -5,12 +5,37 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 ## Current state
 
 - Playable end to end: five seasonal levels (`1-1`–`1-5`) in World 1 (`Meadow.exe`) and the boss arena (`2-1`) in World 2 (`Core.dll`).
-- Story: intro cutscene on New Game plus seasonal post-level chats (`src/content/cutscenes.ts`). The intro always replays on New Game; season chats play once per save.
+- Story: intro cutscene on New Game plus seasonal post-level chats (`src/content/cutscenes.ts`). New Game clears seen cutscenes and replays the intro, so story cutscenes can be seen again on a fresh run; during normal play, cutscenes still mark as seen once watched/skipped.
 - Persistence: `localStorage` keys `decoding-seasons.save.v1` (progress, bests, settings, seen cutscenes), `decoding-seasons.tuning.v1` (live tuning overrides), plus hardcore state (`src/systems/Hardcore.ts`).
 - Tests: Vitest unit suite (`npm test`) and Playwright E2E suite (`npm run test:e2e`).
 - Docs: `README.md`, `docs/*`, `AGENTS.md`, and this log.
 
 ## Log
+
+### 2026-12-29 - Main menu actors laid out around the menu UI
+- **Changed**: Main-menu decorations (Patch, platforms, and patrolling bugs) now respect the actual title and button footprint instead of fixed screen fractions. Desktop uses up to three stepped platforms in the right-hand band; compact landscape tucks ledges into the right gutter beside the 2x3 grid; portrait stacks two ledges between the grid and Patch. Bug patrol padding accounts for the HD sprite half-width so bugs stay fully on their platforms, sprites stay anchored on the platform top, and actor scales are closer to their pre-HD sizes. Added `src/ui/titleDecor.ts` for the layout math.
+- **Files**: `src/scenes/TitleScene.ts`, `src/ui/titleDecor.ts`, `tests/unit/titleDecor.test.ts`, `docs/PROGRESS.md`
+- **Verified**: `npm run typecheck` passed; `npm test` passed (19 files, 111 tests); browser screenshots checked at 1280x720, 800x600, 844x390 and 390x844 (no UI overlaps, clipped/overhanging platforms, or hidden actors); keyboard flow Title → New Game → Cutscene confirmed in browser. `npx playwright test tests/e2e/smoke.spec.ts --workers=1` still timed out waiting for `Title` in this environment because the preview build's Preload takes ~5s before Title becomes active (the same pre-existing boot slowness noted in AGENTS; a direct browser check reported no runtime errors).
+
+### 2026-12-29 - Keep the shield ring on Patch during the boss cinematic
+- **Changed**: The shield ring is now synced to Patch during the final-phase hop, landing, dialogue, and resume (`syncShieldRing()`), instead of being left behind on the boss while `updatePowerUps()` is skipped during the cinematic.
+- **Files**: `src/scenes/GameScene.ts`, `tests/e2e/cutscene.spec.ts`, `docs/PROGRESS.md`
+- **Verified**: `npm run typecheck` passed; `npm test` passed (18 files, 97 tests); `npx playwright test tests/e2e/cutscene.spec.ts --grep "final phase" --workers=1` passed, including frame-sampled checks that the shield ring stays centered on Patch and moves away from the boss during the arc.
+
+### 2026-12-29 - Boss final-phase transition cinematic
+- **Changed**: At the 1 HP final phase in 2-1, the boss fight now freezes for a transition beat before the `boss-last-hp` chat: Patch arcs and flips to a clear safe floor spot (`findBossSafeSpot`), the boss plays its rage transformation with camera shake/glitch bursts, and the weather flips to mixed at the peak. The last-HP dialogue opens after the transformation (if unseen), then the fight resumes with boss timers reset, transient input cleared, and a short invulnerability window so Patch cannot land on the boss or take damage. Pause, restart, hint, cheat, and damage interactions are guarded during the sequence.
+- **Files**: `src/scenes/GameScene.ts`, `src/entities/enemies/Boss.ts`, `src/entities/Player.ts`, `src/utils/bossArena.ts`, `tests/unit/bossArena.test.ts`, `tests/e2e/cutscene.spec.ts`, `docs/PROGRESS.md`
+- **Verified**: `npm run typecheck` passed; `npm test` passed (18 files, 97 tests); `npm run validate` passed (6 levels); `npx playwright test tests/e2e/cutscene.spec.ts --workers=1` passed the new 2-1 final-phase test and the 2-1 hold/taunt test (older gameplay-flow tests in that spec timed out in this environment on slow boot/scene transitions); `npx playwright test tests/e2e/boss-arena.spec.ts --workers=1` passed the chase/jump and moving-platform tests, while the drop test failed on a pre-existing drop-timing issue (power-up count 1 instead of 0 at opening).
+
+### 2026-12-29 - New Game replays cutscenes + F9 level-clear cheat
+- **Changed**: New Game now clears saved seen-cutscene IDs (`save.resetSeenScenes()`) before replaying the intro, so story/boss/win cutscenes replay on a fresh run without wiping unlocks, bests, or settings. Added an `F9` debug/QA cheat in `GameScene` to instantly clear the current level (goes to Result, so post-level cutscenes can be checked quickly).
+- **Files**: `src/systems/SaveManager.ts`, `src/scenes/TitleScene.ts`, `src/scenes/GameScene.ts`, `tests/unit/saveManager.test.ts`, `README.md`, `docs/PROGRESS.md`
+- **Verified**: `npm run typecheck` passed; `npm test` passed (18 files, 96 tests). `npm run build` passed. `npx playwright test tests/e2e/cutscene.spec.ts --workers=1` failed in this run at Title boot timeout (`openTitle/newGame` waiting for `Title` active)  same boot-flake pattern noted in AGENTS; not a type/build regression.
+
+### 2026-12-29 - 2-1 pause fix and boss taunts
+- **Changed**: enemy AI and the level update now wait while physics is paused (story scenes and level tips), so the boss no longer throws and water no longer drains. Boss timers restart when a tip closes. `BOSS_TAUNTS` show as toasts on the matching weather flips.
+- **Files**: `src/entities/Enemy.ts`, `src/scenes/GameScene.ts`, `tests/e2e/cutscene.spec.ts`
+- **Verified**: typecheck, unit tests, e2e. Failing before this change too: the card-art check in `boss-backdrop` and the drop test in `boss-arena`. The platform-ride test in `boss-arena` is intermittent.
 
 ### 2026-12-27 - Fix step 3b: baked rich backgrounds on Low graphics
 
@@ -77,7 +102,7 @@ px playwright test tests/e2e/mobile.spec.ts --workers=1. Dev server running on h
   - Reworked 2-1 The Error into a longer, movement-focused arena fight: boss HP is 12 with an 11-step weather phase cycle (utumn, winter, spring, rainy, summer, autumn, winter, spring, rainy, summer, mixed), so the arena runs two full season loops and ends with a mixed 1 HP finale. Boss AI now chases the player, jumps onto/off reachable static platforms, rides moving platforms, and stops voluntary chase/jumps while stunned (src/entities/enemies/Boss.ts, src/config/boss.ts).
   - Added boss-only weather pressure via BOSS_TUNING.weatherHaste (drainMul/freezeMul 2, summer/winter start closer to danger) applied through SeasonSystem's optional meterHaste parameter and pure helpers in src/utils/seasonMeters.ts; ordinary season levels keep src/config/seasons.ts unchanged.
   - Added src/systems/BossDrops.ts and src/utils/bossArena.ts: the arena starts with no pre-placed bottles/coffee/power-ups. Summer guarantees a reachable water bottle, winter guarantees a reachable coffee (early enough before the faster meters hurt), stale seasonal drops are removed on phase change, and general power-ups (pepper, doublejump, shield, magnet, health) drop randomly at reachable floor/static-platform spots away from the NPC/goal and moving-platform sweeps. Drop spawning is capped and cleans up on defeat/scene shutdown.
-  - Edited src/levels/world2/2-1 The Error.json: removed pre-placed pickups, added a vertical lift and a horizontal shuttle (platform.moving), and kept existing coin save keys stable with explicit coin id fields (2-1:coin:8�2-1:coin:19). src/content/index.ts coin registration now honors an explicit id.
+  - Edited src/levels/world2/2-1 The Error.json: removed pre-placed pickups, added a vertical lift and a horizontal shuttle (platform.moving), and kept existing coin save keys stable with explicit coin id fields (2-1:coin:8�2-1:coin:19). src/content/index.ts coin registration now honors an explicit id.
   - Improved visuals: Memory Leak puddles now use a chunky ink-outlined spill silhouette with a clear amber ! warning and glossy active pool (src/core/textures.ts), and Race Condition uses a larger higher-contrast flyer with a stronger afterimage (src/core/textures.ts, src/config/enemies.ts, src/entities/enemies/RaceCondition.ts).
   - Fixed timing/physics integration bugs found during verification: BossDrops/Boss initialize timers on the first real update tick (scene time is 0 during create()); PowerUp re-syncs body prev/prevFrame after resize+group-add to avoid a first-frame spawn nudge; GameScene.carryRiders() syncs moving-platform bodies, carries riders across low-FPS platform jumps, and keeps contact flags in sync for boss/player riding.
   - Fixed HUD boss bar initialization race by pulling live boss HP when HUD builds/rebuilds for a boss level (src/scenes/HudScene.ts).

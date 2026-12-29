@@ -77,6 +77,20 @@ export class Boss extends Enemy {
     this.timersStarted = false;
   }
 
+  /** Freeze the boss in place for a scripted phase-transition cinematic. */
+  holdForCinematic(): void {
+    this.setVelocity(0, 0);
+    this.mode = 'attack';
+    this.timersStarted = false;
+    this.clipUntil = 0;
+  }
+
+  /** Play the final-phase rage loop while GameScene animates the transformation. */
+  playFinalPhaseTransform(): void {
+    this.holdForCinematic();
+    this.play('foe-boss-rage', true);
+  }
+
   private clip(name: string, lockMs = 0): void {
     this.play(`foe-boss-${name}`, lockMs === 0);
     if (lockMs > 0) this.clipUntil = this.scene.time.now + lockMs;

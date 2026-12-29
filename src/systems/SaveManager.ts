@@ -169,6 +169,11 @@ export class SaveManager {
     this.persist();
   }
 
+  resetSeenScenes(): void {
+    this.data.seenScenes = [];
+    this.persist();
+  }
+
   isUnlocked(levelId: string): boolean {
     return this.data.unlocked.includes(levelId);
   }

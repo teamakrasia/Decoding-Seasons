@@ -135,6 +135,7 @@ Every 25 coins grants one extra life outside hardcore.
 | Game | `F11` | Toggle full screen (desktop/PC) |
 | Game | `R` | Restart the level |
 | Game | `` ` `` | Toggle the live tuning panel |
+| Game | `F9` | Cheat: instantly clear the current level (debug/QA) |
 | Pause | `Esc` or `P` | Resume |
 | Pause | `R` | Restart the level |
 | Pause | `Q` | Quit to Level Select |

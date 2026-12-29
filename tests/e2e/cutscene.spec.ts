@@ -6,9 +6,17 @@ const isActive = (page: Page, key: string) =>
     key,
   );
 
-async function newGame(page: Page): Promise<void> {
+async function waitForBoot(page: Page): Promise<void> {
   await page.goto('/');
-  await expect.poll(() => isActive(page, 'Title')).toBe(true);
+  await page.waitForFunction(() =>
+    Boolean(
+      (window as { __DECODING_SEASONS__?: { isBooted?: boolean } }).__DECODING_SEASONS__?.isBooted,
+    ),
+  );
+}
+
+async function newGame(page: Page): Promise<void> {
+  await openTitle(page);
   await page.waitForTimeout(500);
   await page.keyboard.press('Enter');
 }
@@ -52,8 +60,8 @@ async function finishLevel(page: Page, levelId: string): Promise<void> {
 }
 
 async function openTitle(page: Page): Promise<void> {
-  await page.goto('/');
-  await expect.poll(() => isActive(page, 'Title')).toBe(true);
+  await waitForBoot(page);
+  await expect.poll(() => isActive(page, 'Title'), { timeout: 15_000 }).toBe(true);
 }
 
 test('a season chat plays once, and its keys and taps do not reach the results', async ({
@@ -109,5 +117,180 @@ test('1-5 ends with its chat and then the drop into Core.dll', async ({ page }) 
   await page.waitForTimeout(300);
   expect(await isActive(page, 'Cutscene')).toBe(false);
   expect(await isActive(page, 'Result')).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('2-1 holds still for the intro and the level tip, and a hit draws a taunt', async ({
+  page,
+}) => {
+  await openTitle(page);
+  await page.evaluate(() => {
+    const scenes = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene;
+    scenes.stop('Title');
+    scenes.start('Game', { levelId: '2-1' });
+  });
+  const arena = () =>
+    page.evaluate(() => {
+      const scene = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.getScene('Game');
+      return { shots: scene.groups.projectiles.getChildren().length, water: scene.seasonSystem.water };
+    });
+
+  // Each wait is longer than the gap between the boss's volleys.
+  await expect.poll(() => isActive(page, 'Cutscene')).toBe(true);
+  await page.waitForTimeout(3000);
+  expect(await arena()).toEqual({ shots: 0, water: 1 });
+
+  await page.keyboard.press('Escape');
+  await expect.poll(() => isActive(page, 'Hint')).toBe(true);
+  const before = await arena();
+  await page.waitForTimeout(3000);
+  expect(await arena()).toEqual(before);
+  await page.keyboard.press('Escape');
+
+  // Read in the same step: the first autumn gust reuses the toast soon after.
+  const toast = await page.evaluate(() => {
+    const scenes = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene;
+    scenes.getScene('Game').flipBossWeather('autumn');
+    return scenes.getScene('Hud').toastText.text;
+  });
+  expect(toast).toBe("THE ERROR: “I'll take the wind.”");
+});
+
+test('2-1 final phase hops Patch clear, transforms, then plays the last-hp chat', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await openTitle(page);
+  await page.evaluate(() => {
+    const scenes = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene;
+    scenes.stop('Title');
+    scenes.start('Game', { levelId: '2-1', skipHint: true });
+  });
+  await expect.poll(() => isActive(page, 'Game')).toBe(true);
+  await page.waitForTimeout(400);
+
+  // Park the boss on the floor at 2 HP and drop Patch onto its stunned head.
+  // The stomp takes it to 1 HP, which is the final-phase transition trigger.
+  await page.evaluate(() => {
+    const scene = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.getScene('Game');
+    const { boss, player } = scene;
+    scene.seasonSystem.setImmune(Number.MAX_SAFE_INTEGER);
+    scene.bossDrops.nextGeneralAt = Number.MAX_SAFE_INTEGER;
+    scene.bossDrops.nextSeasonAt = Number.MAX_SAFE_INTEGER;
+    scene.shieldCharges = 1;
+    scene.showShield();
+    boss.hp = 2;
+    boss.mode = 'stunned';
+    boss.modeUntil = scene.time.now + 5000;
+    boss.nextShotAt = Number.MAX_SAFE_INTEGER;
+    boss.nextJumpAt = Number.MAX_SAFE_INTEGER;
+    boss.body.reset(34 * 32 + 16, 452);
+    boss.body.setVelocity(0, 0);
+    player.body.reset(boss.x, 402);
+    player.body.setVelocity(0, 220);
+
+    // Sample every animation frame during the scripted hop: the shield ring
+    // must travel with Patch instead of staying behind on the boss while
+    // updatePowerUps is skipped.
+    const trace = { frames: 0, maxMove: 0, maxGap: 0 };
+    (window as { __shieldTrace?: typeof trace }).__shieldTrace = trace;
+    const tick = () => {
+      const current = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.getScene('Game');
+      const ring = current.shieldRing;
+      const mover = current.player;
+      const flying = current.bossPhaseActive && !current.bossPhaseDialogueStarted;
+      if (flying && ring) {
+        trace.frames += 1;
+        trace.maxMove = Math.max(trace.maxMove, Math.abs(mover.x - current.boss.x));
+        trace.maxGap = Math.max(
+          trace.maxGap,
+          Math.hypot(ring.x - mover.x, ring.y - mover.y),
+        );
+      }
+      if (trace.frames === 0 || flying) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const scene = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.getScene('Game');
+          return scene.bossPhaseActive;
+        }),
+      { intervals: [20, 20, 40, 80], timeout: 3000 },
+    )
+    .toBe(true);
+
+  // Dialogue waits for the transformation animation.
+  expect(await isActive(page, 'Cutscene')).toBe(false);
+
+  await expect.poll(() => isActive(page, 'Cutscene'), { timeout: 4000 }).toBe(true);
+  const mid = await page.evaluate(() => {
+    const scene = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.getScene('Game');
+    const { boss, player, shieldRing } = scene;
+    return {
+      paused: scene.physics.world.isPaused,
+      weather: scene.seasonSystem.mixed ? 'mixed' : scene.seasonSystem.season,
+      hp: boss.hp,
+      bossX: boss.x,
+      playerX: player.x,
+      playerY: player.y,
+      playerBottom: player.body.bottom,
+      playerEnabled: player.body.enable,
+      playerAngle: player.angle,
+      dialogueOpen: scene.bossPhaseDialogueStarted,
+      ringX: shieldRing?.x ?? null,
+      ringY: shieldRing?.y ?? null,
+      trace: (window as { __shieldTrace?: { frames: number; maxMove: number; maxGap: number } })
+        .__shieldTrace,
+    };
+  });
+  expect(mid.paused).toBe(true);
+  expect(mid.weather).toBe('mixed');
+  expect(mid.hp).toBe(1);
+  expect(mid.dialogueOpen).toBe(true);
+  expect(mid.playerEnabled).toBe(true);
+  expect(mid.playerAngle).toBe(0);
+  expect(mid.playerBottom).toBeGreaterThan(476);
+  expect(mid.playerBottom).toBeLessThan(484);
+  expect(Math.abs(mid.playerX - mid.bossX)).toBeGreaterThanOrEqual(3 * 32);
+  expect(mid.ringX).not.toBeNull();
+  expect(Math.abs((mid.ringX ?? 0) - mid.playerX)).toBeLessThan(2);
+  expect(Math.abs((mid.ringY ?? 0) - mid.playerY)).toBeLessThan(2);
+  expect(mid.trace?.frames).toBeGreaterThan(0);
+  expect(mid.trace?.maxMove).toBeGreaterThan(10);
+  expect(mid.trace?.maxGap).toBeLessThan(2);
+
+  await page.keyboard.press('Escape');
+  await expect.poll(() => isActive(page, 'Cutscene')).toBe(false);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const scene = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.getScene('Game');
+        return scene.bossPhaseActive;
+      }),
+    )
+    .toBe(false);
+
+  const resumed = await page.evaluate(() => {
+    const scene = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.getScene('Game');
+    const now = scene.time.now;
+    return {
+      paused: scene.physics.world.isPaused,
+      invulnerable: scene.player.isInvulnerable(now),
+      dead: scene.player.dead,
+      bossMode: scene.boss.mode,
+      inputEnabled: scene.input.enabled,
+    };
+  });
+  expect(resumed.paused).toBe(false);
+  expect(resumed.invulnerable).toBe(true);
+  expect(resumed.dead).toBe(false);
+  expect(resumed.bossMode).toBe('attack');
+  expect(resumed.inputEnabled).toBe(true);
   expect(errors).toEqual([]);
 });

@@ -2,7 +2,7 @@ import { attachShadows } from '@/core/graphics';
 import { applyPostFx } from '@/core/postfx';
 import Phaser from 'phaser';
 import { overlayCutscene } from '@/scenes/CutsceneScene';
-import type { CutsceneId } from '@/content/cutscenes';
+import { BOSS_TAUNTS, type CutsceneId } from '@/content/cutscenes';
 import { BOSS_TUNING } from '@/config/boss';
 import { bossPhaseForSeason } from '@/config/bossBackdrop';
 import type { BossWeatherPhase } from '@/config/bossBackdrop';
@@ -31,6 +31,7 @@ import type { Enemy } from '@/entities/Enemy';
 import { Boss } from '@/entities/enemies/Boss';
 import { ENEMY_SPACING } from '@/config/enemies';
 import { crowdSides } from '@/utils/crowd';
+import { findBossSafeSpot } from '@/utils/bossArena';
 import type { Goal } from '@/entities/Goal';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
@@ -94,6 +95,9 @@ export class GameScene extends Phaser.Scene {
   private boss?: Boss;
   private storyActive = false;
   private afterStory?: () => void;
+  private bossPhaseActive = false;
+  private bossPhaseDialogueStarted = false;
+  private bossPhaseTriggered = false;
   private bossDrops?: BossDrops;
   private shieldCharges = 0;
   private shieldRing?: Phaser.GameObjects.Arc;
@@ -121,6 +125,9 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.bossPhaseActive = false;
+    this.bossPhaseDialogueStarted = false;
+    this.bossPhaseTriggered = false;
     this.shieldCharges = 0;
     this.shieldRing = undefined;
     this.activePowerUps.clear();
@@ -264,6 +271,13 @@ export class GameScene extends Phaser.Scene {
     // Live-tunable gravity.
     this.physics.world.gravity.y = TUNING.gravity;
 
+    if (this.bossPhaseActive) {
+      // The dialogue overlay re-enables input when it closes; wait for that
+      // before handing control back to the fight.
+      if (this.bossPhaseDialogueStarted && this.input.enabled) this.finishBossPhase();
+      return;
+    }
+
     if (this.storyActive) {
       // overlayCutscene re-enables input when its last scene closes.
       if (this.input.enabled) {
@@ -276,7 +290,8 @@ export class GameScene extends Phaser.Scene {
       }
       return;
     }
-    if (this.finished || this.dying) return;
+    // A level tip is open: nothing moves, shoots or drains.
+    if (this.finished || this.dying || this.physics.world.isPaused) return;
 
     this.seasonSystem.update(time, delta);
 
@@ -427,12 +442,12 @@ export class GameScene extends Phaser.Scene {
     bindKeyOnce(this.input.keyboard, 'ESC', () => this.pauseGame());
     bindKeyOnce(this.input.keyboard, 'P', () => this.pauseGame());
     bindKeyOnce(this.input.keyboard, 'R', () => {
-      if (this.finished || this.dying) return;
+      if (this.finished || this.dying || this.bossPhaseActive) return;
       if (this.scene.isActive(SCENES.PAUSE) || this.scene.isActive(SCENES.HINT)) return;
       this.scene.restart({ levelId: this.levelDef.id, seed: this.runSeed, skipHint: true });
     });
     bindKeyOnce(this.input.keyboard, 'H', () => {
-      if (hardcore.active || !this.levelDef.hint || this.finished) return;
+      if (hardcore.active || !this.levelDef.hint || this.finished || this.bossPhaseActive) return;
       if (this.scene.isActive(SCENES.HINT) || this.scene.isActive(SCENES.PAUSE)) return;
       this.scene.launch(SCENES.HINT, {
         levelId: this.levelDef.id,
@@ -444,6 +459,7 @@ export class GameScene extends Phaser.Scene {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
     });
+    bindKeyOnce(this.input.keyboard, 'F9', () => this.cheatFinishLevel());
   }
 
   /* ------------------------------------------------------- interaction */
@@ -475,7 +491,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleEnemy(enemy: Enemy): void {
-    if (!enemy.alive) return;
+    if (!enemy.alive || this.bossPhaseActive) return;
 
     const canHurt = enemy.canHurt();
     const canStomp = enemy.canBeStomped();
@@ -497,8 +513,12 @@ export class GameScene extends Phaser.Scene {
         if (boss.hp > 0) {
           playSfx(this, 'boss-hit');
           const phase = BOSS_TUNING.phases[boss.maxHp - boss.hp - 1];
-          if (phase) this.flipBossWeather(phase);
-          if (boss.hp === 1) this.story('boss-last-hp');
+          if (boss.hp === 1 && !this.bossPhaseTriggered) {
+            this.bossPhaseTriggered = true;
+            if (phase) this.beginBossFinalPhase(boss, phase);
+          } else if (phase) {
+            this.flipBossWeather(phase);
+          }
         }
         return;
       }
@@ -590,7 +610,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private damagePlayer(fromX: number, lethalWithoutShield: boolean): void {
-    if (this.dying || this.finished) return;
+    if (this.bossPhaseActive || this.dying || this.finished) return;
 
     if (this.shieldCharges > 0) {
       this.consumeShield();
@@ -631,7 +651,12 @@ export class GameScene extends Phaser.Scene {
     } else {
       this.seasonSystem.set(phase);
       this.bossBackdrop?.setPhase(phase);
-      this.toast(`THE ERROR corrupted the weather: ${SEASON_LABEL[phase]}`);
+      // Summer has no taunt, so it keeps the plain announcement.
+      this.toast(
+        phase === 'summer'
+          ? `THE ERROR corrupted the weather: ${SEASON_LABEL[phase]}`
+          : `THE ERROR: “${BOSS_TAUNTS[phase]}”`,
+      );
     }
     this.bossDrops?.onWeatherPhase(phase, this.time.now);
     playSfx(this, 'boss-phase');
@@ -720,10 +745,20 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.resume();
     this.time.paused = false;
     this.tweens.resumeAll();
+    this.boss?.resetTimers();
+    input.clearTransient();
+  }
+
+  private cheatFinishLevel(): void {
+    if (this.finished || this.dying || this.storyActive || this.bossPhaseActive) return;
+    if (this.scene.isActive(SCENES.PAUSE) || this.scene.isActive(SCENES.HINT)) return;
+    if (this.scene.isActive(SCENES.CUTSCENE)) return;
+    this.toast('CHEAT: level cleared');
+    this.completeLevel();
   }
 
   private pauseGame(): void {
-    if (this.finished || this.dying) return;
+    if (this.finished || this.dying || this.bossPhaseActive) return;
     if (this.scene.isActive(SCENES.PAUSE) || this.scene.isActive(SCENES.HINT)) return;
     playSfx(this, 'pause');
     this.scene.pause();
@@ -760,9 +795,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    if (this.shieldRing) {
-      this.shieldRing.setPosition(this.player.x, this.player.y);
-    }
+    this.syncShieldRing();
 
     if (this.shieldCharges === 0 && this.shieldRing) {
       this.shieldRing.destroy();
@@ -791,6 +824,11 @@ export class GameScene extends Phaser.Scene {
       .setDepth(DEPTH.player + 1);
   }
 
+  /** Keep the shield visual centred on the player, including scripted hops. */
+  private syncShieldRing(): void {
+    if (this.shieldRing) this.shieldRing.setPosition(this.player.x, this.player.y);
+  }
+
   private consumeShield(): void {
     this.shieldCharges = Math.max(0, this.shieldCharges - 1);
     if (this.shieldCharges > 0) {
@@ -815,6 +853,140 @@ export class GameScene extends Phaser.Scene {
   }
 
   /* -------------------------------------------------------------- boss */
+
+  /**
+   * Final-phase transition: freeze the fight, flip Patch to a safe floor
+   * spot, play the boss transformation, then run the last-HP dialogue (if
+   * unseen) before handing the fight back with a short grace window.
+   */
+  private beginBossFinalPhase(boss: Boss, phase: BossWeatherPhase): void {
+    if (this.bossPhaseActive || this.finished || this.dying) return;
+
+    const ARC_MS = 520;
+    const PEAK_MS = 620;
+    const TRANSFORM_MS = 980;
+
+    this.bossPhaseActive = true;
+    this.bossPhaseDialogueStarted = false;
+    input.clearTransient();
+
+    // Freeze everything before moving the player so no overlap can deal damage
+    // or interrupt the scripted sequence.
+    this.physics.pause();
+    this.syncShieldRing();
+    boss.playFinalPhaseTransform();
+
+    // Clear any thrown nulls/NaNs still in flight so they cannot hit on resume.
+    for (const child of [...this.groups.projectiles.getChildren()]) {
+      const projectile = child as BossProjectile;
+      if (projectile instanceof BossProjectile) projectile.poof();
+    }
+
+    const tile = this.level.tileSize;
+    const safe = findBossSafeSpot(this.levelDef, boss.x) ?? {
+      x: Phaser.Math.Clamp(this.player.x, tile * 3, this.level.widthPx - tile * 3),
+      floorY: this.level.heightPx - tile,
+    };
+    const player = this.player;
+    const startX = player.x;
+    const startY = player.y;
+    // Player sprite center sits above the body bottom; compute that offset from
+    // the body spec (not the live body, which can lag the sprite mid-overlap)
+    // so the landing puts the feet exactly on the floor.
+    const footOffset =
+      player.scaleY * (player.body.offset.y - player.displayOriginY) + player.body.height;
+    const landY = safe.floorY - footOffset;
+
+    player.body.stop();
+    player.body.enable = false;
+    player.setFlipX(safe.x < startX);
+    player.play('player-jump', true);
+
+    const hop = { t: 0 };
+    this.tweens.add({
+      targets: hop,
+      t: 1,
+      duration: ARC_MS,
+      ease: 'Sine.easeInOut',
+      onUpdate: () => {
+        if (!this.bossPhaseActive) return;
+        const t = hop.t;
+        player.setPosition(
+          Phaser.Math.Linear(startX, safe.x, t),
+          Phaser.Math.Linear(startY, landY, t) - Math.sin(t * Math.PI) * 110,
+        );
+        player.setAngle(t * 360);
+        this.syncShieldRing();
+      },
+      onComplete: () => {
+        if (!this.bossPhaseActive) return;
+        player.setAngle(0);
+        player.body.reset(safe.x, landY);
+        player.body.enable = true;
+        player.body.updateFromGameObject();
+        player.body.setVelocity(0, 0);
+        player.play('player-idle', true);
+        this.syncShieldRing();
+      },
+    });
+
+    // Transformation: rage loop + pulse, glitch bursts and a flash at the peak,
+    // with the weather flip landing only once the arc has finished.
+    this.cameras.main.shake(TRANSFORM_MS, 0.01);
+    this.tweens.add({
+      targets: boss,
+      scaleX: 1.16,
+      scaleY: 1.16,
+      duration: 140,
+      yoyo: true,
+      repeat: 2,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        if (boss.active) boss.setScale(1);
+      },
+    });
+    this.time.delayedCall(180, () => {
+      if (this.bossPhaseActive && boss.active) this.glitchBurst(boss.x, boss.y - 20);
+    });
+    this.time.delayedCall(PEAK_MS, () => {
+      if (!this.bossPhaseActive || this.finished) return;
+      this.flipBossWeather(phase);
+      if (boss.active) this.glitchBurst(boss.x, boss.y - 20);
+      this.cameras.main.flash(120, 255, 240, 200);
+    });
+    this.time.delayedCall(TRANSFORM_MS, () => {
+      if (!this.bossPhaseActive || this.finished) return;
+      if (save.hasSeen('boss-last-hp')) {
+        this.finishBossPhase();
+        return;
+      }
+      this.bossPhaseDialogueStarted = true;
+      overlayCutscene(this, 'boss-last-hp');
+    });
+  }
+
+  /** Hand control back after the final-phase cinematic and dialogue. */
+  private finishBossPhase(): void {
+    if (!this.bossPhaseActive) return;
+    this.bossPhaseActive = false;
+    this.bossPhaseDialogueStarted = false;
+
+    this.physics.resume();
+    this.tweens.resumeAll();
+    this.time.paused = false;
+
+    if (this.boss) {
+      this.boss.setScale(1);
+      this.boss.resetTimers();
+    }
+
+    this.player.setAngle(0);
+    this.player.body.enable = true;
+    this.player.body.setVelocity(0, 0);
+    this.player.grantInvulnerability(1200);
+    this.syncShieldRing();
+    input.clearTransient();
+  }
 
   /** Called by Boss after its death animation. Enables the hidden exit. */
   onBossDefeated(): void {

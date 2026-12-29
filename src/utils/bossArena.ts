@@ -19,6 +19,12 @@ export interface BossPlatformPath {
   bottom: number;
 }
 
+export interface BossSafeSpot {
+  x: number;
+  /** Top of the floor surface the player should land on, in world px. */
+  floorY: number;
+}
+
 const BOSS_DROP_REACH_FACTOR = 0.9;
 /** Padding around moving-platform sweeps; keeps drops clear of the bodies and riders. */
 const PATH_MARGIN_X = 20;
@@ -170,4 +176,56 @@ export function findBossDropSpots(def: LevelDef): BossDropSpot[] {
     });
   }
   return spots;
+}
+
+/**
+ * Picks a safe floor landing point for the boss final-phase cinematic.
+ * Prefers a spot roughly `preferredDistanceTiles` from the boss (whichever
+ * side fits) and falls back to the furthest available floor if the arena is
+ * tight. Returns the floor top in world pixels so the caller can place the
+ * player's feet on it.
+ */
+export function findBossSafeSpot(
+  def: LevelDef,
+  bossX: number,
+  minDistanceTiles = 3,
+  preferredDistanceTiles = 6,
+): BossSafeSpot | null {
+  const tile = def.tileSize ?? GAME.TILE_SIZE;
+  const width = def.map[0]?.length ?? 0;
+  const height = def.map.length;
+
+  const floorCells: Array<{ x: number; top: number }> = [];
+  for (let x = 2; x < width - 2; x++) {
+    for (let y = 2; y < height; y++) {
+      if (kindAt(def, x, y) !== 'solid') continue;
+      // Standing room above, and no wall pinching either side of the landing.
+      if (!isOpen(def, x, y - 1) || !isOpen(def, x, y - 2)) continue;
+      if (!isOpen(def, x - 1, y - 1) || !isOpen(def, x + 1, y - 1)) continue;
+      if (!isOpen(def, x - 1, y - 2) || !isOpen(def, x + 1, y - 2)) continue;
+      floorCells.push({ x, top: y * tile });
+    }
+  }
+  if (floorCells.length === 0) return null;
+
+  const groundY = Math.max(...floorCells.map((cell) => cell.top));
+  const floor = floorCells.filter((cell) => cell.top === groundY);
+  if (floor.length === 0) return null;
+
+  const minDistance = minDistanceTiles * tile;
+  const preferred = preferredDistanceTiles * tile;
+  const points = floor.map((cell) => ({ x: cell.x * tile + tile / 2, floorY: groundY }));
+  const farEnough = points.filter((point) => Math.abs(point.x - bossX) >= minDistance);
+  const candidates = farEnough.length > 0 ? farEnough : points;
+
+  let best = candidates[0]!;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (const point of candidates) {
+    const score = Math.abs(Math.abs(point.x - bossX) - preferred);
+    if (score < bestScore) {
+      best = point;
+      bestScore = score;
+    }
+  }
+  return best;
 }

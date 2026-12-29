@@ -117,4 +117,25 @@ describe('SaveManager', () => {
     expect(second.isUnlocked('1-2')).toBe(true);
     expect(second.isUnlocked('1-3')).toBe(true);
   });
+
+  it('resetSeenScenes clears seen cutscenes without wiping progress', () => {
+    const storage = memoryStorage();
+    const first = new SaveManager(storage);
+    first.unlock('1-2');
+    first.recordBest('1-1', { coins: 5, score: 50 });
+    first.markSeen('intro');
+    first.markSeen('chat-1-1');
+    expect(first.hasSeen('intro')).toBe(true);
+
+    first.resetSeenScenes();
+
+    expect(first.hasSeen('intro')).toBe(false);
+    expect(first.hasSeen('chat-1-1')).toBe(false);
+    expect(first.isUnlocked('1-2')).toBe(true);
+    expect(first.bestFor('1-1')).toEqual({ coins: 5, score: 50 });
+
+    const second = new SaveManager(storage);
+    expect(second.hasSeen('intro')).toBe(false);
+    expect(second.isUnlocked('1-2')).toBe(true);
+  });
 });

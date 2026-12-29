@@ -32,7 +32,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   override preUpdate(time: number, delta: number): void {
     super.preUpdate(time, delta);
-    if (this.alive) this.tick(time, delta);
+    // Story scenes and level tips pause physics; the AI waits with it.
+    if (this.alive && !this.scene.physics.world.isPaused) this.tick(time, delta);
   }
 
   protected abstract tick(time: number, delta: number): void;
