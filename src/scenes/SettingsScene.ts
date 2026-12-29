@@ -3,7 +3,7 @@ import { SCENES } from '@/config/game';
 import { bindKeyOnce } from '@/systems/InputManager';
 import { save } from '@/systems/SaveManager';
 import { fullscreen } from '@/systems/FullscreenController';
-import { isCompactViewport } from '@/systems/device';
+import { isCompactViewport, isTouchFirst } from '@/systems/device';
 import { showMobileNotice } from '@/systems/MobileShell';
 import { addCreamPanel, addHintBar, creamPanelSlice } from '@/ui/CreamPanel';
 import { addCompactHeader, addCompactPanel } from '@/ui/compactLayout';
@@ -20,6 +20,11 @@ import {
   MENU_FONT,
   uiScale,
 } from '@/ui/menuTheme';
+import {
+  layoutCompactSettingsGrid,
+  layoutDesktopSettings,
+  type SettingsGridCell,
+} from '@/ui/settingsLayout';
 
 interface Focusable {
   focus(on: boolean): void;
@@ -27,14 +32,16 @@ interface Focusable {
 }
 
 /**
- * Figma Settings screen: music + SFX pill switches, reset scores and delete
- * saved data, each guarded by the cream confirmation dialog.
+ * Figma Settings screen: music + SFX pill switches, graphics and fullscreen
+ * toggles, reset scores and delete saved data, each guarded by the cream
+ * confirmation dialog.
  */
 export class SettingsScene extends Phaser.Scene {
   private backdrop?: MenuBackdrop;
   private statusText?: Phaser.GameObjects.Text;
   private focusables: Focusable[] = [];
   private focusIndex = 0;
+  private focusColumns = 1;
   private dialogOpen = false;
   private compact = false;
   private unsubscribeFullscreen?: () => void;
@@ -67,9 +74,12 @@ export class SettingsScene extends Phaser.Scene {
     this.backdrop = new MenuBackdrop(this, w, h);
     this.focusables = [];
     this.focusIndex = 0;
+    this.focusColumns = 1;
     this.statusText = undefined;
 
-    if (isCompactViewport(w, h)) {
+    // Short windows use the compact grid. Short touch devices also switch to
+    // it so 44px controls never overflow the desktop single-column layout.
+    if (isCompactViewport(w, h) || (isTouchFirst() && h < 560)) {
       this.compact = true;
       this.buildCompact(w, h);
       return;
@@ -92,30 +102,29 @@ export class SettingsScene extends Phaser.Scene {
     menu.setDepth(30);
 
     const panelTop = titleBar.panelTop;
-    const panelBottom = groundY - 46 * u;
+    const panelBottom = groundY - 24 * u;
     const panelW = Math.min(724 * u, w - 70 * u);
-    const panelH = Math.min(520 * u, panelBottom - panelTop);
-    const panelY = panelTop + panelH / 2;
-    addCreamPanel(this, cx, panelY, panelW, panelH, 10);
-
+    const panelH = Math.max(120, panelBottom - panelTop);
     const rim = creamPanelSlice(panelW, panelH);
-    const innerTop = panelTop + rim;
-    const innerBottom = panelTop + panelH - rim;
-    const hintY = innerBottom - 16 * u;
-    const statusY = hintY - 26 * u;
+    const layout = layoutDesktopSettings({
+      panelTop,
+      panelBottom: panelTop + panelH,
+      panelW,
+      rim,
+      u,
+      touch: isTouchFirst(),
+    });
 
-    // Spread the rows over the cream space the panel actually got, so the
-    // first row never rides the gold rim and the last never hits the hints.
-    const rowTop = innerTop + 18 * u;
-    const rowBottom = statusY - 26 * u;
-    const rowStep = Math.max(24, (rowBottom - rowTop) / 6.2);
-    const musicY = rowTop + rowStep * 0.5;
-    const sfxY = musicY + rowStep;
-    const graphicsY = sfxY + rowStep;
-    const fullscreenY = graphicsY + rowStep;
-    const dividerY = fullscreenY + rowStep * 0.65;
-    const highScoreY = dividerY + rowStep * 0.65;
-    const savedDataY = highScoreY + rowStep;
+    addCreamPanel(this, cx, panelTop + layout.panelH / 2, panelW, layout.panelH, 10);
+
+    const centers = layout.stack.centers;
+    const musicY = centers[0]!;
+    const sfxY = centers[1]!;
+    const graphicsY = centers[2]!;
+    const fullscreenY = centers[3]!;
+    const highScoreY = centers[4]!;
+    const savedDataY = centers[5]!;
+    const dividerY = layout.stack.dividerY ?? (fullscreenY + highScoreY) / 2;
 
     const leftX = cx - panelW * 0.41;
     const controlX = cx + panelW * 0.33;
@@ -123,7 +132,7 @@ export class SettingsScene extends Phaser.Scene {
 
     const music = new ToggleSwitch(this, controlX, musicY, {
       width: 132 * u,
-      height: 42 * u,
+      height: layout.toggleH,
       on: save.settings.music,
       onChange: (on) => {
         save.setMusic(on);
@@ -141,7 +150,7 @@ export class SettingsScene extends Phaser.Scene {
 
     const sfx = new ToggleSwitch(this, controlX, sfxY, {
       width: 132 * u,
-      height: 42 * u,
+      height: layout.toggleH,
       on: save.settings.sfx,
       onChange: (on) => {
         save.setSfx(on);
@@ -157,7 +166,7 @@ export class SettingsScene extends Phaser.Scene {
 
     const quality = new ToggleSwitch(this, controlX, graphicsY, {
       width: 132 * u,
-      height: 42 * u,
+      height: layout.toggleH,
       on: save.settings.graphics === 'high',
       onChange: (on) => {
         save.setGraphics(on ? 'high' : 'low');
@@ -173,7 +182,7 @@ export class SettingsScene extends Phaser.Scene {
 
     const fullscreenToggle = new ToggleSwitch(this, controlX, fullscreenY, {
       width: 132 * u,
-      height: 42 * u,
+      height: layout.toggleH,
       on: fullscreen.active,
       onChange: (on) => {
         const action = on ? fullscreen.enter() : fullscreen.exit();
@@ -195,7 +204,7 @@ export class SettingsScene extends Phaser.Scene {
     this.row('High scores', leftX, highScoreY, u);
     const reset = new MenuButton(this, buttonX, highScoreY, 'Reset score', {
       width: 206 * u,
-      height: 46 * u,
+      height: layout.buttonH,
       fontSize: Math.round(13 * u),
       onClick: () => this.openResetDialog(),
     });
@@ -208,7 +217,7 @@ export class SettingsScene extends Phaser.Scene {
     this.row('Saved data', leftX, savedDataY, u);
     const deleteButton = new MenuButton(this, buttonX, savedDataY, 'Delete data', {
       width: 206 * u,
-      height: 46 * u,
+      height: layout.buttonH,
       fontSize: Math.round(13 * u),
       variant: 'danger',
       onClick: () => this.openDeleteDialog(),
@@ -220,9 +229,9 @@ export class SettingsScene extends Phaser.Scene {
     });
 
     this.statusText = this.add
-      .text(cx, statusY, '', {
+      .text(cx, layout.statusY, '', {
         fontFamily: MENU_FONT,
-        fontSize: `${Math.max(8, Math.round(10 * u))}px`,
+        fontSize: `${layout.statusFontSize}px`,
         color: MENU.inkSoft,
       })
       .setOrigin(0.5)
@@ -231,14 +240,18 @@ export class SettingsScene extends Phaser.Scene {
     addHintBar(
       this,
       cx,
-      hintY,
+      layout.hintY,
       [
         { key: 'UP / DOWN', text: 'Select' },
         { key: 'ENTER', text: 'Change' },
         { key: 'ESC', text: 'Back' },
       ],
       u,
-      { depth: 14, color: MENU.inkSoft, maxWidth: panelW - rim * 2 - 24 * u },
+      {
+        depth: 14,
+        color: MENU.inkSoft,
+        maxWidth: layout.hintMaxWidth,
+      },
     );
 
     this.setFocus(0);
@@ -246,46 +259,49 @@ export class SettingsScene extends Phaser.Scene {
   };
 
   /**
-   * Phone-landscape layout: one 44px row per control, labels on the left and
-   * switches/buttons aligned on the right. Status messages use the DOM notice
-   * so they never squeeze (or overlap) the touch-sized rows.
+   * Compact layout: a grid of label-above-control tiles (three columns on
+   * landscape phones, two on narrow portrait windows) keeps every control at
+   * touch size. Status messages use the DOM notice so they never squeeze the
+   * tiles.
    */
   private buildCompact(w: number, h: number): void {
     void w;
     void h;
     const header = addCompactHeader(this, 'SETTINGS', () => this.scene.start(SCENES.TITLE));
-    const panel = addCompactPanel(this, header, { maxWidth: 620, minHeight: 340 });
+    const panel = addCompactPanel(this, header, { maxWidth: 720, minHeight: 232 });
 
-    // Six rows must fit short phone screens, so rows shrink before they overflow.
-    const padY = 2;
-    const rowH = Math.min(44, Math.floor((panel.innerH - padY * 2) / 6) - 2);
-    const step = (panel.innerH - rowH - padY * 2) / 5;
-    const rowY = (index: number): number => panel.innerTop + padY + rowH / 2 + index * step;
-    const leftX = panel.innerLeft + 14;
-    const rightX = panel.innerRight - 14;
+    const grid = layoutCompactSettingsGrid({
+      innerLeft: panel.innerLeft,
+      innerRight: panel.innerRight,
+      innerTop: panel.innerTop,
+      innerBottom: panel.innerBottom,
+    });
+    this.focusColumns = grid.columns;
 
-    const musicY = rowY(0);
-    const sfxY = rowY(1);
-    const graphicsY = rowY(2);
-    const fullscreenY = rowY(3);
-    const resetY = rowY(4);
-    const deleteY = rowY(5);
-
-    const label = (text: string, y: number): void => {
-      this.add
-        .text(leftX, y, text, {
+    const cell = (index: number): SettingsGridCell => grid.cells[index]!;
+    const label = (text: string, index: number): void => {
+      const target = cell(index);
+      const textObj = this.add
+        .text(target.centerX, target.labelY, text, {
           fontFamily: MENU_FONT,
-          fontSize: '13px',
+          fontSize: `${grid.labelFontSize}px`,
           color: MENU.ink,
         })
-        .setOrigin(0, 0.5)
+        .setOrigin(0.5)
         .setDepth(14);
+      if (textObj.displayWidth > grid.labelMaxWidth) {
+        textObj.setScale(grid.labelMaxWidth / textObj.displayWidth);
+      }
     };
+    const buttonFont = Math.max(
+      10,
+      Math.min(12, Math.round(grid.controlHeight * 0.27)),
+    );
 
-    const toggleW = 104;
-    const music = new ToggleSwitch(this, rightX - toggleW / 2, musicY, {
-      width: toggleW,
-      height: rowH,
+    const musicCell = cell(0);
+    const music = new ToggleSwitch(this, musicCell.centerX, musicCell.controlY, {
+      width: grid.toggleWidth,
+      height: grid.controlHeight,
       on: save.settings.music,
       onChange: (on) => {
         save.setMusic(on);
@@ -295,15 +311,16 @@ export class SettingsScene extends Phaser.Scene {
       },
     });
     music.setDepth(14);
-    label('Music', musicY);
+    label('Music', 0);
     this.focusables.push({
       focus: (on) => music.setFocused(on),
       activate: () => music.toggle(),
     });
 
-    const sfx = new ToggleSwitch(this, rightX - toggleW / 2, sfxY, {
-      width: toggleW,
-      height: rowH,
+    const sfxCell = cell(1);
+    const sfx = new ToggleSwitch(this, sfxCell.centerX, sfxCell.controlY, {
+      width: grid.toggleWidth,
+      height: grid.controlHeight,
       on: save.settings.sfx,
       onChange: (on) => {
         save.setSfx(on);
@@ -311,15 +328,16 @@ export class SettingsScene extends Phaser.Scene {
       },
     });
     sfx.setDepth(14);
-    label('SFX', sfxY);
+    label('SFX', 1);
     this.focusables.push({
       focus: (on) => sfx.setFocused(on),
       activate: () => sfx.toggle(),
     });
 
-    const quality = new ToggleSwitch(this, rightX - toggleW / 2, graphicsY, {
-      width: toggleW,
-      height: rowH,
+    const graphicsCell = cell(2);
+    const quality = new ToggleSwitch(this, graphicsCell.centerX, graphicsCell.controlY, {
+      width: grid.toggleWidth,
+      height: grid.controlHeight,
       on: save.settings.graphics === 'high',
       onChange: (on) => {
         save.setGraphics(on ? 'high' : 'low');
@@ -327,23 +345,29 @@ export class SettingsScene extends Phaser.Scene {
       },
     });
     quality.setDepth(14);
-    label('High graphics', graphicsY);
+    label('HD graphics', 2);
     this.focusables.push({
       focus: (on) => quality.setFocused(on),
       activate: () => quality.toggle(),
     });
 
-    const fullscreenToggle = new ToggleSwitch(this, rightX - toggleW / 2, fullscreenY, {
-      width: toggleW,
-      height: rowH,
-      on: fullscreen.active,
-      onChange: (on) => {
-        const action = on ? fullscreen.enter() : fullscreen.exit();
-        void action.then(() => fullscreenToggle.setOn(fullscreen.active, false));
+    const fullscreenCell = cell(3);
+    const fullscreenToggle = new ToggleSwitch(
+      this,
+      fullscreenCell.centerX,
+      fullscreenCell.controlY,
+      {
+        width: grid.toggleWidth,
+        height: grid.controlHeight,
+        on: fullscreen.active,
+        onChange: (on) => {
+          const action = on ? fullscreen.enter() : fullscreen.exit();
+          void action.then(() => fullscreenToggle.setOn(fullscreen.active, false));
+        },
       },
-    });
+    );
     fullscreenToggle.setDepth(14);
-    label('Full screen', fullscreenY);
+    label('Full screen', 3);
     this.focusables.push({
       focus: (on) => fullscreenToggle.setFocused(on),
       activate: () => fullscreenToggle.toggle(),
@@ -352,20 +376,18 @@ export class SettingsScene extends Phaser.Scene {
       fullscreenToggle.setOn(active, false);
     });
 
-    // Hairline divider in the gap between the toggle rows and data actions.
-    const dividerY = Math.round((fullscreenY + resetY) / 2);
-    const divider = this.add.graphics().setDepth(13);
-    divider.lineStyle(2, 0xd2a45c, 0.7);
-    divider.lineBetween(leftX, dividerY, rightX, dividerY);
+    if (grid.dividerY !== null) {
+      const divider = this.add.graphics().setDepth(13);
+      divider.lineStyle(2, 0xd2a45c, 0.7);
+      divider.lineBetween(grid.dividerLeft, grid.dividerY, grid.dividerRight, grid.dividerY);
+    }
 
-    const actionW = 132;
-    const actionX = rightX - actionW / 2;
-
-    label('High scores', resetY);
-    const reset = new MenuButton(this, actionX, resetY, 'Reset score', {
-      width: actionW,
-      height: rowH,
-      fontSize: 12,
+    const resetCell = cell(4);
+    label('High scores', 4);
+    const reset = new MenuButton(this, resetCell.centerX, resetCell.controlY, 'Reset score', {
+      width: grid.buttonWidth,
+      height: grid.controlHeight,
+      fontSize: buttonFont,
       onClick: () => this.openResetDialog(),
     });
     reset.setDepth(14);
@@ -374,11 +396,12 @@ export class SettingsScene extends Phaser.Scene {
       activate: () => reset.trigger(),
     });
 
-    label('Saved data', deleteY);
-    const deleteButton = new MenuButton(this, actionX, deleteY, 'Delete data', {
-      width: actionW,
-      height: rowH,
-      fontSize: 12,
+    const deleteCell = cell(5);
+    label('Saved data', 5);
+    const deleteButton = new MenuButton(this, deleteCell.centerX, deleteCell.controlY, 'Delete data', {
+      width: grid.buttonWidth,
+      height: grid.controlHeight,
+      fontSize: buttonFont,
       variant: 'danger',
       onClick: () => this.openDeleteDialog(),
     });
@@ -397,6 +420,10 @@ export class SettingsScene extends Phaser.Scene {
     bindKeyOnce(this.input.keyboard, 'W', () => this.moveFocus(-1));
     bindKeyOnce(this.input.keyboard, 'DOWN', () => this.moveFocus(1));
     bindKeyOnce(this.input.keyboard, 'S', () => this.moveFocus(1));
+    bindKeyOnce(this.input.keyboard, 'LEFT', () => this.moveFocus(-1, true));
+    bindKeyOnce(this.input.keyboard, 'A', () => this.moveFocus(-1, true));
+    bindKeyOnce(this.input.keyboard, 'RIGHT', () => this.moveFocus(1, true));
+    bindKeyOnce(this.input.keyboard, 'D', () => this.moveFocus(1, true));
     bindKeyOnce(this.input.keyboard, 'ENTER', () => this.activateFocus());
     bindKeyOnce(this.input.keyboard, 'SPACE', () => this.activateFocus());
     bindKeyOnce(this.input.keyboard, 'ESC', () => {
@@ -422,10 +449,34 @@ export class SettingsScene extends Phaser.Scene {
     this.focusables.forEach((item, i) => item.focus(i === this.focusIndex));
   }
 
-  private moveFocus(delta: number): void {
+  private moveFocus(delta: number, horizontal = false): void {
     if (this.dialogOpen) return;
+    const total = this.focusables.length;
+    if (total === 0) return;
     const before = this.focusIndex;
-    this.setFocus(this.focusIndex + delta);
+
+    if (horizontal) {
+      if (this.focusColumns <= 1) return;
+      const cols = this.focusColumns;
+      const row = Math.floor(this.focusIndex / cols);
+      const col = this.focusIndex % cols;
+      const rowStart = row * cols;
+      const rowCount = Math.min(cols, total - rowStart);
+      const nextCol = (((col + delta) % rowCount) + rowCount) % rowCount;
+      this.setFocus(rowStart + nextCol);
+    } else if (this.focusColumns > 1) {
+      const cols = this.focusColumns;
+      const rows = Math.ceil(total / cols);
+      const row = Math.floor(this.focusIndex / cols);
+      const col = this.focusIndex % cols;
+      const nextRow = (((row + delta) % rows) + rows) % rows;
+      const rowStart = nextRow * cols;
+      const rowCount = Math.min(cols, total - rowStart);
+      this.setFocus(rowStart + Math.min(col, rowCount - 1));
+    } else {
+      this.setFocus(this.focusIndex + delta);
+    }
+
     if (this.focusIndex !== before) playSfx(this, 'menu-move');
   }
 

@@ -12,6 +12,11 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-29 - Settings layout fits graphics/fullscreen toggles cleanly
+- **Changed**: Reworked the Settings screen layout so the added High graphics and Full screen controls no longer crowd the panel. Desktop/tablet now uses content-based vertical insets (instead of the full decorative nine-slice rim), grouped row spacing (audio / display / divider / data), and footer-safe status/hint placement. Compact/short screens now use a label-above-control grid (3 columns on landscape phones, 2 on narrow portrait, 1 as fallback) so 44px touch controls fit without overlap; keyboard focus supports left/right in the grid.
+- **Files**: `src/scenes/SettingsScene.ts`, `src/ui/settingsLayout.ts`, `tests/unit/settingsLayout.test.ts`, `docs/PROGRESS.md`
+- **Verified**: `npm run typecheck` passed; `npm test` passed (20 files, 125 tests). Agent Browser screenshots were captured for Settings at 1280x720, 844x390, and 800x600 (session closed after capture).
+
 ### 2026-12-29 - Main menu actors laid out around the menu UI
 - **Changed**: Main-menu decorations (Patch, platforms, and patrolling bugs) now respect the actual title and button footprint instead of fixed screen fractions. Desktop uses up to three stepped platforms in the right-hand band; compact landscape tucks ledges into the right gutter beside the 2x3 grid; portrait stacks two ledges between the grid and Patch. Bug patrol padding accounts for the HD sprite half-width so bugs stay fully on their platforms, sprites stay anchored on the platform top, and actor scales are closer to their pre-HD sizes. Added `src/ui/titleDecor.ts` for the layout math.
 - **Files**: `src/scenes/TitleScene.ts`, `src/ui/titleDecor.ts`, `tests/unit/titleDecor.test.ts`, `docs/PROGRESS.md`
