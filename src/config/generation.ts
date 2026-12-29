@@ -1,4 +1,4 @@
-import { GAME } from './game';
+﻿import { GAME } from './game';
 import { TUNING } from './physics';
 import { SEASON_TUNING } from './seasons';
 import type { Season } from '@/types';
@@ -13,13 +13,13 @@ export interface GenerationConfig {
 }
 
 const BASE: Record<string, GenerationConfig> = {
-  // World 1 seasonal levels are long (about 1100 tiles), built from
+  // World 1 seasonal levels are roughly twice the original length, built from
   // four themed sections with flat rest areas between them.
-  '1-1': { width: 1056, height: 17, maxGap: 3, enemyCount: [32, 48], coinClusters: 80, powerups: 8 },
-  '1-2': { width: 1120, height: 17, maxGap: 3, enemyCount: [40, 56], coinClusters: 88, powerups: 16 },
-  '1-3': { width: 1120, height: 17, maxGap: 3, enemyCount: [40, 56], coinClusters: 80, powerups: 16 },
-  '1-4': { width: 1184, height: 17, maxGap: 3, enemyCount: [48, 64], coinClusters: 88, powerups: 16 },
-  '1-5': { width: 1184, height: 17, maxGap: 3, enemyCount: [48, 64], coinClusters: 88, powerups: 16 },
+  '1-1': { width: 264, height: 17, maxGap: 3, enemyCount: [8, 12], coinClusters: 20, powerups: 2 },
+  '1-2': { width: 280, height: 17, maxGap: 3, enemyCount: [10, 14], coinClusters: 22, powerups: 4 },
+  '1-3': { width: 280, height: 17, maxGap: 3, enemyCount: [10, 14], coinClusters: 20, powerups: 4 },
+  '1-4': { width: 296, height: 17, maxGap: 3, enemyCount: [12, 16], coinClusters: 22, powerups: 4 },
+  '1-5': { width: 296, height: 17, maxGap: 3, enemyCount: [12, 16], coinClusters: 22, powerups: 4 },
   // World 2 stays on the original fixed-size arena profiles.
   '2-1': { width: 152, height: 17, maxGap: 3, enemyCount: [7, 9], coinClusters: 12, powerups: 2 },
   '2-2': { width: 152, height: 17, maxGap: 3, enemyCount: [7, 9], coinClusters: 12, powerups: 2 },

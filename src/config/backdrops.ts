@@ -35,8 +35,12 @@ export interface BackdropArt {
  * The sun textures and metadata fractions come from the rendered layers:
  * Summer sun bbox (3195, 7)-(3368, 180) in 4096x574, Autumn (3303, 84)-(3407, 187).
  */
-/** Spring is drawn in code (`src/core/springSky.ts`). */
-export const WORLD1_BACKDROPS: Record<Exclude<Season, 'spring'>, BackdropArt> = {
+export const WORLD1_BACKDROPS: Record<Season, BackdropArt> = {
+  spring: {
+    texture: 'bg-world1-spring',
+    path: 'backgrounds/world1/spring.png',
+    clouds: { texture: 'bg-world1-spring-clouds', path: 'backgrounds/world1/spring-clouds.png' },
+  },
   summer: {
     texture: 'bg-world1-summer',
     path: 'backgrounds/world1/summer.png',
@@ -71,8 +75,15 @@ export const WORLD1_BACKDROPS: Record<Exclude<Season, 'spring'>, BackdropArt> = 
   },
 };
 
-/** World 2 (`The Error`) level-select cover image. */
-export const BOSS_COVER_CARD = { texture: 'card-error-img', path: 'cards/the-error.png' } as const;
+/**
+ * World 2 (`The Error`) cover art for the level-select carousel: the twilight
+ * boss arena with the boss silhouette, exported from the Figma cover component
+ * (`41:2019`) at 550x280 like the seasonal cards.
+ */
+export const BOSS_COVER_CARD = {
+  texture: 'card-error',
+  path: 'cards/the-error.png',
+} as const;
 
 /**
  * World 2 (`The Error`) level-select backdrop: the twilight menu art from the

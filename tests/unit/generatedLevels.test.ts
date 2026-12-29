@@ -254,19 +254,16 @@ describe('generated levels (200 seeds per level)', () => {
             const right = Math.ceil(Math.max(cx + 0.5, cx + 0.5 + dx) + 1.5) - 1;
             for (let x = left; x <= right; x++) movingCols.add(x);
           }
-          // Only the opening 1-1 intro section keeps guaranteed safety bridges;
-          // later sections/levels expect jumps, dashes, or spike pogoing.
-          const introEnd = id === '1-1' ? Math.min(width - 12, 120) : 12;
-          for (let x = 12; x < introEnd; x++) {
+          for (let x = 12; x < width - 12; x++) {
             if (map[15][x] !== '#') {
               const bridged = map[12][x] === '=' || movingCols.has(x);
-              expect(bridged, `${label} intro gap column ${x} bridged`).toBe(true);
+              expect(bridged, `${label} gap column ${x} bridged`).toBe(true);
             }
             if (map[14][x] === '^') {
-              expect(map[12][x], `${label} intro spike column ${x} bridged`).toBe('=');
+              expect(map[12][x], `${label} spike column ${x} bridged`).toBe('=');
             }
           }
-          for (let y = 0; y <= 9; y++) {
+          for (let y = 0; y <= 11; y++) {
             expect(map[y].includes('='), `${label} row ${y} has no unreachable platform`).toBe(
               false,
             );

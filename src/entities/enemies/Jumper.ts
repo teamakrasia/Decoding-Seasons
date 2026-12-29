@@ -60,10 +60,7 @@ export class Jumper extends Enemy {
     if (!player || time < this.nextJumpAt) return;
 
     const dir = player.x < this.x ? -1 : 1;
-    const dist = Math.abs(player.x - this.x);
-    // Scale hop speed slightly to track nearby or mid-range players instead of a blind fixed arc.
-    const aimSpeed = Math.max(this.speed * 0.65, Math.min(this.speed * 1.45, dist * 1.35));
-    this.setVelocity(dir * aimSpeed, -this.jumpVelocity);
+    this.setVelocity(dir * this.speed, -this.jumpVelocity);
     this.setFlipX(dir > 0);
     this.nextJumpAt = time + this.cooldownMs;
   }

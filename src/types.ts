@@ -6,7 +6,7 @@
  */
 
 /** The kinds of tile the level loader understands. */
-export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring' | 'climb' | 'anchor' | 'swing';
+export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring';
 
 /** The five broken seasons the hero repairs, one world at a time. */
 export type Season = 'spring' | 'summer' | 'rainy' | 'autumn' | 'winter';
@@ -121,8 +121,6 @@ export interface Theme {
   weather: WeatherSpec;
   /** Optional painted backdrop (world 1 seasons). */
   backdrop?: BackdropSpec;
-  /** Season whose backdrop is drawn entirely in code. */
-  drawn?: 'spring';
 }
 
 /** Payloads for the global event bus. Add your own events here. */

@@ -94,32 +94,9 @@ Validation rules are enforced by `npm run validate`; see
 | `oneway` | `=`          | Solid only from above. Jump up through it. | Thin platform     |
 | `spike`  | `^`          | No collision; kills on overlap.            | Spikes            |
 | `spring` | `S`          | No collision; launches the player upward.  | Bounce pad        |
-| `climb`  | —            | No collision; vertical vine the hero can latch onto and climb. | Vine column (top tile gets a cap) |
-| `anchor` | —            | No collision; amber grapple ring that pulls the hero toward it. | Amber ring on a mount |
-| `swing`  | —            | No collision; blue grapple point the hero swings from. | Blue ring on a mount |
 
 The character is yours to choose. `legend` is what gives it meaning, so you can
 use `X` for solid and `~` for spikes if that reads better to you.
-
-Movement tiles (`climb`, `anchor`, `swing`) are overlay tiles with no collision
-of their own, so they can sit in empty space above pits or on a cliff face:
-
-- A `climb` run is climbed **vertically**: place contiguous tiles in one column
-  from near the floor up to the ledge you want to reach. The top tile lets the
-  hero hop off onto a nearby platform. An isolated `climb` tile triggers a
-  validator warning.
--`anchor` is a **pull** point: hold toward it while grappling to latch, then the
-  hero is pulled to `grappleMinLength` and released with a small boost. Keep the
-  tile within grapple range of a standable surface and outside solid blocks
-  (`anchor`/`swing` completely boxed in by solids triggers a warning).
-- `swing` is a **swing** point: hold toward it to attach a rope, steer with
-  left/right to build momentum (damping bleeds speed), and release to fly.
-  Swing points are optional shortcuts; level reachability never assumes one.
-
-Generated seasonal levels (`resolveRunLevel`) splice in mandatory traversal
-trials after generation: `1-1` only a vine-climb cliff (`wall`), `1-2` adds a
-dash pit, and `1-3`–`1-5` add a pull-grapple chasm. Handcrafted and unknown
-levels get the full set.
 
 ```json
 "legend": { "X": "solid", "~": "spike" }
@@ -158,14 +135,10 @@ passed through untouched — that is how each type gets its own options.
 | ----------------- | ------------------- | ---------------------------------------------------- |
 | `coin`            | `id` (optional)     | Collectible worth 10 points. Bobs. An explicit `id` keeps the save key stable when other objects are reordered. |
 | `goal`            | —                   | Level exit. **Every level needs exactly one.**       |
-| `enemy.walker`    | —                   | Patrols, turns at walls and ledges. Stomp to defeat. 2 melee HP. |
-| `enemy.chaser`    | `speed`, `speedMultiplier`, `tint`, `texture` | Follows the player, refuses walls and ledges. 2 melee HP. |
-| `enemy.jumper`    | `speed`, `jumpVelocity`, `cooldownMs`, `tint`, `texture` | Hops toward the player on a cooldown. 2 melee HP. |
-| `enemy.shooter`   | `mobile`, `speed`, `fireCooldownMs`, `range`, `projectileSpeed`, `tint`, `texture` | Fires aimed projectiles. 2 melee HP. |
-| `enemy.swooper`   | —                   | Flying patrol that dives at the player. 1 melee HP. |
-| `enemy.leak`      | —                   | Slow blob; drops warning-first puddles. Stomp to defeat. 2 melee HP. |
-| `enemy.race`      | —                   | Sine-wave flyer with a harmless afterimage. Stomp the solid body. 1 melee HP. |
-| `enemy.null`      | —                   | Outline/flicker/solid cycle; dashes while solid. Stomp only while solid. 1 melee HP. |
+| `enemy.walker`    | —                   | Patrols, turns at walls and ledges. Stomp to defeat. |
+| `enemy.leak`      | —                   | Slow blob; drops warning-first puddles. Stomp to defeat. |
+| `enemy.race`      | —                   | Sine-wave flyer with a harmless afterimage. Stomp the solid body. |
+| `enemy.null`      | —                   | Outline/flicker/solid cycle; dashes while solid. Stomp only while solid. |
 | `npc.keeper`      | `name`, `lines[]`   | Friendly NPC. Bumps into them to read dialogue.      |
 | `platform.moving` | `dx`, `dy`, `speed` | Glides back and forth. `dx`/`dy` are in tiles.       |
 
@@ -226,8 +199,6 @@ It checks every JSON file under `src/levels/`, except files beginning with `_`
 
 - objects outside the map bounds
 - more than one goal (only the first is used)
-- a lone `climb` tile with no vertical `climb` neighbour (vines are climbed vertically)
-- an `anchor` or `swing` tile enclosed on all four sides by `solid` tiles (unreachable)
 
 The same validator runs in the unit tests, so `npm test` protects it too.
 
@@ -286,10 +257,3 @@ you also add them to a world's `levels` array.
 CLI runs; it catches ragged rows, unknown legend characters, spawns inside
 walls, and a missing goal. Use it as the type guard before registering a
 runtime level.
-
-Generated layouts are also checked by `isGoalReachable()` in
-`src/utils/levelReachability.ts`, which conservatively models base movement
-(walk, jump, jump + one air dash, vine climbs to a nearby ledge, and
-pull-grapple anchors) under worst-case seasonal movement modifiers. Unit tests
-run it over hundreds of seeds per level; if you add a generator feature that
-changes platform heights or gaps, keep that check green.

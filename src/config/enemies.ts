@@ -81,9 +81,6 @@ export const ENEMIES = {
  * tests and the level generator agree on what "solo introduction" and "clear
  * of required jumps" mean.
  */
-/** Ground enemies closer than this (body centres, px) steer away from each other. */
-export const ENEMY_SPACING = { x: 34, y: 20 } as const;
-
 export const ENEMY_PLACEMENT = {
   /** New enemies introduced in this order; each gets a solo flat-ground spot. */
   introOrder: ['enemy.leak', 'enemy.race', 'enemy.null'] as const,

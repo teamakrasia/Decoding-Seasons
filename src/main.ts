@@ -1,4 +1,3 @@
-import { startGamepad } from '@/systems/gamepad';
 import Phaser from 'phaser';
 // Side-effect import: registers every entity type used by level JSON.
 import '@/content';
@@ -69,5 +68,3 @@ window.__DECODING_SEASONS__ = game;
 initMobileShell(game);
 
 export default game;
-
-startGamepad();

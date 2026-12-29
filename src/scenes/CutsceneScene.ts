@@ -9,6 +9,7 @@ import {
   type CutsceneId,
   type Speaker,
 } from '@/content/cutscenes';
+import { PLAYER_SPEC } from '@/content/player';
 import {
   currentMusicRequest,
   MUSIC,
@@ -366,14 +367,10 @@ export class CutsceneScene extends Phaser.Scene {
     this.shadow = g;
   }
 
-  /** Patch with feet at (x, y), about as tall as before (29px art at h / 180). */
-  private addPatch(x: number, y: number, h: number, anim: 'idle' | 'fall'): Phaser.GameObjects.Image {
-    const key = `hero-v2-hd-${anim}`;
-    const frame = this.anims.get(key).frames[0]!.textureFrame;
+  private addPatch(x: number, y: number, h: number, frame: number): Phaser.GameObjects.Image {
     return this.add
-      .image(x, y, 'hero-v2-hd', frame)
-      .setOrigin(0.5, 46 / 64)
-      .setScale(Math.max(2, Math.round(h / 180)) / 3)
+      .image(x, y, SPEAKERS.patch.texture, frame)
+      .setScale(Math.max(2, Math.round(h / 180)))
       .setDepth(9);
   }
 
@@ -402,7 +399,7 @@ export class CutsceneScene extends Phaser.Scene {
       });
       return g;
     });
-    this.faller = this.addPatch(w / 2, top, h, 'idle');
+    this.faller = this.addPatch(w / 2, top, h, 0).setOrigin(0.5, 1);
   }
 
   /** The halves part, then Patch drops through. */
@@ -440,7 +437,7 @@ export class CutsceneScene extends Phaser.Scene {
       // Golden-ratio steps spread the columns evenly without randomness.
       return line.setX(((i * 0.618) % 1) * Math.max(0, w - line.width - 16) + 8);
     });
-    this.faller = this.addPatch(w / 2, h * 0.3, h, 'fall');
+    this.faller = this.addPatch(w / 2, h * 0.3, h, PLAYER_SPEC.anims.fall[0]!);
     this.moveFall(reducedMotion() ? 0 : this.time.now);
   }
 
@@ -483,9 +480,7 @@ export class CutsceneScene extends Phaser.Scene {
       const y = (top + bottom) / 2;
       this.add.rectangle(x, y, box, box, 0xffe7b8, 0.8).setStrokeStyle(3, 0xd2a45c, 1).setDepth(11);
       const portrait = this.add.image(x, y, speaker.texture, 0).setDepth(12);
-      const [focusY, fill] = speaker.focus ?? [0.5, 1];
-      portrait.setOrigin(0.5, focusY);
-      portrait.setScale((box * 0.85) / (Math.max(portrait.width, portrait.height) * fill));
+      portrait.setScale((box * 0.85) / Math.max(portrait.width, portrait.height));
       if (speaker.tint !== undefined) portrait.setTint(speaker.tint);
     }
 

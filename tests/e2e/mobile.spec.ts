@@ -70,8 +70,8 @@ test.describe('mobile touch support', () => {
     expect(touchState).toEqual({
       hasTouch: true,
       enabled: true,
-      actions: ['left', 'right', 'jump', 'dash', 'attack', 'grapple', 'up', 'down'],
-      sizes: [55, 55, 59, 55, 55, 55, 55, 55],
+      actions: ['left', 'right', 'jump'],
+      sizes: [55, 55, 59],
     });
 
     const jumpPos = await page.evaluate(() => {

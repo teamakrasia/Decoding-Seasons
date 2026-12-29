@@ -1,12 +1,11 @@
 ﻿import { createMenuScenery } from '@/core/graphics';
-import { createBakedMenuScenery } from '@/core/bakedScenery';
 import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
+import { PLAYER_SPEC } from '@/content/player';
 import { selectableLevels } from '@/levels/worlds';
 import { bindKeyOnce } from '@/systems/InputManager';
 import { gameState } from '@/systems/GameState';
 import { preparePlayPresentation } from '@/systems/MobileShell';
-import { highGraphics } from '@/systems/quality';
 import { isCompactViewport, isTouchFirst, prefersMobileLayout } from '@/systems/device';
 import { playCutscene } from '@/scenes/CutsceneScene';
 import { addHintBar } from '@/ui/CreamPanel';
@@ -38,10 +37,6 @@ interface PlatformDef {
  * Main menu scene matching the game's Figma menu design.
  * Responsive: fills the full screen with no black bars.
  */
-/** Where the feet sit inside the drawn frames (footY / size). */
-const HERO_FEET = 46 / 64;
-const BUG_FEET = 48 / 64;
-
 export class TitleScene extends Phaser.Scene {
   private clouds: Cloud[] = [];
   private walkers: WalkerActor[] = [];
@@ -103,11 +98,7 @@ export class TitleScene extends Phaser.Scene {
     this.drawSunGlow(w, h);
     this.createClouds(w, h);
     this.drawDistantLandscape(w, h);
-    if (highGraphics()) {
-      createMenuScenery(this, w, h);
-    } else {
-      createBakedMenuScenery(this, w, h);
-    }
+    createMenuScenery(this, w, h);
     this.drawGround(w, h);
     this.createPlatformsAndWalkers(w, h);
     this.createHero(w, h);
@@ -124,19 +115,18 @@ export class TitleScene extends Phaser.Scene {
     const mid = Phaser.Display.Color.ValueToColor('#c7f0d6');
     const bot = Phaser.Display.Color.ValueToColor('#fff2c7');
     const midStop = Math.floor(h * 0.6);
-    const step = highGraphics() ? 1 : 8;
 
-    for (let y = 0; y < midStop; y += step) {
+    for (let y = 0; y < midStop; y++) {
       const t = y / Math.max(1, midStop);
       const c = Phaser.Display.Color.Interpolate.ColorWithColor(top, mid, 100, Math.floor(t * 100));
       g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
-      g.fillRect(0, y, w, step);
+      g.fillRect(0, y, w, 1);
     }
-    for (let y = midStop; y < h; y += step) {
+    for (let y = midStop; y < h; y++) {
       const t = (y - midStop) / Math.max(1, h - midStop);
       const c = Phaser.Display.Color.Interpolate.ColorWithColor(mid, bot, 100, Math.floor(t * 100));
       g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
-      g.fillRect(0, y, w, step);
+      g.fillRect(0, y, w, 1);
     }
     g.setDepth(0);
   }
@@ -156,12 +146,10 @@ export class TitleScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
 
   private createClouds(w: number, h: number): void {
-    const high = highGraphics();
-    const count = high ? Math.max(8, Math.floor(w / 160)) : 3;
+    const count = Math.max(8, Math.floor(w / 160));
     for (let i = 0; i < count; i++) {
       this.spawnCloud(true, w, h);
     }
-    if (!high) return;
     for (let i = 0; i < 3; i++) {
       const c = this.spawnCloud(false, w, h);
       c.container.x = -c.width - Phaser.Math.Between(20, 260);
@@ -371,11 +359,11 @@ export class TitleScene extends Phaser.Scene {
     const dir: 1 | -1 = index % 2 === 0 ? 1 : -1;
     const speed = Phaser.Math.Between(28, 48);
 
-    const sprite = this.add.sprite(startX, platform.y, 'foe-bug-hd', 0);
-    sprite.setOrigin(0.5, BUG_FEET);
-    sprite.setScale(0.5);
+    const sprite = this.add.sprite(startX, platform.y +6, 'foe-bug', 0);
+    sprite.setOrigin(0.5, 1);
+    sprite.setScale(1.6);
     sprite.setDepth(8);
-    sprite.play('foe-bug-hd-walk');
+    sprite.play('foe-bug-walk');
     sprite.setFlipX(dir > 0);
 
     this.walkers.push({ sprite, left, right, speed, dir });
@@ -405,17 +393,17 @@ export class TitleScene extends Phaser.Scene {
     this.heroMaxX = Math.max(240, w - 120);
     this.heroSpeed = 180;
 
-    this.hero = this.add.sprite(Math.min(260, w * 0.25), groundY, 'hero-v2-hd', 0);
-    this.hero.setOrigin(0.5, HERO_FEET);
-    this.hero.setScale(0.72);
+    this.hero = this.add.sprite(Math.min(260, w * 0.25), groundY+8, PLAYER_SPEC.texture, 0);
+    this.hero.setOrigin(0.5, 1);
+    this.hero.setScale(2.2);
     this.hero.setDepth(9);
-    this.hero.play('hero-v2-hd-run');
+    this.hero.play('player-run');
     this.heroDir = 1;
     this.hero.setFlipX(false);
 
     this.tweens.add({
       targets: this.hero,
-      scaleY: 0.735,
+      scaleY: 2.24,
       duration: 220,
       yoyo: true,
       repeat: -1,
@@ -665,7 +653,8 @@ export class TitleScene extends Phaser.Scene {
 
   private startNewGame(): void {
     if (!preparePlayPresentation()) return;
-    const levelId = 'training';
+    const first = selectableLevels(1)[0];
+    const levelId = first?.id ?? '1-1';
     gameState.startRun(levelId);
     playCutscene(this, 'intro', (from) => from.scene.start(SCENES.GAME, { levelId }), {
       replay: true,

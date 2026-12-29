@@ -56,7 +56,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloudAlpha: 0.85,
     cloudSpacing: 240,
     weather: { kind: 'none', color: 0xffffff },
-    drawn: 'spring',
+    backdrop: WORLD1_BACKDROPS.spring,
   },
   // Hot haze, fierce sun, dusty warm wind.
   summer: {

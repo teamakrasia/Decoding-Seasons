@@ -49,8 +49,7 @@ It is for players who want a short, readable platformer with some weird compiler
 - **Power-ups:** hotfix/pepper, double jump, shield, magnet, health, water bottles, and coffee.
 - **Enemy variety:** walkers, chasers, jumpers, shooters, Memory Leaks, Race Conditions, Null Pointers, and a boss.
 - **Procedural layouts:** non-boss levels are rebuilt from a seed at runtime; the boss arena stays fixed.
-- **Movement feel:** acceleration-based movement, variable-height jumps, coyote time, jump buffering, wall slide/jump, vine climbing, pull/swing grapple, and a ground/air dash with brief invulnerability.
-- **Action combat:** melee attacks with a three-hit side combo, up slash, air down-slash (pogo bounce off enemies), and a longer dash attack. Enemies have melee health, hit-stun, and knockback; the boss can also be struck during its stun window.
+- **Movement feel:** acceleration-based movement, variable-height jumps, coyote time, and jump buffering.
 - **Progression:** level unlocks, best coins and score per level, and persistent settings.
 - **Hardcore mode:** one life, no hints, and no extra lives after clearing the boss.
 - **Menu shell:** a title menu, level select, high score board, tutorial, and settings screen.
@@ -129,13 +128,8 @@ Every 25 coins grants one extra life outside hardcore.
 
 | Context | Keys | Action |
 | :--- | :--- | :--- |
-| Game | `A` / `D` or Left / Right | Move; touching a wall hugs it for 1s. Hold jump + press away from the wall to wall jump to the other side |
-| Game | `Space`, `Z`, or `K` | Jump; release early for a shorter jump. Tap jump on a wall, or hold jump and press away, to wall jump |
-| Game | `Shift` or `L` | Dash (one per airtime, short cooldown, brief i-frames) |
-| Game | `W`/`S` or Up/Down | Climb vines (hold up/down on a vine; up at the top hops off) |
-| Game | Hold `E` | Grapple: amber rings pull you in, blue rings swing |
-| Game | `J` or `X` | Attack; hold `W`/Up for an up slash, or `S`/Down in the air for a pogo down slash. Pressing attack during a dash is a longer dash attack |
-| Controller | Stick/d-pad, A, Y, LB, X/RB/RT, B/Start | Move, jump, grapple, attack, dash, pause/back |
+| Game | `A` / `D` or Left / Right | Move |
+| Game | `Space`, `W`, `Z`, or Up | Jump; release early for a shorter jump |
 | Game | `H` | Show the level hint (normal mode only) |
 | Game | `Esc` or `P` | Pause |
 | Game | `F11` | Toggle full screen (desktop/PC) |
@@ -160,11 +154,11 @@ Every 25 coins grants one extra life outside hardcore.
 | Result | `Enter` or `Space` | Next level, or Level Select |
 | Result | `R` | Retry the level |
 | Result | `Esc` | Level Select |
-| Touch | On-screen controls | Move, jump, dash, attack, grapple, and climb (up/down) on coarse-pointer devices |
+| Touch | On-screen controls | Move and jump on coarse-pointer devices |
 
 ### Mobile and fullscreen
 
-- Touch controls appear automatically on touch-first/coarse-pointer devices and use the same input snapshot as the keyboard (left/right, jump, dash, attack, grapple, and up/down for climb and aimed attacks). Up/down double as attack aim, so touch attack picks the matching up/down slash.
+- Touch controls appear automatically on touch-first/coarse-pointer devices and use the same movement/jump input as the keyboard.
 - Phone gameplay is landscape-only. In portrait, the game pauses and shows a rotate-device overlay until the device is back in landscape.
 - On touch-first/mobile devices, the top-right fullscreen button requests browser fullscreen and attempts a landscape orientation lock when the browser supports it.
 - On desktop/PC, use `F11` or the Full Screen toggle in Settings (the floating fullscreen button is hidden).
@@ -380,7 +374,8 @@ npm run preview
 
 - **Code and level content:** Team Akrasia.
 - **Runtime art:** generated procedurally by `src/core/textures.ts`; no external files are required for the base look.
-- **Characters, items, cards and panel:** drawn at boot from `src/art/`.
+- **Custom PNGs:** `public/assets/npc_assets/`, `public/assets/power ups/`, and `public/assets/boss elements/` contain seasonal NPC portraits, power-up icons, and boss art.
+  **TODO:** the source and license for these PNGs are not recorded in the repository. Add the artist/source and license here or in a `CREDITS.md`.
  `docs/images/*.png` are art-pipeline guides.
   **TODO:** record their source and license.
 - **Audio:** music uses `public/audio/level.mp3` and `public/audio/boss.mp3`. SFX are synthesized in-browser (no separate SFX asset files). **TODO:** if you replace SFX with recorded assets, document their source/license in `public/audio/README.md`.

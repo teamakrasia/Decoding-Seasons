@@ -5,7 +5,6 @@ import { playSfx } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { screenView } from '@/core/viewport';
-import { highGraphics } from '@/systems/quality';
 import type { ActivePowerUp, Season, WeatherState } from '@/types';
 import type { GameScene } from '@/scenes/GameScene';
 import {
@@ -318,7 +317,7 @@ export class SeasonSystem {
   }
 
   private updateParticles(time: number): void {
-    if (!highGraphics() || this.calm || time < this.nextParticleAt) return;
+    if (this.calm || time < this.nextParticleAt) return;
 
     if (this.mixed) {
       this.nextParticleAt = time + SEASON_TUNING.mixed.particleMs;
@@ -377,11 +376,6 @@ export class SeasonSystem {
       .setAlpha(alpha)
       .setScale(size / 8)
       .setDepth(DEPTH.effects - 1);
-
-    // Petals and leaves are tilted ovals, so they do not read as floating dots.
-    if (color === 0xffb7d5 || color === 0xffb347) {
-      particle.setScale(size / 9, size / 18).setAngle(Phaser.Math.Between(-60, 60));
-    }
 
     this.scene.tweens.add({
       targets: particle,

@@ -3,7 +3,7 @@ import { BOSS_TUNING } from '@/config/boss';
 import { TUNING } from '@/config/physics';
 import { bus } from '@/core/EventBus';
 import { BossProjectile } from '@/entities/BossProjectile';
-import { Enemy, type HitInfo, type HitOutcome } from '@/entities/Enemy';
+import { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Player } from '@/entities/Player';
 import type { GameScene } from '@/scenes/GameScene';
@@ -38,11 +38,10 @@ interface Support {
  * (GameScene listens to `hp` after the stomp and schedules the phase drops).
  */
 export class Boss extends Enemy {
-  override readonly crowds = false;
   declare body: Phaser.Physics.Arcade.Body;
 
-  override readonly maxHp: number = BOSS_TUNING.hp;
-  override hp: number = BOSS_TUNING.hp;
+  readonly maxHp: number = BOSS_TUNING.hp;
+  hp: number = BOSS_TUNING.hp;
   mode: BossMode = 'attack';
 
   private modeUntil = 0;
@@ -130,17 +129,6 @@ export class Boss extends Enemy {
         this.nextJumpAt = time + 260;
       }
     }
-  }
-
-  /** Melee / dash / pogo hits only land during the stunned window. */
-  override canBeHit(): boolean {
-    return this.vulnerable;
-  }
-
-  override takeHit(_damage: number, _hit: HitInfo): HitOutcome {
-    if (!this.vulnerable) return 'none';
-    if (!this.tryStomp()) return 'none';
-    return this.hp <= 0 ? 'killed' : 'hit';
   }
 
   /** Returns true when the stomp actually took one HP. */

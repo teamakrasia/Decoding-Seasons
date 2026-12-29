@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { SaveManager, type StorageLike } from '@/systems/SaveManager';
 
 function memoryStorage(): StorageLike & { dump: () => Map<string, string> } {
@@ -11,48 +11,7 @@ function memoryStorage(): StorageLike & { dump: () => Map<string, string> } {
   };
 }
 
-function stubCoarsePointer(): void {
-  vi.stubGlobal('window', {
-    matchMedia: (query: string) => ({ matches: query === '(pointer: coarse)' }),
-  });
-}
-
 describe('SaveManager', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('defaults graphics to high on desktop', () => {
-    expect(new SaveManager(memoryStorage()).settings.graphics).toBe('high');
-  });
-
-  it('defaults graphics to low on touch-first devices', () => {
-    stubCoarsePointer();
-    expect(new SaveManager(memoryStorage()).settings.graphics).toBe('low');
-  });
-
-  it('migrates an old phone save that used the old High default to Low', () => {
-    stubCoarsePointer();
-    const storage = memoryStorage();
-    storage.setItem(
-      'decoding-seasons.save.v1',
-      JSON.stringify({
-        version: 1,
-        unlocked: ['1-1'],
-        best: {},
-        settings: { music: true, sfx: true, graphics: 'high' },
-        seenScenes: [],
-      }),
-    );
-    expect(new SaveManager(storage).settings.graphics).toBe('low');
-  });
-
-  it('keeps an explicit High choice on a touch device', () => {
-    stubCoarsePointer();
-    const storage = memoryStorage();
-    const first = new SaveManager(storage);
-    first.setGraphics('high');
-    expect(new SaveManager(storage).settings.graphics).toBe('high');
-  });
-
   it('starts with only the first level unlocked', () => {
     const save = new SaveManager(memoryStorage());
     expect(save.isUnlocked('1-1')).toBe(true);

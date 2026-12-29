@@ -36,16 +36,7 @@ export type SfxKey =
   | 'bump'
   | 'leak-drop'
   | 'race-whoosh'
-  | 'null-dash'
-  | 'dash'
-  | 'wall-jump'
-  | 'grapple-attach'
-  | 'grapple-release'
-  | 'attack'
-  | 'attack-hit'
-  | 'pogo'
-  | 'enemy-defeat'
-  | 'break';
+  | 'null-dash';
 
 type Tone = {
   freq: number;
@@ -186,42 +177,6 @@ const SFX: Record<SfxKey, Tone | Tone[]> = {
   'null-dash': [
     { freq: 760, endFreq: 190, duration: 0.12, type: 'square', gain: 0.032 },
     { freq: 1900, endFreq: 520, duration: 0.12, noise: true, filter: 'highpass', q: 1.2, gain: 0.022 },
-  ],
-  // Movement & action combat cues.
-  dash: [
-    { freq: 520, endFreq: 180, duration: 0.13, noise: true, filter: 'bandpass', q: 1.4, gain: 0.04 },
-    { freq: 760, endFreq: 320, duration: 0.1, type: 'triangle', gain: 0.025 },
-  ],
-  'wall-jump': [
-    { freq: 380, endFreq: 700, duration: 0.11, type: 'square', gain: 0.05 },
-    { freq: 190, endFreq: 320, duration: 0.08, type: 'triangle', gain: 0.03, delay: 0.01 },
-  ],
-  'grapple-attach': [
-    { freq: 640, endFreq: 1320, duration: 0.08, type: 'triangle', gain: 0.045 },
-    { freq: 1600, endFreq: 900, duration: 0.06, type: 'square', gain: 0.022, delay: 0.02 },
-  ],
-  'grapple-release': [
-    { freq: 920, endFreq: 360, duration: 0.1, type: 'triangle', gain: 0.038 },
-  ],
-  attack: [
-    { freq: 300, endFreq: 760, duration: 0.07, noise: true, filter: 'bandpass', q: 2, gain: 0.04 },
-    { freq: 520, endFreq: 240, duration: 0.06, type: 'triangle', gain: 0.028, delay: 0.015 },
-  ],
-  'attack-hit': [
-    { freq: 210, endFreq: 78, duration: 0.13, type: 'sawtooth', gain: 0.062 },
-    { freq: 1400, endFreq: 520, duration: 0.08, noise: true, filter: 'bandpass', q: 1.8, gain: 0.032 },
-  ],
-  pogo: [
-    { freq: 360, endFreq: 820, duration: 0.12, type: 'triangle', gain: 0.055 },
-    { freq: 180, endFreq: 480, duration: 0.1, type: 'square', gain: 0.03, delay: 0.01 },
-  ],
-  'enemy-defeat': [
-    { freq: 520, endFreq: 120, duration: 0.22, type: 'square', gain: 0.05 },
-    { freq: 1600, endFreq: 420, duration: 0.18, noise: true, filter: 'bandpass', q: 1.2, gain: 0.03, delay: 0.03 },
-  ],
-  break: [
-    { freq: 240, endFreq: 70, duration: 0.18, noise: true, filter: 'lowpass', q: 0.9, gain: 0.055 },
-    { freq: 120, endFreq: 52, duration: 0.15, type: 'sawtooth', gain: 0.045 },
   ],
 };
 

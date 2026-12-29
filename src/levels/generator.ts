@@ -195,10 +195,7 @@ function featGap(
   if (x - 1 < bounds.start || landing + 1 > bounds.end - 1) return null;
 
   for (let gx = x; gx < landing; gx++) clearColumn(ctx, gx);
-  // Only give the gentlest introductory gap a safety bridge; later gaps must be jumped/dashed.
-  if (difficulty === 0 && ctx.levelId === '1-1') {
-    for (let bx = x - 1; bx <= landing; bx++) bridgeAt(ctx, bx);
-  }
+  for (let bx = x - 1; bx <= landing; bx++) bridgeAt(ctx, bx);
   return { kind: 'gap', nextX: landing + 1 + featureSpacing(ctx, difficulty) };
 }
 
@@ -211,7 +208,7 @@ function featPlatform(
 ): FeatureResult | null {
   const len = difficulty === 0 ? int(ctx.rng, 3, 4) : int(ctx.rng, 3, 6);
   // Rows 13 (58px rise) and 12 (90px rise) are both inside the 111px base jump.
-  const row = difficulty === 0 ? 13 : difficulty === 1 ? pick(ctx.rng, [13, 12, 11]) : pick(ctx.rng, [13, 12, 11, 10]);
+  const row = difficulty === 0 ? 13 : pick(ctx.rng, [13, 12]);
   if (x + len > bounds.end - 1) return null;
 
   for (let px = x; px < x + len; px++) {
@@ -235,10 +232,7 @@ function featSpikes(
       setTile(ctx, sx, GROUND_STAND_ROW, '^');
     }
   }
-  // Spikes should force a jump, dash, or downward pogo — no automatic bridge over every strip.
-  if (difficulty === 0 && ctx.levelId === '1-1') {
-    for (let bx = x - 1; bx <= x + len; bx++) bridgeAt(ctx, bx);
-  }
+  for (let bx = x - 2; bx <= x + len + 1; bx++) bridgeAt(ctx, bx);
   return { kind: 'spikes', nextX: x + len + 2 + featureSpacing(ctx, difficulty) };
 }
 
@@ -920,25 +914,6 @@ export function generateLevelWithMeta(
   const enemyIntros = placeEnemies(ctx, cfg, restAreas);
   placeCoins(ctx, cfg, sections);
 
-  // Optional vine towers and grapple points. Nothing here is solid on the sides,
-  // so the ground route is never blocked.
-  let n = 0;
-  for (let x = PLAY_START + 8; x < width - PLAY_END_OFFSET - 8; x += 36, n++) {
-    if (restAreas.some((r) => x + 3 >= r.start && x <= r.end)) continue;
-    const free = [6, 7, 8].every((y) => [0, 1, 2, 3].every((d) => getTile(ctx, x + d, y) === '.'));
-    if (!free || ctx.objects.some((o) => Math.round(Number(o.x)) === x)) continue;
-    // Keep enemy introductions and patrol pads uncluttered.
-    if (ctx.objects.some((o) => String(o.type).startsWith('enemy.') && Math.abs(Number(o.x) - x - 1) < 9)) continue;
-    if (n % 3 === 0) {
-      for (let y = 8; y <= GROUND_STAND_ROW; y++) if (getTile(ctx, x, y) === '.') setTile(ctx, x, y, 'V');
-      for (let d = 1; d <= 3; d++) setTile(ctx, x + d, 8, 'L');
-      ctx.objects.push({ type: 'coin', x: x + 2, y: 7 }, { type: 'coin', x: x + 3, y: 7 });
-    } else {
-      setTile(ctx, x + 1, 7, n % 3 === 1 ? 'o' : 'O');
-      ctx.objects.push({ type: 'coin', x: x + 1, y: 5 });
-    }
-  }
-
   // Goal.
   const goalX = width - GOAL_X_OFFSET;
   for (let i = goalX - 2; i < width; i++) {
@@ -965,7 +940,7 @@ export function generateLevelWithMeta(
       tileSize: template.tileSize,
       season,
       playerStart: { x: SPAWN_X, y: 13 },
-      legend: { '#': 'solid', '=': 'oneway', '^': 'spike', S: 'spring', L: 'oneway', V: 'climb', o: 'anchor', O: 'swing' },
+      legend: { '#': 'solid', '=': 'oneway', '^': 'spike', S: 'spring' },
       map: ctx.grid.map((row) => row.join('')),
       objects: cleaned,
     },

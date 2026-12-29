@@ -22,8 +22,6 @@ export class Walker extends Enemy {
   protected tick(_time: number, _delta: number): void {
     if (this.body.blocked.left) this.dir = 1;
     if (this.body.blocked.right) this.dir = -1;
-    // Turn away from a neighbour instead of pushing into it.
-    if (this.crowd === this.dir) this.dir = -this.dir;
 
     // Look one body-width ahead, at foot level. No floor there? Turn around.
     const level = (this.scene as GameScene).level;
@@ -33,8 +31,7 @@ export class Walker extends Enemy {
       if (!level.isSolidAt(aheadX, footY)) this.dir *= -1;
     }
 
-    // Boxed in (neighbour ahead after turning at a ledge or wall): wait.
-    this.setVelocityX(this.crowdedToward(this.dir) ? 0 : this.dir * this.speed);
+    this.setVelocityX(this.dir * this.speed);
     this.setFlipX(this.dir > 0);
   }
 }

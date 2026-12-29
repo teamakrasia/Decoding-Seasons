@@ -1,5 +1,3 @@
-import { Swooper } from '@/entities/enemies/Swooper';
-import type { GameScene } from '@/scenes/GameScene';
 import { registerEntity } from '@/core/Registry';
 import { Coin } from '@/entities/Coin';
 import { Boss } from '@/entities/enemies/Boss';
@@ -49,7 +47,6 @@ registerEntity('coin', (scene, spec) => {
   return coin;
 });
 
-registerEntity('enemy.swooper', (scene, o) => new Swooper(scene as GameScene, o.x, o.y));
 registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
 
 registerEntity('goal', (scene, spec) => new Goal(scene, spec.x, spec.y, spec.hidden === true));

@@ -1,5 +1,3 @@
-import { addTrials } from '@/levels/trials';
-import { buildTrainingLevel } from '@/levels/training';
 import level11 from './world1/1-1 Spring.json';
 import level12 from './world1/1-2 Summer.json';
 import level13 from './world1/1-3 Rainy.json';
@@ -53,7 +51,6 @@ export const WORLDS: World[] = [
  */
 
 const runtimeLevels = new Map<string, LevelDef>();
-runtimeLevels.set('training', buildTrainingLevel());
 
 /** Register a level that was built at runtime. Replaces any level with the same id. */
 export function registerLevel(level: LevelDef): void {
@@ -76,10 +73,10 @@ export function getLevelTemplate(id: string): LevelDef | undefined {
 export function resolveRunLevel(id: string, seed?: number): LevelDef | undefined {
   const template = getLevel(id);
   if (!template) return undefined;
-  // Boss arena and the Training Ground stay handcrafted.
-  if ((template.id === '2-1' && template.world === 2) || template.id === 'training') return template;
+  // Boss arena stays handcrafted.
+  if (template.id === '2-1' && template.world === 2) return template;
   const runSeed = seed ?? Math.floor(Math.random() * 1_000_000_000);
-  return addTrials(generateLevel(template, runSeed)).level;
+  return generateLevel(template, runSeed);
 }
 
 export function createRunSeed(): number {

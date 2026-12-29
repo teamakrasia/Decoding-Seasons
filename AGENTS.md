@@ -40,13 +40,12 @@ Notes:
 | Scenes | `src/scenes/` | `BootScene`/`PreloadScene` (asset load), `TitleScene`, `LevelSelectScene`, `GameScene`, `HudScene`, `PauseScene`, `HintScene`, `ResultScene`, `TutorialScene`, `SettingsScene`, `HighScoreScene`, `CutsceneScene` |
 | Systems | `src/systems/` | `SaveManager` (`save`), `GameState` (`gameState`), `InputManager` (`input`, `bindKeyOnce`), `LevelManager`, `SeasonSystem`, `Hardcore`, `MobileShell`, `device`, `FullscreenController` |
 | Content | `src/content/` | `player.ts` (hero spec), `cutscenes.ts` (speakers, beats, story script), `index.ts` (entity registrations) |
-| Entities | `src/entities/` | Player, NPC, pickups, enemies, boss, projectiles — registered by type string via `src/core/Registry.ts`; `movement/` (`Traversal.ts`, `moves.ts`) for wall/vine/grapple/dash rules; `combat/` (`MeleeCombat.ts`, `attack.ts`) for melee, combos, pogo and dash attacks |
-| Levels | `src/levels/` | Level JSON under `world1/` and `world2/`; `worlds.ts` (world/level registry, unlocks, seeds); `generator.ts` (procedural layouts); `trials.ts` (progressive wall/dash/chasm traversal trials) |
+| Entities | `src/entities/` | Player, NPC, pickups, enemies, boss, projectiles — registered by type string via `src/core/Registry.ts` |
+| Levels | `src/levels/` | Level JSON under `world1/` and `world2/`; `worlds.ts` (world/level registry, unlocks, seeds); `generator.ts` (procedural layouts) |
 | Config | `src/config/` | `game.ts` (dimensions, `SCENES`, save keys), `physics.ts` (`TUNING`), `seasons.ts`, `theme.ts`, `hardcore.ts`, `powerups.ts`, `boss.ts`, `generation.ts`, `backdrops.ts` |
 | UI | `src/ui/` | Cream panels, `MenuButton`, toggles, touch controls, tuning panel, compact/mobile layout |
-| Art | `src/art/` | Procedural sheets (`sheets.ts`, baked by `register.ts`), `heroMotion.ts` (hero animation selection, dust, afterimages), items/UI art |
 | Core | `src/core/` | Textures (`TEX`), audio, animations, event bus, registry, backgrounds, viewport |
-| Utils | `src/utils/` | Math helpers, level validation (including climb/anchor warnings), and `levelReachability` (passability checks with vines, air-dash and pull-grapple) |
+| Utils | `src/utils/` | Math helpers, level validation, and `levelReachability` (passability checks) |
 
 Data flow basics:
 - Levels are JSON specs; entities are created via `registerEntity('type', factory)` in `src/content/index.ts`. Unknown types warn and are skipped rather than crashing.
@@ -57,8 +56,7 @@ Data flow basics:
 
 - `window.__DECODING_SEASONS__` is the live `Phaser.Game`. E2E tests use it to inspect/start scenes and move the player (e.g. `game.scene.isActive('Game')`).
 - Prefer `expect.poll` for scene transitions.
-- Unit tests cover pure/data logic (save migration, level validation, registry, generator, movement/attack rules, trials, etc.). Add unit tests for logic and Playwright tests for scene flow and UI.
-- Headless software WebGL is very slow (~330 ms/frame); timing-sensitive gameplay/combat E2E specs launch Chromium with `--disable-webgl --disable-gpu` (Canvas renderer) and a small viewport, as in `tests/e2e/advanced-movement-combat.spec.ts`.
+- Unit tests cover pure/data logic (save migration, level validation, registry, generator, etc.). Add unit tests for logic and Playwright tests for scene flow and UI.
 
 ## Conventions and gotchas
 
@@ -66,9 +64,7 @@ Data flow basics:
 - Use the `@/` alias for `src/` imports.
 - Keep content data-driven: story lines in `src/content/cutscenes.ts`, levels in JSON, tunables in `src/config/`.
 - Keep saves backward compatible: extend `SaveManager.migrate()` defensively and default new fields when loading older saves.
-- Verify texture keys against `BootScene.ts`, `src/core/textures.ts`, and `src/art/sheets.ts` before referencing them. A wrong key silently renders a blank image instead of throwing. Known keys: `hero-v2` / `hero-v2-hd` (baked hero sheets; `player-*` animations), `foe-*` enemy sheets, `keeper-*` NPCs, `foe-boss` / boss art, `tile-vine*`, `anchor-pull`, `anchor-swing`.
-- Enemy melee: `Enemy.takeHit(damage, hit)` handles HP, hit-stun, knockback, flash and death; stomps still one-hit ordinary enemies. Flyers (`Swooper`, `RaceCondition`, `NullPointer`) set `hp = 1`. The boss only takes damage while `mode === 'stunned'` (`canBeHit()` / `takeHit()` delegate to `tryStomp()` + `GameScene.onBossDamaged`).
-- Movement/combat tuning lives in `TUNING` / `TUNING_META` (`src/config/physics.ts`). Movement priority: dead > hurt > dash > grapple > climb > wall-slide/air > ground; attacks are an overlay allowed on ground/air/dash and blocked in hurt/dead/climb/grapple.
+- Verify texture keys against `BootScene.ts` / `src/core/textures.ts` before referencing them. A wrong key silently renders a blank image instead of throwing. Known keys: `player-hero` (hero sheet, frame 0 = idle), `npc-*` portraits, `asset-boss-*` boss art.
 - Cutscene system:
   - `src/content/cutscenes.ts` defines `SPEAKERS`, `CUTSCENES`, and `chatFor(levelId)`.
   - `playCutscene(from, id, onDone, { replay })` starts `CutsceneScene`. `TitleScene.startNewGame()` passes `replay: true`, so the intro always plays on New Game.

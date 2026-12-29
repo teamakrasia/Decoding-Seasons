@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { TEX } from '@/core/textures';
 import { screenView, type ScreenView } from '@/core/viewport';
-import { highGraphics } from '@/systems/quality';
 import type { Theme } from '@/types';
 
 /**
@@ -25,9 +24,6 @@ export class Ambience {
   constructor(scene: Phaser.Scene, theme: Theme) {
     this.scene = scene;
     this.view = screenView(scene);
-
-    // Low drops weather particle emitters, tint overlays and lightning flashes.
-    if (!highGraphics()) return;
 
     switch (theme.weather.kind) {
       case 'rain':

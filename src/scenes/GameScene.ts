@@ -1,5 +1,4 @@
 import { attachShadows } from '@/core/graphics';
-import { applyPostFx } from '@/core/postfx';
 import Phaser from 'phaser';
 import { overlayCutscene } from '@/scenes/CutsceneScene';
 import type { CutsceneId } from '@/content/cutscenes';
@@ -7,7 +6,6 @@ import { BOSS_TUNING } from '@/config/boss';
 import { bossPhaseForSeason } from '@/config/bossBackdrop';
 import type { BossWeatherPhase } from '@/config/bossBackdrop';
 import { DEPTH, GAME, SCENES } from '@/config/game';
-import { TRAINING_SIGNS } from '@/levels/training';
 import { HARDCORE } from '@/config/hardcore';
 import { TUNING } from '@/config/physics';
 import { POWERUP_TUNING } from '@/config/powerups';
@@ -28,11 +26,8 @@ import {
   type SfxKey,
 } from '@/core/audio';
 import type { Coin } from '@/entities/Coin';
-import type { Enemy, HitOutcome } from '@/entities/Enemy';
-import { MeleeCombat } from '@/entities/combat/MeleeCombat';
+import type { Enemy } from '@/entities/Enemy';
 import { Boss } from '@/entities/enemies/Boss';
-import { ENEMY_SPACING } from '@/config/enemies';
-import { crowdSides } from '@/utils/crowd';
 import type { Goal } from '@/entities/Goal';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
@@ -46,7 +41,6 @@ import type { Spring } from '@/entities/Spring';
 import { hardcore } from '@/systems/Hardcore';
 import { createRunSeed, getLevel, isBossLevel, nextSelectableLevel, resolveRunLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
-import { Traversal } from '@/entities/movement/Traversal';
 import { bindKeyOnce, input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
@@ -74,9 +68,6 @@ interface GameSceneData {
   skipHint?: boolean;
 }
 
-/** Survives scene.restart, so a death resumes from the last checkpoint. */
-const checkpoint = { key: '', x: 0, y: 0 };
-
 /**
  * The level scene: builds the world, owns the player, and resolves every
  * interaction (collect, stomp, hurt, bounce, finish).
@@ -97,7 +88,6 @@ export class GameScene extends Phaser.Scene {
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
-  private combat?: MeleeCombat;
   private boss?: Boss;
   private storyActive = false;
   private afterStory?: () => void;
@@ -108,6 +98,8 @@ export class GameScene extends Phaser.Scene {
   private nextPowerupEmitAt = 0;
   private ambience?: Ambience;
   private background: Phaser.GameObjects.GameObject[] = [];
+  /** Last-seen platform positions, so we can compute their per-frame motion. */
+  private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
   /** Debounce timer for the heavy viewport rebuild triggered on resize. */
   private resizeTimer = 0;
 
@@ -131,6 +123,7 @@ export class GameScene extends Phaser.Scene {
     this.shieldCharges = 0;
     this.shieldRing = undefined;
     this.activePowerUps.clear();
+    this.platformPrev.clear();
     this.bossBackdrop = undefined;
     this.bossDrops = undefined;
     // Do not unconditionally reset per-level state here - callers
@@ -160,21 +153,10 @@ export class GameScene extends Phaser.Scene {
 
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
-    this.player.traversal = new Traversal(this.player, this.level);
-    this.combat = new MeleeCombat(this, this.player);
-    this.player.combat = this.combat;
-    const key = `${levelId}:${this.runSeed}`;
-    if (checkpoint.key !== key) Object.assign(checkpoint, { key, x: spawn.x, y: spawn.y });
-    else this.player.setPosition(checkpoint.x, checkpoint.y);
-
-    if (this.levelDef.id === 'training') {
-      this.drawTrainingSigns();
-    }
 
     // Camera first: the ambient overlays and screen-space effects below need
     // the final zoom in order to fill the viewport correctly.
     this.setupCamera();
-    applyPostFx(this);
     attachShadows(this, () => [this.player, ...this.groups.enemies.getChildren()], this.level.solids);
     // Boss arenas use the painted Boss section backdrop ("The Error") when its
     // art loaded; any other level keeps the painted/procedural backdrop.
@@ -306,32 +288,13 @@ export class GameScene extends Phaser.Scene {
     if (!doubleJump) this.player.airJumps = 0;
 
     this.player.update(time, delta);
-    this.combat?.update(time);
-    // Checkpoint every 100 tiles of solid ground, so long levels stay fair.
-    const step = 100 * this.level.tileSize;
-    if (this.player.body.blocked.down && Math.floor(this.player.x / step) > Math.floor(checkpoint.x / step)) {
-      Object.assign(checkpoint, { x: this.player.x, y: this.player.y - 4 });
-      this.toast('Checkpoint');
-    }
-    this.spaceEnemies();
-    this.carryRiders(delta);
+    this.carryRiders();
     this.updatePowerUps(time);
     this.bossDrops?.update(time);
 
     if (this.seasonSystem.consumeFailure()) this.handleSeasonFailure();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
-  }
-
-  /** Tell each ground enemy where its neighbours are; it steers on its next tick. */
-  private spaceEnemies(): void {
-    const ground = (this.groups.enemies.getChildren() as Enemy[]).filter((e) => e.alive && e.crowds);
-    const sides = crowdSides(
-      ground.map((e) => e.body.center),
-      ENEMY_SPACING.x,
-      ENEMY_SPACING.y,
-    );
-    ground.forEach((enemy, i) => (enemy.crowd = sides[i] ?? 0));
   }
 
   /* ------------------------------------------------------------- setup */
@@ -396,6 +359,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
+    this.physics.add.collider(this.groups.enemies, this.groups.enemies);
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
@@ -513,7 +477,17 @@ export class GameScene extends Phaser.Scene {
       const boss = enemy;
       if (stomping && boss.tryStomp()) {
         player.bounce();
-        this.onBossDamaged(boss);
+        gameState.addScore(150);
+        this.burst(enemy.x, enemy.y, 0x9a6cff, 10);
+        // Non-lethal hits map 5 HP -> 1 HP onto the five phases. The killing
+        // blow leaves the final mixed weather running through the defeat tween
+        // and plays `boss-defeat` from Boss.defeat().
+        if (boss.hp > 0) {
+          playSfx(this, 'boss-hit');
+          const phase = BOSS_TUNING.phases[boss.maxHp - boss.hp - 1];
+          if (phase) this.flipBossWeather(phase);
+          if (boss.hp === 1) this.story('boss-last-hp');
+        }
         return;
       }
       if (stomping) {
@@ -537,52 +511,6 @@ export class GameScene extends Phaser.Scene {
 
     if (!canHurt) return;
     this.damagePlayer(enemy.x, false);
-  }
-
-  /**
-   * Feedback after a successful boss hit (stomp, melee, dash or pogo — the
-   * boss's HP has already been decremented by `tryStomp()`/`takeHit()`).
-   */
-  onBossDamaged(boss: Boss): void {
-    gameState.addScore(150);
-    this.burst(boss.x, boss.y, 0x9a6cff, 12);
-    this.hitStop(48);
-    // Non-lethal hits map the boss HP onto the five phases. The killing blow
-    // leaves the final mixed weather running through the defeat tween and
-    // plays `boss-defeat` from Boss.defeat().
-    if (boss.hp > 0) {
-      playSfx(this, 'boss-hit');
-      const phase = BOSS_TUNING.phases[boss.maxHp - boss.hp - 1];
-      if (phase) this.flipBossWeather(phase);
-      if (boss.hp === 1) this.story('boss-last-hp');
-    }
-  }
-
-  /** Feedback for a melee hit that did not come from a stomp. */
-  onMeleeHit(enemy: Enemy, outcome: HitOutcome): void {
-    const killed = outcome === 'killed';
-    this.burst(enemy.x, enemy.y, 0xffffff, killed ? 10 : 6);
-    this.cameras.main.shake(killed ? 85 : 42, killed ? 0.0045 : 0.0022);
-    this.hitStop(killed ? 55 : 32);
-    if (killed) {
-      gameState.addScore(enemy.points);
-      playSfx(this, 'enemy-defeat');
-    }
-  }
-
-  private hitStopTimer?: number;
-
-  private hitStop(ms: number): void {
-    const world = this.physics?.world;
-    if (!world || world.isPaused) return;
-    world.pause();
-    if (this.hitStopTimer !== undefined) window.clearTimeout(this.hitStopTimer);
-    this.hitStopTimer = window.setTimeout(() => {
-      this.hitStopTimer = undefined;
-      if (this.sys?.isActive() && this.physics?.world) {
-        this.physics.world.resume();
-      }
-    }, ms);
   }
 
   private handlePuddle(puddle: Puddle): void {
@@ -666,10 +594,6 @@ export class GameScene extends Phaser.Scene {
     if (!this.player.hurt(fromX, this.time.now)) return;
     playSfx(this, 'hurt');
     this.burst(this.player.x, this.player.y, 0xff6b6b, 5);
-    if (this.levelDef.id === 'training') {
-      this.toast('Try again — unlimited tries!');
-      return;
-    }
     if (!gameState.loseLife()) this.gameOver();
   }
 
@@ -710,39 +634,27 @@ export class GameScene extends Phaser.Scene {
 
     this.player.kill();
     playSfx(this, 'hurt');
-    const isTraining = this.levelDef.id === 'training';
-    const alive = isTraining ? true : gameState.loseLife();
+    const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
 
-    this.time.delayedCall(620, () => {
+    this.time.delayedCall(780, () => {
       if (alive) this.scene.restart({ levelId: this.levelDef.id, seed: this.runSeed, skipHint: true });
       else this.gameOver();
     });
   }
 
   private gameOver(): void {
-    checkpoint.key = '';
     if (this.finished) return;
     playSfx(this, 'defeat');
     this.time.delayedCall(120, () => this.finishRun('gameover'));
   }
 
   private completeLevel(): void {
-    checkpoint.key = '';
     if (this.finished || this.dying) return;
     this.finished = true;
 
     this.player.body.setVelocity(0, 0);
     this.player.body.enable = false;
-
-    if (this.levelDef.id === 'training') {
-      this.toast('Training complete! Starting 1-1 Spring...');
-      this.time.delayedCall(650, () => {
-        gameState.startRun('1-1');
-        this.scene.start(SCENES.GAME, { levelId: '1-1' });
-      });
-      return;
-    }
 
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
@@ -960,109 +872,80 @@ export class GameScene extends Phaser.Scene {
   /* -------------------------------------------------------- platform ride */
 
   /**
-   * Nudge riders on moving platforms.
+   * Carry whoever stands on a moving platform by its per-frame motion.
    *
-   * Platforms move by real Arcade velocity (not tweens), so collision/separation
-   * is handled by physics. We only add a small horizontal carry so platforms
-   * don't feel like wind (0.3x), and we bias downward velocity on descending
-   * platforms to keep contact stable on phones/low FPS.
+   * We cannot use `platform.body.deltaX()` here: Arcade resets its delta after
+   * the physics step, so by the time the scene's `update` runs it is always 0.
+   * Instead we remember where each platform was last frame and move the rider
+   * by the difference.
    */
-  private carryRiders(delta: number): void {
-    const dt = Math.min(delta, 100) / 1000;
+  private carryRiders(): void {
+    const seen = new Set<MovingPlatform>();
 
     for (const child of this.groups.platforms.getChildren()) {
       const platform = child as MovingPlatform;
       const platformBody = platform.body;
-      if (!platformBody?.enable) continue;
+      if (!platformBody || !platformBody.enable) continue;
 
-      const vx = platformBody.velocity.x;
-      const vy = platformBody.velocity.y;
-      if (vx === 0 && vy === 0) continue;
+      // The tween moves the sprite; keep the kinematic body in sync before
+      // measuring who is standing on it.
+      platformBody.updateFromGameObject();
+      seen.add(platform);
+      const prev = this.platformPrev.get(platform);
+      const dx = prev ? platform.x - prev.x : 0;
+      const dy = prev ? platform.y - prev.y : 0;
+      const prevTop = prev
+        ? prev.y + (platformBody.top - platform.y)
+        : platformBody.top;
+      this.platformPrev.set(platform, { x: platform.x, y: platform.y });
+      if (!prev || (dx === 0 && dy === 0)) continue;
 
-      this.carryRider(this.player, platformBody, vx, vy, dt);
+      this.carryRider(this.player, platformBody, dx, prevTop);
       if (this.boss?.active && this.boss.alive) {
-        this.carryRider(this.boss, platformBody, vx, vy, dt);
+        this.carryRider(this.boss, platformBody, dx, prevTop);
       }
+    }
+
+    for (const platform of this.platformPrev.keys()) {
+      if (!seen.has(platform)) this.platformPrev.delete(platform);
     }
   }
 
   private carryRider(
     actor: { body: Phaser.Physics.Arcade.Body; x: number; y: number },
     platformBody: Phaser.Physics.Arcade.Body,
-    platformVx: number,
-    platformVy: number,
-    dt: number,
+    dx: number,
+    prevTop: number,
   ): void {
     const body = actor.body;
     if (!body?.enable) return;
-    // Swept landing: catch feet that crossed the top surface during this step.
-    if (
-      body.velocity.y >= platformVy &&
-      body.right > platformBody.left + 2 &&
-      body.left < platformBody.right - 2 &&
-      body.prev.y + body.height <= platformBody.prev.y + 8 &&
-      body.bottom >= platformBody.top - 2
-    ) {
-      // Move the body, not the sprite: the sprite is synced after this update.
-      body.position.y = platformBody.top - body.height;
-      body.updateCenter();
-      body.setVelocityY(Math.max(0, platformVy));
-      body.blocked.down = true;
-    }
     // A jump must be free to leave the platform.
     if (body.velocity.y < -30) return;
-    if (body.right <= platformBody.left + 2 || body.left >= platformBody.right - 2) return;
+    if (body.right <= platformBody.left + 1 || body.left >= platformBody.right - 1) return;
 
-    const bottom = body.bottom;
-    const onTop = Math.abs(bottom - platformBody.top) <= 8 && body.velocity.y >= -40;
-    const contact = body.blocked.down || body.touching.down;
-    if (!onTop || !contact) return;
+    const grounded = body.blocked.down || body.touching.down;
+    const onCurrent =
+      grounded && Math.abs(body.bottom - platformBody.top) <= 8;
+    // Also recognise someone who was seated last frame. At low frame rates a
+    // fast lift can move further than one physics step, so relying only on the
+    // post-step contact test would drop the rider through it.
+    const wasOnPrevious =
+      body.velocity.y >= -30 && Math.abs(body.bottom - prevTop) <= 8;
+    if (!onCurrent && !wasOnPrevious) return;
 
-    // Small horizontal nudge only; 1:1 felt like wind.
-    actor.x += platformVx * dt * 0.3;
+    const footOffset = body.bottom - actor.y;
+    actor.x += dx;
+    actor.y = platformBody.top - footOffset;
     body.updateFromGameObject();
-
-    // Keep contact on descending platforms without snapping position.
-    if (platformVy > 0 && body.velocity.y < platformVy) {
-      body.setVelocityY(platformVy);
-    } else if (body.velocity.y > 0) {
-      body.setVelocityY(0);
-    }
+    // Keep contact flags in sync even when a low frame rate made the kinematic
+    // platform skip past the Arcade physics step.
+    body.blocked.down = true;
+    body.touching.down = true;
   }
 
   /* ------------------------------------------------------------ effects */
 
-  private drawTrainingSigns(): void {
-    const ts = this.level.tileSize;
-    for (const sign of TRAINING_SIGNS) {
-      const sx = (sign.tileX + 0.5) * ts;
-      const sy = (sign.tileY + 0.5) * ts;
-      this.add
-        .rectangle(sx, sy, 166, 38, 0x152230, 0.86)
-        .setStrokeStyle(1.5, 0x7ef2d0, 0.8)
-        .setDepth(DEPTH.enemies - 1);
-      this.add
-        .text(sx, sy - 7, sign.title, {
-          fontFamily: '"Press Start 2P", monospace',
-          fontSize: '8px',
-          color: '#7ef2d0',
-          align: 'center',
-        })
-        .setOrigin(0.5)
-        .setDepth(DEPTH.enemies);
-      this.add
-        .text(sx, sy + 9, sign.keys, {
-          fontFamily: '"Press Start 2P", monospace',
-          fontSize: '7px',
-          color: '#fff8e7',
-          align: 'center',
-        })
-        .setOrigin(0.5)
-        .setDepth(DEPTH.enemies);
-    }
-  }
-
-  burst(x: number, y: number, tint: number, quantity: number): void {
+  private burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },

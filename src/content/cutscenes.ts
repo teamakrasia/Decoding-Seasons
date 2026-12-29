@@ -9,8 +9,6 @@ export interface Speaker {
   tint?: number;
   /** Text colour; defaults to the menu ink. */
   color?: string;
-  /** Where the face sits in the frame (0..1 down) and the share of the frame it fills. */
-  focus?: [y: number, size: number];
   /** Portrait sits on the left (Patch) instead of the right. */
   left?: boolean;
   /** Typewriter delay per character, for slower voices. */
@@ -19,15 +17,15 @@ export interface Speaker {
 
 export const SPEAKERS = {
   system: { name: 'System' },
-  patch: { name: 'Patch', texture: 'hero-v2-hd', focus: [0.49, 0.48], left: true },
-  compiler: { name: 'Old Compiler', texture: 'keeper-spring-hd', focus: [0.47, 0.53] },
-  daemon: { name: 'Sunny Daemon', texture: 'keeper-summer-hd', focus: [0.47, 0.53] },
-  cloud: { name: 'Cloud Server', texture: 'keeper-rainy-hd', focus: [0.47, 0.53] },
-  leaf: { name: 'Stack Leaf', texture: 'keeper-autumn-hd', focus: [0.47, 0.53] },
-  thread: { name: 'Frozen Thread', texture: 'keeper-winter-hd', focus: [0.47, 0.53] },
-  unknown: { name: '???', texture: 'foe-boss-hd', tint: 0x4a1620, color: '#a83b2a', typeMs: 70 },
-  error: { name: 'The Error', texture: 'foe-boss-hd', color: '#a83b2a' },
-  collector: { name: 'Garbage Collector', texture: 'keeper-collector-hd', focus: [0.47, 0.53] },
+  patch: { name: 'Patch', texture: 'player-hero', left: true },
+  compiler: { name: 'Old Compiler', texture: 'keeper-spring' },
+  daemon: { name: 'Sunny Daemon', texture: 'keeper-summer' },
+  cloud: { name: 'Cloud Server', texture: 'keeper-rainy' },
+  leaf: { name: 'Stack Leaf', texture: 'keeper-autumn' },
+  thread: { name: 'Frozen Thread', texture: 'keeper-winter' },
+  unknown: { name: '???', texture: 'foe-boss', tint: 0x4a1620, color: '#a83b2a', typeMs: 70 },
+  error: { name: 'The Error', texture: 'foe-boss', color: '#a83b2a' },
+  collector: { name: 'Garbage Collector', texture: 'npc', tint: 0x9a6cff },
 } satisfies Record<string, Speaker>;
 
 export type SpeakerId = keyof typeof SPEAKERS;
