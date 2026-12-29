@@ -80,16 +80,153 @@ test.describe('mobile touch support', () => {
       const jump = hud.touch.buttons.find((b: { action: string }) => b.action === 'jump');
       return { x: jump.container.x * hud.zoom, y: jump.container.y * hud.zoom };
     });
-    await page.touchscreen.tap(jumpPos.x, jumpPos.y);
-    await page.waitForTimeout(220);
-    const afterJump = await page.evaluate(() => {
+    const beforeJump = await page.evaluate(() => {
       const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
       const scene = game.scene.getScene('Game');
       return { y: Math.round(scene.player.y), onFloor: scene.player.body.blocked.down };
     });
+    expect(beforeJump.onFloor).toBe(true);
 
-    expect(afterJump.onFloor).toBe(false);
-    expect(afterJump.y).toBeLessThan(460);
+    await page.touchscreen.tap(jumpPos.x, jumpPos.y);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
+            const scene = game.scene.getScene('Game');
+            return {
+              y: Math.round(scene.player.y),
+              vy: Math.round(scene.player.body.velocity.y),
+              onFloor: scene.player.body.blocked.down,
+            };
+          }),
+        { timeout: 2000 },
+      )
+      .toMatchObject({ onFloor: false });
+
+    const afterJump = await page.evaluate(() => {
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
+      const scene = game.scene.getScene('Game');
+      return {
+        y: Math.round(scene.player.y),
+        vy: Math.round(scene.player.body.velocity.y),
+        onFloor: scene.player.body.blocked.down,
+      };
+    });
+    // Jump was confirmed airborne by the poll above; y may already be descending.
+    expect(afterJump.y).toBeLessThan(beforeJump.y);
+
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('jump still works while holding movement (two-thumb touch)', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await page.waitForFunction(
+      () =>
+        (window as { __DECODING_SEASONS__?: { isBooted?: boolean } }).__DECODING_SEASONS__?.isBooted,
+    );
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() =>
+            (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Title'),
+          ),
+        { timeout: 15000 },
+      )
+      .toBe(true);
+
+    // Boot into gameplay.
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() =>
+      (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Cutscene'),
+    );
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(
+      () => (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Hint'),
+      null,
+      { timeout: 15000 },
+    );
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(
+      () => (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__.scene.isActive('Game'),
+      null,
+      { timeout: 15000 },
+    );
+    await page.waitForTimeout(400);
+
+    const positions = await page.evaluate(() => {
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
+      const hud = game.scene.getScene('Hud');
+      const right = hud.touch.buttons.find((b: { action: string }) => b.action === 'right');
+      const jump = hud.touch.buttons.find((b: { action: string }) => b.action === 'jump');
+      return {
+        right: { x: right.container.x * hud.zoom, y: right.container.y * hud.zoom },
+        jump: { x: jump.container.x * hud.zoom, y: jump.container.y * hud.zoom },
+      };
+    });
+
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', points: Array<{ x: number; y: number; id: number }>) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: points.map((p) => ({
+          x: p.x,
+          y: p.y,
+          radiusX: 8,
+          radiusY: 8,
+          force: type === 'touchEnd' || type === 'touchCancel' ? 0 : 0.5,
+          id: p.id,
+        })),
+      });
+
+    // Hold right thumb down.
+    await touch('touchStart', [{ ...positions.right, id: 1 }]);
+    await page.waitForTimeout(150);
+
+    const before = await page.evaluate(() => {
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
+      const scene = game.scene.getScene('Game');
+      return { y: Math.round(scene.player.y), onFloor: scene.player.body.blocked.down };
+    });
+    expect(before.onFloor).toBe(true);
+
+    // Tap jump with second thumb while right is still held.
+    await touch('touchStart', [
+      { ...positions.right, id: 1 },
+      { ...positions.jump, id: 2 },
+    ]);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
+            const scene = game.scene.getScene('Game');
+            return {
+              y: Math.round(scene.player.y),
+              vy: Math.round(scene.player.body.velocity.y),
+              onFloor: scene.player.body.blocked.down,
+            };
+          }),
+        { timeout: 2000 },
+      )
+      .toMatchObject({ onFloor: false });
+
+    const afterJump = await page.evaluate(() => {
+      const game = (window as { __DECODING_SEASONS__?: any }).__DECODING_SEASONS__;
+      const scene = game.scene.getScene('Game');
+      return {
+        y: Math.round(scene.player.y),
+        vy: Math.round(scene.player.body.velocity.y),
+        onFloor: scene.player.body.blocked.down,
+      };
+    });
+
+    expect(afterJump.y).toBeLessThan(before.y);
+
+    // Release remaining touch.
+    await touch('touchEnd', []);
+    await client.detach();
 
     expect(errors, errors.join('\n')).toEqual([]);
   });

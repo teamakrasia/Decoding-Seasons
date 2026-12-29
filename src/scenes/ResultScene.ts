@@ -95,8 +95,11 @@ export class ResultScene extends Phaser.Scene {
     // Show the finished level's actual backdrop: the painted seasonal
     // panorama (with sun under drifting clouds) for world 1 levels, or the
     // themed drawn menu backdrop for levels without painted art.
+    // Boss clear ends in a spring celebration, so keep the result screen bright
+    // instead of showing the corrupted boss backdrop.
     const resultLevel = getLevel(this.result.levelId);
-    const theme = resolveTheme(resultLevel?.theme);
+    const isBossWin = this.complete && this.result.levelId === '2-1';
+    const theme = resolveTheme(isBossWin ? 'spring' : resultLevel?.theme);
     if (theme.drawn || (theme.backdrop && this.textures.exists(theme.backdrop.texture))) {
       this.paintedBackdrop = createBackground(this, theme, w);
     } else {

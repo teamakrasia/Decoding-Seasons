@@ -45,7 +45,10 @@ export class TouchControls {
     const jumpSize = this.px(jumpSizeCss);
     const margin = this.px(marginCss);
     const gap = this.px(gapCss);
-    const bottom = this.px(marginCss + insets.bottom);
+    // Safe-area insets are 0 on many Android gesture-nav phones; keep a small
+    // bottom lift so the jump button doesn't sit inside the OS gesture zone.
+    const bottomInset = Math.max(insets.bottom, 10);
+    const bottom = this.px(marginCss + bottomInset);
 
     const leftX = this.px(insets.left) + margin + size / 2;
     const y = height - bottom - size / 2;
@@ -106,9 +109,10 @@ export class TouchControls {
     const glyph = this.scene.add.graphics();
     container.add([bg, glyph]);
 
-    // Containers normalize hit-test coordinates to their top-left (display
-    // origin), so the circle is centred at size/2 rather than (0, 0).
-    const hitArea = new Phaser.Geom.Circle(size / 2, size / 2, size * 0.58);
+    // Phaser adds Container displayOrigin (size/2) before hit testing, so the
+    // interactive local space is 0..size with the visual button centered at
+    // size/2. Use a generous circle that covers the full square corners.
+    const hitArea = new Phaser.Geom.Circle(size / 2, size / 2, size * 0.75);
     const button: TouchButton = {
       action,
       container,
@@ -186,8 +190,10 @@ export class TouchControls {
   };
 
   private contains(button: TouchButton, x: number, y: number): boolean {
-    const radius = button.size * 0.62;
-    return Math.abs(x - button.container.x) <= radius && Math.abs(y - button.container.y) <= radius;
+    const radius = button.size * 0.75;
+    const dx = x - button.container.x;
+    const dy = y - button.container.y;
+    return dx * dx + dy * dy <= radius * radius;
   }
 
   /** Drop every held pointer and restore the resting visuals. */

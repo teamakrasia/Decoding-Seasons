@@ -12,6 +12,11 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 
 ## Log
 
+### 2026-12-29 - Mobile jump reliability and boss-win result backdrop
+- **Changed**: Fixed intermittent mobile jump failure by configuring Phaser for multitouch (`input.activePointers: 4`) and hardening on-screen controls: jump/arrow hit areas now cover the full button corners, left/right slide detection uses the same hit geometry, and touch controls get a small bottom safety lift when safe-area inset is 0. Boss-win result screen (`2-1`) now uses the spring backdrop instead of the corrupted boss backdrop.
+- **Files**: `src/main.ts`, `src/ui/TouchControls.ts`, `src/scenes/ResultScene.ts`, `tests/e2e/mobile.spec.ts`, `docs/PROGRESS.md`
+- **Verified**: `npx tsc --noEmit` passed; `npm test` passed (19 files, 111 tests). `npx playwright test tests/e2e/mobile.spec.ts --workers=1 --timeout=90000` passed the new two-thumb case (`hold right + tap jump`, 1/1) but the older single-tap rotate/landscape test flaked in this slow environment (boot/poll timeout); a direct Playwright+CDP check against the dev build confirmed single-touch and two-thumb jump both register with 5 active pointers.
+
 ### 2026-12-29 - Settings layout fits graphics/fullscreen toggles cleanly
 - **Changed**: Reworked the Settings screen layout so the added High graphics and Full screen controls no longer crowd the panel. Desktop/tablet now uses content-based vertical insets (instead of the full decorative nine-slice rim), grouped row spacing (audio / display / divider / data), and footer-safe status/hint placement. Compact/short screens now use a label-above-control grid (3 columns on landscape phones, 2 on narrow portrait, 1 as fallback) so 44px touch controls fit without overlap; keyboard focus supports left/right in the grid.
 - **Files**: `src/scenes/SettingsScene.ts`, `src/ui/settingsLayout.ts`, `tests/unit/settingsLayout.test.ts`, `docs/PROGRESS.md`

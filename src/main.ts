@@ -30,6 +30,13 @@ const config: Phaser.Types.Core.GameConfig = {
     mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
+  input: {
+    // Movement + jump need two thumbs at once on phones.
+    activePointers: 4,
+    touch: {
+      capture: true,
+    },
+  },
   physics: {
     default: 'arcade',
     arcade: {
