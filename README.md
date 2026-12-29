@@ -135,6 +135,7 @@ Every 25 coins grants one extra life outside hardcore.
 | Game | `F11` | Toggle full screen (desktop/PC) |
 | Game | `R` | Restart the level |
 | Game | `` ` `` | Toggle the live tuning panel |
+| Game | `F9` | Cheat: instantly clear the current level (debug/QA) |
 | Pause | `Esc` or `P` | Resume |
 | Pause | `R` | Restart the level |
 | Pause | `Q` | Quit to Level Select |
@@ -374,8 +375,7 @@ npm run preview
 
 - **Code and level content:** Team Akrasia.
 - **Runtime art:** generated procedurally by `src/core/textures.ts`; no external files are required for the base look.
-- **Custom PNGs:** `public/assets/npc_assets/`, `public/assets/power ups/`, and `public/assets/boss elements/` contain seasonal NPC portraits, power-up icons, and boss art.
-  **TODO:** the source and license for these PNGs are not recorded in the repository. Add the artist/source and license here or in a `CREDITS.md`.
+- **Characters, items, cards and panel:** drawn at boot from `src/art/`.
  `docs/images/*.png` are art-pipeline guides.
   **TODO:** record their source and license.
 - **Audio:** music uses `public/audio/level.mp3` and `public/audio/boss.mp3`. SFX are synthesized in-browser (no separate SFX asset files). **TODO:** if you replace SFX with recorded assets, document their source/license in `public/audio/README.md`.

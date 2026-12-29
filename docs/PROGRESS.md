@@ -5,12 +5,87 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 ## Current state
 
 - Playable end to end: five seasonal levels (`1-1`–`1-5`) in World 1 (`Meadow.exe`) and the boss arena (`2-1`) in World 2 (`Core.dll`).
-- Story: intro cutscene on New Game plus seasonal post-level chats (`src/content/cutscenes.ts`). The intro always replays on New Game; season chats play once per save.
+- Story: intro cutscene on New Game plus seasonal post-level chats (`src/content/cutscenes.ts`). New Game clears seen cutscenes and replays the intro, so story cutscenes can be seen again on a fresh run; during normal play, cutscenes still mark as seen once watched/skipped.
 - Persistence: `localStorage` keys `decoding-seasons.save.v1` (progress, bests, settings, seen cutscenes), `decoding-seasons.tuning.v1` (live tuning overrides), plus hardcore state (`src/systems/Hardcore.ts`).
 - Tests: Vitest unit suite (`npm test`) and Playwright E2E suite (`npm run test:e2e`).
 - Docs: `README.md`, `docs/*`, `AGENTS.md`, and this log.
 
 ## Log
+
+### 2026-12-29 - Main menu actors laid out around the menu UI
+- **Changed**: Main-menu decorations (Patch, platforms, and patrolling bugs) now respect the actual title and button footprint instead of fixed screen fractions. Desktop uses up to three stepped platforms in the right-hand band; compact landscape tucks ledges into the right gutter beside the 2x3 grid; portrait stacks two ledges between the grid and Patch. Bug patrol padding accounts for the HD sprite half-width so bugs stay fully on their platforms, sprites stay anchored on the platform top, and actor scales are closer to their pre-HD sizes. Added `src/ui/titleDecor.ts` for the layout math.
+- **Files**: `src/scenes/TitleScene.ts`, `src/ui/titleDecor.ts`, `tests/unit/titleDecor.test.ts`, `docs/PROGRESS.md`
+- **Verified**: `npm run typecheck` passed; `npm test` passed (19 files, 111 tests); browser screenshots checked at 1280x720, 800x600, 844x390 and 390x844 (no UI overlaps, clipped/overhanging platforms, or hidden actors); keyboard flow Title → New Game → Cutscene confirmed in browser. `npx playwright test tests/e2e/smoke.spec.ts --workers=1` still timed out waiting for `Title` in this environment because the preview build's Preload takes ~5s before Title becomes active (the same pre-existing boot slowness noted in AGENTS; a direct browser check reported no runtime errors).
+
+### 2026-12-29 - Keep the shield ring on Patch during the boss cinematic
+- **Changed**: The shield ring is now synced to Patch during the final-phase hop, landing, dialogue, and resume (`syncShieldRing()`), instead of being left behind on the boss while `updatePowerUps()` is skipped during the cinematic.
+- **Files**: `src/scenes/GameScene.ts`, `tests/e2e/cutscene.spec.ts`, `docs/PROGRESS.md`
+- **Verified**: `npm run typecheck` passed; `npm test` passed (18 files, 97 tests); `npx playwright test tests/e2e/cutscene.spec.ts --grep "final phase" --workers=1` passed, including frame-sampled checks that the shield ring stays centered on Patch and moves away from the boss during the arc.
+
+### 2026-12-29 - Boss final-phase transition cinematic
+- **Changed**: At the 1 HP final phase in 2-1, the boss fight now freezes for a transition beat before the `boss-last-hp` chat: Patch arcs and flips to a clear safe floor spot (`findBossSafeSpot`), the boss plays its rage transformation with camera shake/glitch bursts, and the weather flips to mixed at the peak. The last-HP dialogue opens after the transformation (if unseen), then the fight resumes with boss timers reset, transient input cleared, and a short invulnerability window so Patch cannot land on the boss or take damage. Pause, restart, hint, cheat, and damage interactions are guarded during the sequence.
+- **Files**: `src/scenes/GameScene.ts`, `src/entities/enemies/Boss.ts`, `src/entities/Player.ts`, `src/utils/bossArena.ts`, `tests/unit/bossArena.test.ts`, `tests/e2e/cutscene.spec.ts`, `docs/PROGRESS.md`
+- **Verified**: `npm run typecheck` passed; `npm test` passed (18 files, 97 tests); `npm run validate` passed (6 levels); `npx playwright test tests/e2e/cutscene.spec.ts --workers=1` passed the new 2-1 final-phase test and the 2-1 hold/taunt test (older gameplay-flow tests in that spec timed out in this environment on slow boot/scene transitions); `npx playwright test tests/e2e/boss-arena.spec.ts --workers=1` passed the chase/jump and moving-platform tests, while the drop test failed on a pre-existing drop-timing issue (power-up count 1 instead of 0 at opening).
+
+### 2026-12-29 - New Game replays cutscenes + F9 level-clear cheat
+- **Changed**: New Game now clears saved seen-cutscene IDs (`save.resetSeenScenes()`) before replaying the intro, so story/boss/win cutscenes replay on a fresh run without wiping unlocks, bests, or settings. Added an `F9` debug/QA cheat in `GameScene` to instantly clear the current level (goes to Result, so post-level cutscenes can be checked quickly).
+- **Files**: `src/systems/SaveManager.ts`, `src/scenes/TitleScene.ts`, `src/scenes/GameScene.ts`, `tests/unit/saveManager.test.ts`, `README.md`, `docs/PROGRESS.md`
+- **Verified**: `npm run typecheck` passed; `npm test` passed (18 files, 96 tests). `npm run build` passed. `npx playwright test tests/e2e/cutscene.spec.ts --workers=1` failed in this run at Title boot timeout (`openTitle/newGame` waiting for `Title` active)  same boot-flake pattern noted in AGENTS; not a type/build regression.
+
+### 2026-12-29 - 2-1 pause fix and boss taunts
+- **Changed**: enemy AI and the level update now wait while physics is paused (story scenes and level tips), so the boss no longer throws and water no longer drains. Boss timers restart when a tip closes. `BOSS_TAUNTS` show as toasts on the matching weather flips.
+- **Files**: `src/entities/Enemy.ts`, `src/scenes/GameScene.ts`, `tests/e2e/cutscene.spec.ts`
+- **Verified**: typecheck, unit tests, e2e. Failing before this change too: the card-art check in `boss-backdrop` and the drop test in `boss-arena`. The platform-ride test in `boss-arena` is intermittent.
+
+### 2026-12-27 - Fix step 3b: baked rich backgrounds on Low graphics
+
+- **Changed**: Restored the rich old background look for Low graphics by baking scenery/sky into static canvas textures instead of re-enabling per-frame live scenery. src/core/bakedScenery.ts bakes full 5-layer scenery (ridges, trees, cabins, seasonal props, landmarks, mist), spring sky (bands, sun, static clouds, ranges), and non-spring procedural sun/hills/clouds into a few Images with the same scroll factors/depths. Menu/title spring scenery uses the same baked path on Low. Weather particles and expensive postfx remain off on Low.
+- **Assets**: World 2 level-select error card now uses public/cards/the-error.png (card-error-img) loaded in PreloadScene; BOSS_COVER_CARD points to that texture.
+- **Files**: src/core/bakedScenery.ts (new), src/core/graphics.ts, src/core/background.ts, src/core/springSky.ts, src/ui/menuBackdrop.ts, src/scenes/TitleScene.ts, src/scenes/BootScene.ts, src/config/backdrops.ts, 	ests/e2e/quality.spec.ts, docs/FIX_TRACKER.md, docs/PROGRESS.md.
+- **Verified**: 
+pm run typecheck; 
+pm test (18 files, 95 tests); 
+pm run build; 
+px playwright test tests/e2e/quality.spec.ts --workers=1; 
+px playwright test tests/e2e/smoke.spec.ts --workers=1 (2/2); 
+px playwright test tests/e2e/mobile.spec.ts --workers=1. Dev server running on http://192.168.0.102:5173/.
+- **Status**: Uncommitted on ix/postfx, pending user phone verification.
+
+### 2026-12-27 - Fix step 3: real Low graphics profile for phones
+
+- **Changed**: Low graphics now covers gameplay and menu scenery, not just post-processing and shadows. Touch-first devices default to Low, and older phone saves without an explicit graphics choice migrate to Low; an explicit High choice still persists.
+- **Scenery/effects**: Low keeps three static ridge strata on menus and levels, and skips trees, detailed props, windmills, sway updates, glow, birds, sky life, spring foreground tufts, weather particles, title/menu excess clouds and fine sky gradients. Added `src/systems/quality.ts` for the shared check.
+- **Tests**: added unit coverage for touch defaults, old-save migration and persistent High, plus `tests/e2e/quality.spec.ts` emulating a touch phone and checking the Low profile has no post pipeline, no weather emitters and a small backdrop object count.
+- **Files**: `src/systems/SaveManager.ts`, `src/systems/quality.ts`, `src/core/postfx.ts`, `src/core/graphics.ts`, `src/core/springSky.ts`, `src/core/ambience.ts`, `src/systems/SeasonSystem.ts`, `src/scenes/TitleScene.ts`, `src/ui/menuBackdrop.ts`, `tests/unit/saveManager.test.ts`, `tests/e2e/quality.spec.ts`, `docs/FIX_TRACKER.md`, `docs/PROGRESS.md`.
+- **Verified**: `npm run typecheck`; `npm test` (18 files, 95 tests); `npm run build`; `npx playwright test tests/e2e/quality.spec.ts --workers=1` passed; `tests/e2e/smoke.spec.ts` passed 2/2; `tests/e2e/mobile.spec.ts` passed. Uncommitted on `fix/postfx` pending phone verification.
+### 2026-12-27 - Fix step 2: cheaper full-screen grading
+
+- **Changed**: `SoftFilm` no longer runs the 17-sample-per-pixel bloom loop. The shader now takes one base texture sample and keeps only the gentle ACES blend; additive glow sprites continue to provide bloom. Removed the `uTexel` uniform and bloom helper.
+- **Tracking**: `docs/FIX_TRACKER.md` marks Step 2 done and Step 3 next.
+- **Files**: `src/core/postfx.ts`, `docs/FIX_TRACKER.md`, `docs/PROGRESS.md`.
+- **Verified**: `npm run typecheck`; `npm test` (18 files, 91 tests); `npx playwright test tests/e2e/postfx.spec.ts --workers=1` passed; `tests/e2e/smoke.spec.ts` passed 2/2 (the earlier completion timeout is gone). Uncommitted on `fix/postfx` pending phone verification.
+### 2026-12-27 - Fix step 1: SoftFilm pipeline lifecycle
+
+- **Fixed**: `SoftFilm` no longer leaks a post-pipeline instance on every level create, death restart or scene shutdown. `applyPostFx` now avoids duplicate attachment, and the camera's `DESTROY` event resets its post pipeline because Phaser's `Camera.destroy()` does not do so itself.
+- **Tests**: added `tests/e2e/postfx.spec.ts`, which restarts `1-1` three times and asserts renderer/camera `SoftFilm` counts stay at 1. Added `docs/FIX_TRACKER.md` to track the step-by-step optimization/fix pass.
+- **Files**: `src/core/postfx.ts`, `tests/e2e/postfx.spec.ts`, `docs/FIX_TRACKER.md`, `docs/PROGRESS.md`.
+- **Verified**: `npm run typecheck`; `npm test` (18 files, 91 tests); `npx playwright test tests/e2e/postfx.spec.ts --workers=1` passed. Smoke movement test passed; the smoke completion test timed out in headless software rendering at existing low FPS (recheck after the shader-cost step). Branch `fix/postfx`.
+
+### 2026-12-27 - Animated scenery
+
+- Existing art kept: bird wings now flap, trees, flowers and grass sway, and tree crowns gained small details.
+- Removed dot artefacts: flowers now have petals and leaves, and the glowing firefly orbs are gone.
+
+### 2026-12-27 - Stuck enemies, sprite sizes, old art, spring backdrop, graphics setting
+
+- **Fixed**: ground enemies no longer push each other or stack (`src/utils/crowd.ts` replaces the enemy-to-enemy collider); hero and bugs no longer float on the title screen; hero, keepers and enemies are drawn smaller (hitboxes unchanged).
+- **Art**: dialogue portraits, the collector, power-ups, level cards and the cream panel are drawn in code (`src/art/`). Sharper `-hd` copies for menu and dialogue sprites. Removed the PNGs they replace.
+- **Spring**: sky, sun, clouds, two hazy mountain ranges and foreground grass are drawn in code (`src/core/springSky.ts`); spring PNG backdrop removed.
+- **Settings**: "High graphics" (saved as `settings.graphics`; old saves load as High). Low turns off cast shadows, glow, bloom and tone mapping. Baked tile shading stays.
+- **Post-processing**: subtle bloom and ACES on the game camera, WebGL only (`src/core/postfx.ts`).
+- **Tests**: added `tests/unit/crowd.test.ts` and `tests/e2e/crowding.spec.ts`; `tests/unit/bossBackdrop.test.ts` now checks the drawn boss card instead of the removed PNG.
+- **Verified**: typecheck, 91 unit tests, validate, build, 21 of 23 Playwright tests (the 2 boss failures also failed before these changes).
+- **Not done**: summer, rainy, autumn, winter and boss backdrops are still PNG; Light2D normal maps and the roughness pipeline; frame rate not measured on real hardware.
 
 ### 2026-12-27 - Character art, fairer boss weather, story wiring
 
@@ -27,7 +102,7 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
   - Reworked 2-1 The Error into a longer, movement-focused arena fight: boss HP is 12 with an 11-step weather phase cycle (utumn, winter, spring, rainy, summer, autumn, winter, spring, rainy, summer, mixed), so the arena runs two full season loops and ends with a mixed 1 HP finale. Boss AI now chases the player, jumps onto/off reachable static platforms, rides moving platforms, and stops voluntary chase/jumps while stunned (src/entities/enemies/Boss.ts, src/config/boss.ts).
   - Added boss-only weather pressure via BOSS_TUNING.weatherHaste (drainMul/freezeMul 2, summer/winter start closer to danger) applied through SeasonSystem's optional meterHaste parameter and pure helpers in src/utils/seasonMeters.ts; ordinary season levels keep src/config/seasons.ts unchanged.
   - Added src/systems/BossDrops.ts and src/utils/bossArena.ts: the arena starts with no pre-placed bottles/coffee/power-ups. Summer guarantees a reachable water bottle, winter guarantees a reachable coffee (early enough before the faster meters hurt), stale seasonal drops are removed on phase change, and general power-ups (pepper, doublejump, shield, magnet, health) drop randomly at reachable floor/static-platform spots away from the NPC/goal and moving-platform sweeps. Drop spawning is capped and cleans up on defeat/scene shutdown.
-  - Edited src/levels/world2/2-1 The Error.json: removed pre-placed pickups, added a vertical lift and a horizontal shuttle (platform.moving), and kept existing coin save keys stable with explicit coin id fields (2-1:coin:8�2-1:coin:19). src/content/index.ts coin registration now honors an explicit id.
+  - Edited src/levels/world2/2-1 The Error.json: removed pre-placed pickups, added a vertical lift and a horizontal shuttle (platform.moving), and kept existing coin save keys stable with explicit coin id fields (2-1:coin:8�2-1:coin:19). src/content/index.ts coin registration now honors an explicit id.
   - Improved visuals: Memory Leak puddles now use a chunky ink-outlined spill silhouette with a clear amber ! warning and glossy active pool (src/core/textures.ts), and Race Condition uses a larger higher-contrast flyer with a stronger afterimage (src/core/textures.ts, src/config/enemies.ts, src/entities/enemies/RaceCondition.ts).
   - Fixed timing/physics integration bugs found during verification: BossDrops/Boss initialize timers on the first real update tick (scene time is 0 during create()); PowerUp re-syncs body prev/prevFrame after resize+group-add to avoid a first-frame spawn nudge; GameScene.carryRiders() syncs moving-platform bodies, carries riders across low-FPS platform jumps, and keeps contact flags in sync for boss/player riding.
   - Fixed HUD boss bar initialization race by pulling live boss HP when HUD builds/rebuilds for a boss level (src/scenes/HudScene.ts).

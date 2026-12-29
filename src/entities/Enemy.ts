@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import type { CrowdSide } from '@/utils/crowd';
 
 /**
  * Base class for anything the player can stomp.
@@ -14,6 +15,10 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   alive = true;
   points = 100;
+  /** Which side a neighbouring ground enemy is on. Set each frame by GameScene. */
+  crowd: CrowdSide = 0;
+  /** Flyers ignore ground crowding. */
+  readonly crowds: boolean = true;
   /** How fast the enemy patrols, px/s. */
   speed = 60;
 
@@ -27,10 +32,16 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   override preUpdate(time: number, delta: number): void {
     super.preUpdate(time, delta);
-    if (this.alive) this.tick(time, delta);
+    // Story scenes and level tips pause physics; the AI waits with it.
+    if (this.alive && !this.scene.physics.world.isPaused) this.tick(time, delta);
   }
 
   protected abstract tick(time: number, delta: number): void;
+
+  /** Whether a neighbour is in the way of moving in `dir`. */
+  protected crowdedToward(dir: number): boolean {
+    return this.crowd === dir || this.crowd === 2;
+  }
 
   /** Whether side contact hurts the player right now (instant enemies always do). */
   canHurt(): boolean {

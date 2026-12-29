@@ -1,16 +1,24 @@
 ﻿import { createMenuScenery } from '@/core/graphics';
+import { createBakedMenuScenery } from '@/core/bakedScenery';
 import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
-import { PLAYER_SPEC } from '@/content/player';
 import { selectableLevels } from '@/levels/worlds';
 import { bindKeyOnce } from '@/systems/InputManager';
 import { gameState } from '@/systems/GameState';
 import { preparePlayPresentation } from '@/systems/MobileShell';
+import { save } from '@/systems/SaveManager';
+import { highGraphics } from '@/systems/quality';
 import { isCompactViewport, isTouchFirst, prefersMobileLayout } from '@/systems/device';
 import { playCutscene } from '@/scenes/CutsceneScene';
 import { addHintBar } from '@/ui/CreamPanel';
 import { MenuButton } from '@/ui/MenuButton';
 import { MENU, uiScale } from '@/ui/menuTheme';
+import {
+  layoutTitleDecor,
+  type Rect,
+  type TitleDecorLayout,
+  type TitleMenuLayout,
+} from '@/ui/titleDecor';
 import { MUSIC, playMusic, playSfx, unlockAudio } from '@/core/audio';
 
 interface Cloud {
@@ -27,16 +35,14 @@ interface WalkerActor {
   dir: 1 | -1;
 }
 
-interface PlatformDef {
-  x: number;
-  y: number;
-  width: number;
-}
-
 /**
  * Main menu scene matching the game's Figma menu design.
  * Responsive: fills the full screen with no black bars.
  */
+/** Where the feet sit inside the drawn frames (footY / size). */
+const HERO_FEET = 46 / 64;
+const BUG_FEET = 48 / 64;
+
 export class TitleScene extends Phaser.Scene {
   private clouds: Cloud[] = [];
   private walkers: WalkerActor[] = [];
@@ -48,6 +54,7 @@ export class TitleScene extends Phaser.Scene {
   private menuButtons: MenuButton[] = [];
   private selectedMenuIndex = 0;
   private menuColumns = 1;
+  private decor: TitleDecorLayout | null = null;
 
   constructor() {
     super(SCENES.TITLE);
@@ -87,6 +94,7 @@ export class TitleScene extends Phaser.Scene {
     this.menuButtons = [];
     this.selectedMenuIndex = 0;
     this.menuColumns = 1;
+    this.decor = null;
     this.cameras.main.setBackgroundColor('#85d6e8');
 
     unlockAudio(this);
@@ -98,11 +106,17 @@ export class TitleScene extends Phaser.Scene {
     this.drawSunGlow(w, h);
     this.createClouds(w, h);
     this.drawDistantLandscape(w, h);
-    createMenuScenery(this, w, h);
+    if (highGraphics()) {
+      createMenuScenery(this, w, h);
+    } else {
+      createBakedMenuScenery(this, w, h);
+    }
     this.drawGround(w, h);
-    this.createPlatformsAndWalkers(w, h);
-    this.createHero(w, h);
-    this.createMenu(w, h);
+    const menu = this.createMenu(w, h);
+    const decor = layoutTitleDecor(w, h, menu);
+    this.decor = decor;
+    this.createPlatformsAndWalkers(decor);
+    this.createHero(decor);
   }
 
   // ---------------------------------------------------------------------------
@@ -115,18 +129,19 @@ export class TitleScene extends Phaser.Scene {
     const mid = Phaser.Display.Color.ValueToColor('#c7f0d6');
     const bot = Phaser.Display.Color.ValueToColor('#fff2c7');
     const midStop = Math.floor(h * 0.6);
+    const step = highGraphics() ? 1 : 8;
 
-    for (let y = 0; y < midStop; y++) {
+    for (let y = 0; y < midStop; y += step) {
       const t = y / Math.max(1, midStop);
       const c = Phaser.Display.Color.Interpolate.ColorWithColor(top, mid, 100, Math.floor(t * 100));
       g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
-      g.fillRect(0, y, w, 1);
+      g.fillRect(0, y, w, step);
     }
-    for (let y = midStop; y < h; y++) {
+    for (let y = midStop; y < h; y += step) {
       const t = (y - midStop) / Math.max(1, h - midStop);
       const c = Phaser.Display.Color.Interpolate.ColorWithColor(mid, bot, 100, Math.floor(t * 100));
       g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
-      g.fillRect(0, y, w, 1);
+      g.fillRect(0, y, w, step);
     }
     g.setDepth(0);
   }
@@ -146,10 +161,12 @@ export class TitleScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
 
   private createClouds(w: number, h: number): void {
-    const count = Math.max(8, Math.floor(w / 160));
+    const high = highGraphics();
+    const count = high ? Math.max(8, Math.floor(w / 160)) : 3;
     for (let i = 0; i < count; i++) {
       this.spawnCloud(true, w, h);
     }
+    if (!high) return;
     for (let i = 0; i < 3; i++) {
       const c = this.spawnCloud(false, w, h);
       c.container.x = -c.width - Phaser.Math.Between(20, 260);
@@ -302,27 +319,29 @@ export class TitleScene extends Phaser.Scene {
   // Platforms + walkers
   // ---------------------------------------------------------------------------
 
-  private createPlatformsAndWalkers(w: number, h: number): void {
-    const groundY = h - 54;
-    // Place platforms on the right side, scaled to screen
-    const rightAreaStart = Math.max(Math.floor(w * 0.42), 420);
-    const platforms: PlatformDef[] = [
-      { x: rightAreaStart, y: groundY - 140, width: Math.min(260, w - rightAreaStart - 40) },
-      { x: Math.min(rightAreaStart + 260, w - 280), y: groundY - 230, width: Math.min(220, w * 0.2) },
-      { x: Math.min(rightAreaStart + 480, w - 220), y: groundY - 320, width: Math.min(200, w * 0.18) },
-    ].filter((p) => p.x < w - 120 && p.width > 120);
-
-    // Ensure at least 2 platforms
-    if (platforms.length < 2) {
-      platforms.length = 0;
-      platforms.push({ x: Math.floor(w * 0.55), y: groundY - 140, width: 220 });
-      platforms.push({ x: Math.floor(w * 0.72), y: groundY - 230, width: 180 });
+  private createPlatformsAndWalkers(decor: TitleDecorLayout): void {
+    for (const platform of decor.platforms) {
+      this.drawPlatform(platform.x, platform.y, platform.width);
     }
-
-    platforms.forEach((p, idx) => {
-      this.drawPlatform(p.x, p.y, p.width);
-      this.spawnWalkerOnPlatform(p, idx);
-    });
+    for (const walker of decor.walkers) {
+      const startX =
+        walker.maxX > walker.minX
+          ? Phaser.Math.Between(Math.round(walker.minX), Math.round(walker.maxX))
+          : walker.minX;
+      const sprite = this.add.sprite(startX, walker.y, 'foe-bug-hd', 0);
+      sprite.setOrigin(0.5, BUG_FEET);
+      sprite.setScale(walker.scale);
+      sprite.setDepth(8);
+      sprite.play('foe-bug-hd-walk');
+      sprite.setFlipX(walker.dir > 0);
+      this.walkers.push({
+        sprite,
+        left: walker.minX,
+        right: walker.maxX,
+        speed: walker.speed,
+        dir: walker.dir,
+      });
+    }
   }
 
   private drawPlatform(x: number, y: number, width: number): void {
@@ -351,24 +370,6 @@ export class TitleScene extends Phaser.Scene {
     }
   }
 
-  private spawnWalkerOnPlatform(platform: PlatformDef, index: number): void {
-    const patrolPad = 18;
-    const left = platform.x + patrolPad;
-    const right = platform.x + platform.width - patrolPad;
-    const startX = Phaser.Math.Between(Math.floor(left), Math.floor(right));
-    const dir: 1 | -1 = index % 2 === 0 ? 1 : -1;
-    const speed = Phaser.Math.Between(28, 48);
-
-    const sprite = this.add.sprite(startX, platform.y +6, 'foe-bug', 0);
-    sprite.setOrigin(0.5, 1);
-    sprite.setScale(1.6);
-    sprite.setDepth(8);
-    sprite.play('foe-bug-walk');
-    sprite.setFlipX(dir > 0);
-
-    this.walkers.push({ sprite, left, right, speed, dir });
-  }
-
   private updateWalkers(dt: number): void {
     for (const w of this.walkers) {
       w.sprite.x += w.dir * w.speed * dt;
@@ -387,23 +388,23 @@ export class TitleScene extends Phaser.Scene {
   // Hero
   // ---------------------------------------------------------------------------
 
-  private createHero(w: number, h: number): void {
-    const groundY = h - 54;
-    this.heroMinX = 120;
-    this.heroMaxX = Math.max(240, w - 120);
-    this.heroSpeed = 180;
+  private createHero(decor: TitleDecorLayout): void {
+    const config = decor.hero;
+    this.heroMinX = config.minX;
+    this.heroMaxX = config.maxX;
+    this.heroSpeed = config.speed;
 
-    this.hero = this.add.sprite(Math.min(260, w * 0.25), groundY+8, PLAYER_SPEC.texture, 0);
-    this.hero.setOrigin(0.5, 1);
-    this.hero.setScale(2.2);
+    this.hero = this.add.sprite(config.x, config.y, 'hero-v2-hd', 0);
+    this.hero.setOrigin(0.5, HERO_FEET);
+    this.hero.setScale(config.scale);
     this.hero.setDepth(9);
-    this.hero.play('player-run');
-    this.heroDir = 1;
-    this.hero.setFlipX(false);
+    this.hero.play('hero-v2-hd-run');
+    this.heroDir = config.dir;
+    this.hero.setFlipX(config.dir < 0);
 
     this.tweens.add({
       targets: this.hero,
-      scaleY: 2.24,
+      scaleY: config.scale * 1.021,
       duration: 220,
       yoyo: true,
       repeat: -1,
@@ -413,13 +414,15 @@ export class TitleScene extends Phaser.Scene {
 
   private updateHero(dt: number): void {
     if (!this.hero || !this.hero.active) return;
-    this.hero.x += this.heroDir * this.heroSpeed * dt;
-    if (this.hero.x >= this.heroMaxX) {
-      this.hero.x = this.heroMaxX;
-      this.heroDir = -1;
-    } else if (this.hero.x <= this.heroMinX) {
-      this.hero.x = this.heroMinX;
-      this.heroDir = 1;
+    if (this.heroSpeed > 0) {
+      this.hero.x += this.heroDir * this.heroSpeed * dt;
+      if (this.hero.x >= this.heroMaxX) {
+        this.hero.x = this.heroMaxX;
+        this.heroDir = -1;
+      } else if (this.hero.x <= this.heroMinX) {
+        this.hero.x = this.heroMinX;
+        this.heroDir = 1;
+      }
     }
     this.hero.setFlipX(this.heroDir < 0);
   }
@@ -439,12 +442,11 @@ export class TitleScene extends Phaser.Scene {
     ];
   }
 
-  private createMenu(w: number, h: number): void {
+  private createMenu(w: number, h: number): TitleMenuLayout {
     // Phones and short/narrow windows get the 2x3 grid; larger tablets keep
     // the Figma-style left column (buttons still get touch-sized).
     if (prefersMobileLayout(w, h) && (isCompactViewport(w, h) || w < 900)) {
-      this.createCompactMenu(w, h);
-      return;
+      return this.createCompactMenu(w, h);
     }
 
     // Keep the Figma-like left alignment but clamp so it stays on screen.
@@ -490,6 +492,12 @@ export class TitleScene extends Phaser.Scene {
     // Shrink the wordmark on narrow phones instead of letting it run off-screen.
     const titleRoom = w - 32;
     if (title.displayWidth > titleRoom) title.setScale(titleRoom / title.displayWidth);
+    const titleRect: Rect = {
+      x: title.x - title.displayWidth * title.originX,
+      y: title.y - title.displayHeight * title.originY,
+      width: title.displayWidth,
+      height: title.displayHeight,
+    };
 
     let y = topY + titleBlockH + 24 + btnH / 2;
 
@@ -500,7 +508,9 @@ export class TitleScene extends Phaser.Scene {
       buttons.length > 1 ? (maxBottom - btnH / 2 - y) / (buttons.length - 1) : gap;
     const useGap = Math.max(10, Math.min(gap, fitGap));
 
+    const buttonRects: Rect[] = [];
     buttons.forEach((b, index) => {
+      buttonRects.push({ x: startX - btnW / 2, y: y - btnH / 2, width: btnW, height: btnH });
       const btn = new MenuButton(this, startX, y, b.label, {
         width: btnW,
         height: btnH,
@@ -522,6 +532,7 @@ export class TitleScene extends Phaser.Scene {
       { key: 'UP / DOWN', text: 'Select' },
       { key: 'ENTER', text: 'Confirm' },
     ], u, { depth: 20, color: MENU.ink, background: true, maxWidth: w - 48 * u });
+    return { compact: false, title: titleRect, buttons: buttonRects };
   }
 
   /**
@@ -529,7 +540,7 @@ export class TitleScene extends Phaser.Scene {
    * buttons. This fits the whole menu above the ground strip on even a
    * 568x320 landscape phone without any buttons touching.
    */
-  private createCompactMenu(w: number, h: number): void {
+  private createCompactMenu(w: number, h: number): TitleMenuLayout {
     const buttons = this.menuEntries();
     this.menuColumns = 2;
 
@@ -564,16 +575,24 @@ export class TitleScene extends Phaser.Scene {
       .setShadow(0, 5, 'rgba(31,46,48,0.55)', 0);
     const titleRoom = w - 28;
     if (title.displayWidth > titleRoom) title.setScale(titleRoom / title.displayWidth);
+    const titleRect: Rect = {
+      x: title.x - title.displayWidth * title.originX,
+      y: title.y - title.displayHeight * title.originY,
+      width: title.displayWidth,
+      height: title.displayHeight,
+    };
 
     const gridLeft = w / 2 - gridW / 2;
     const gridTop = groupTop + titleH + titleGap;
     const fontSize = Math.max(11, Math.round(btnH * 0.27));
 
+    const buttonRects: Rect[] = [];
     buttons.forEach((b, index) => {
       const col = index % cols;
       const row = Math.floor(index / cols);
       const x = gridLeft + btnW / 2 + col * (btnW + gapX);
       const y = gridTop + btnH / 2 + row * (btnH + gapY);
+      buttonRects.push({ x: x - btnW / 2, y: y - btnH / 2, width: btnW, height: btnH });
       const btn = new MenuButton(this, x, y, b.label, {
         width: btnW,
         height: btnH,
@@ -603,6 +622,7 @@ export class TitleScene extends Phaser.Scene {
         { depth: 20, color: MENU.ink, background: true, maxWidth: w - 32 },
       );
     }
+    return { compact: true, title: titleRect, buttons: buttonRects };
   }
 
   private setMenuSelection(index: number): void {
@@ -653,6 +673,7 @@ export class TitleScene extends Phaser.Scene {
 
   private startNewGame(): void {
     if (!preparePlayPresentation()) return;
+    save.resetSeenScenes();
     const first = selectableLevels(1)[0];
     const levelId = first?.id ?? '1-1';
     gameState.startRun(levelId);

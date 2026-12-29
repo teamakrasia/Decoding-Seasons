@@ -80,6 +80,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return time < this.invulnUntil;
   }
 
+  /** Grant a brief grace window after a scripted transition. */
+  grantInvulnerability(ms: number): void {
+    this.invulnUntil = Math.max(this.invulnUntil, this.scene.time.now + Math.max(0, ms));
+  }
+
   override update(time: number, delta: number): void {
     if (this.dead) return;
 

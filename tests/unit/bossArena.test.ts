@@ -9,6 +9,7 @@ import {
   bossDropReachPx,
   bossPlatformPaths,
   findBossDropSpots,
+  findBossSafeSpot,
 } from '@/utils/bossArena';
 
 const TILE = GAME.TILE_SIZE;
@@ -149,6 +150,22 @@ describe('boss drop spots', () => {
         expect(inside, `spot ${spot.tileX},${spot.tileY} in moving path`).toBe(false);
       }
     }
+  });
+
+  it('picks a clear floor landing spot well away from the boss', () => {
+    const level = bossLevel();
+    const bossX = 34 * TILE + TILE / 2;
+    const spot = findBossSafeSpot(level, bossX);
+    expect(spot).not.toBeNull();
+    expect(spot!.floorY).toBe(15 * TILE);
+    expect(Math.abs(spot!.x - bossX)).toBeGreaterThanOrEqual(3 * TILE);
+
+    const tileX = Math.floor(spot!.x / TILE);
+    expect(kindAt(level, tileX, 15)).toBe('solid');
+    expect(kindAt(level, tileX, 14)).toBeNull();
+    expect(kindAt(level, tileX, 13)).toBeNull();
+    expect(kindAt(level, tileX - 1, 14)).toBeNull();
+    expect(kindAt(level, tileX + 1, 14)).toBeNull();
   });
 
   it('schedules seasonal drops early enough for the boss meters', () => {

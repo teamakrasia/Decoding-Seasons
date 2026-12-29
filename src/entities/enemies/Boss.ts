@@ -38,6 +38,7 @@ interface Support {
  * (GameScene listens to `hp` after the stomp and schedules the phase drops).
  */
 export class Boss extends Enemy {
+  override readonly crowds = false;
   declare body: Phaser.Physics.Arcade.Body;
 
   readonly maxHp: number = BOSS_TUNING.hp;
@@ -74,6 +75,20 @@ export class Boss extends Enemy {
   /** Restart the attack window, e.g. after a story scene paused the fight. */
   resetTimers(): void {
     this.timersStarted = false;
+  }
+
+  /** Freeze the boss in place for a scripted phase-transition cinematic. */
+  holdForCinematic(): void {
+    this.setVelocity(0, 0);
+    this.mode = 'attack';
+    this.timersStarted = false;
+    this.clipUntil = 0;
+  }
+
+  /** Play the final-phase rage loop while GameScene animates the transformation. */
+  playFinalPhaseTransform(): void {
+    this.holdForCinematic();
+    this.play('foe-boss-rage', true);
   }
 
   private clip(name: string, lockMs = 0): void {
