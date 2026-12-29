@@ -129,7 +129,7 @@ Every 25 coins grants one extra life outside hardcore.
 
 | Context | Keys | Action |
 | :--- | :--- | :--- |
-| Game | `A` / `D` or Left / Right | Move; touching a wall hugs it briefly. Hold jump + press away from the wall to wall jump to the other side |
+| Game | `A` / `D` or Left / Right | Move; touching a wall hugs it for 1s. Hold jump + press away from the wall to wall jump to the other side |
 | Game | `Space`, `Z`, or `K` | Jump; release early for a shorter jump. Tap jump on a wall, or hold jump and press away, to wall jump |
 | Game | `Shift` or `L` | Dash (one per airtime, short cooldown, brief i-frames) |
 | Game | `W`/`S` or Up/Down | Climb vines (hold up/down on a vine; up at the top hops off) |

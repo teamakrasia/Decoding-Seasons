@@ -38,8 +38,8 @@ export const TUNING = {
   /** Upward speed from a spring, px/s. */
   springVelocity: 1000,
 
-  /** How long the hero sticks to a wall before starting to slide, ms. */
-  wallHugMs: 320,
+  /** How long the hero sticks to a wall before letting go, ms. */
+  wallHugMs: 1000,
   /** Fastest slide down a wall, px/s. Kept slow so wall-to-wall swaps stay easy. */
   wallSlideSpeed: 65,
   /** How quickly sliding slows to wallSlideSpeed, px/s². */

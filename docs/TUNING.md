@@ -83,7 +83,7 @@ If a value feels good locally but wrong on a fresh load, it is still only in
 
 | Key                   | Default | What it does                                                        |
 | --------------------- | ------- | ------------------------------------------------------------------- |
-| `wallHugMs`           | 320     | How long the hero sticks to a wall before starting to slide, ms.     |
+| `wallHugMs`           | 1000    | How long the hero sticks to a wall before automatically letting go, ms. |
 | `wallSlideSpeed`      | 65      | Maximum downward speed while sliding down a wall, px/s.             |
 | `wallSlideAccel`      | 5200    | How quickly a wall hug/slide slows downward speed, px/s².           |
 | `wallJumpX`           | 330     | Horizontal push away from the wall on a wall jump, px/s.            |

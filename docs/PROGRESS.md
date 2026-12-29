@@ -13,7 +13,7 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 ## Log
 
 ### 2026-12-29 - Wall hug and hold-jump wall swap
-- **Changed**: Wall contact now auto-hugs (sticks briefly, 320 ms, and indefinitely while jump is held) before a slow slide; holding jump and pressing away from a hugged wall triggers a wall jump to the opposite side, making wall-to-wall climbs easy. Buffered-press wall jumps still work.
+- **Changed**: Wall contact now auto-hugs (sticks for 1s (1000 ms) then auto-releases; holding jump and pressing away from a hugged wall within that window triggers a wall jump to the opposite side for wall-to-wall climbs. Buffered-press wall jumps still work.
 - **Files**: `src/entities/Player.ts`, `src/entities/movement/moves.ts`, `src/entities/movement/Traversal.ts`, `src/config/physics.ts`, `tests/unit/moves.test.ts`, `README.md`, `docs/TUNING.md`, `docs/PROGRESS.md`. Verified: typecheck, 119 unit tests, advanced-movement-combat E2E 4/4.
 
 

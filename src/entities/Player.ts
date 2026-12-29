@@ -260,24 +260,24 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.wallHugSide = wall;
         this.wallHugStart = time;
       }
-      this.lastWall = wall;
-      this.wallCoyote = TUNING.wallJumpCoyoteMs;
-      // Hug: freeze on the wall briefly — and for as long as jump is held —
-      // then slide gently. Only falling speed is affected; upward momentum
-      // carries through.
-      const hugging = snap.jumpHeld || time - this.wallHugStart < TUNING.wallHugMs;
-      if (hugging) {
+      const hugExpired = time - this.wallHugStart >= TUNING.wallHugMs;
+      if (hugExpired) {
+        // Auto-release after the hug window so the player can't cling forever.
+        // Keep wallHugSide until actual contact is gone to prevent instant re-grab.
+        wall = 0;
+        this.wallCoyote = onGround ? 0 : Math.max(0, this.wallCoyote - delta);
+      } else {
+        this.lastWall = wall;
+        this.wallCoyote = TUNING.wallJumpCoyoteMs;
+        // Hug: freeze on the wall until the timer runs out.
         if (this.body.velocity.y > 0) {
-          this.body.setVelocityY(
-            Math.max(0, this.body.velocity.y - TUNING.wallSlideAccel * dt),
-          );
+          this.body.setVelocityY(Math.max(0, this.body.velocity.y - TUNING.wallSlideAccel * dt));
         }
-      } else if (this.body.velocity.y > TUNING.wallSlideSpeed) {
-        this.body.setVelocityY(Math.max(TUNING.wallSlideSpeed, this.body.velocity.y - TUNING.wallSlideAccel * dt));
+        this.fallSpeed = 0;
       }
-      this.fallSpeed = 0;
     } else {
-      this.wallHugSide = 0;
+      // Only clear the hug side once we've actually separated from that wall.
+      if (rawWall === 0 || rawWall !== this.wallHugSide) this.wallHugSide = 0;
       this.wallCoyote = onGround ? 0 : Math.max(0, this.wallCoyote - delta);
     }
 
