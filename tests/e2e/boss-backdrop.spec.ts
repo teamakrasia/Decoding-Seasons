@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const key = 'decoding-seasons.save.v1';
     if (localStorage.getItem(key)) return;
-    const seenScenes = ['boss-intro', 'boss-last-hp', 'definition', 'epilogue'];
+    const seenScenes = ['boss-intro', 'boss-last-hp', 'definition', 'epilogue', 'ending'];
     localStorage.setItem(key, JSON.stringify({ version: 1, unlocked: ['1-1'], best: {}, seenScenes }));
   });
 });

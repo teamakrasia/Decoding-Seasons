@@ -31,12 +31,24 @@ export const SPEAKERS = {
 } satisfies Record<string, Speaker>;
 
 export type SpeakerId = keyof typeof SPEAKERS;
-export type CutsceneEffect = 'shake' | 'flicker' | 'tear' | 'shadow' | 'vanish' | 'crack' | 'fall';
+export type CutsceneEffect =
+  | 'shake'
+  | 'flicker'
+  | 'tear'
+  | 'shadow'
+  | 'vanish'
+  | 'crack'
+  | 'fall'
+  | 'seasons'
+  | 'party'
+  | 'the-end';
 
 /** A spoken line, or (with no `say`) a wordless moment that plays effects. */
 export interface Beat {
   say?: [SpeakerId, string];
   effects?: CutsceneEffect[];
+  /** A wordless beat that waits for a key or tap instead of moving on. */
+  hold?: boolean;
 }
 
 const say = (speaker: SpeakerId, line: string): Beat => ({ say: [speaker, line] });
@@ -130,6 +142,17 @@ export const CUTSCENES = {
     say('patch', 'Is it?'),
     say('collector', 'Nobody can overwrite it.'),
   ],
+  ending: [
+    fx('seasons'),
+    say('system', 'Redeploying v2.0… Wednesday, 9:00 AM.'),
+    say('system', '5 seasons OK. 0 errors.'),
+    fx('party'),
+    say('compiler', 'It all compiles. Every season.'),
+    say('daemon', 'No loops, no leaks. I might even nap.'),
+    say('thread', 'Nobody is waiting on anybody. Come join us.'),
+    say('patch', 'Ship it. Not on a Friday.'),
+    { effects: ['the-end'], hold: true },
+  ],
 } satisfies Record<string, Beat[]>;
 
 export type CutsceneId = keyof typeof CUTSCENES;
@@ -141,16 +164,17 @@ export function chatFor(levelId: string): CutsceneId | undefined {
 }
 
 /** Story beats that follow a level's chat. */
-const STORY_AFTER: Partial<Record<string, CutsceneId>> = {
-  '1-2': 'first-contact',
-  '1-4': 'echo',
-  '1-5': 'drop',
-  '2-1': 'epilogue',
+const STORY_AFTER: Partial<Record<string, CutsceneId[]>> = {
+  '1-2': ['first-contact'],
+  '1-4': ['echo'],
+  '1-5': ['drop'],
+  '2-1': ['epilogue', 'ending'],
 };
 
 /** Everything that plays over the results screen after a level, in order. */
 export function scenesAfter(levelId: string): CutsceneId[] {
-  return [chatFor(levelId), STORY_AFTER[levelId]].filter((id): id is CutsceneId => Boolean(id));
+  const chat = chatFor(levelId);
+  return [...(chat ? [chat] : []), ...(STORY_AFTER[levelId] ?? [])];
 }
 
 /** Boss taunts are toasts during the fight, not scenes. */

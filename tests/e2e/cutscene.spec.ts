@@ -294,3 +294,34 @@ test('2-1 final phase hops Patch clear, transforms, then plays the last-hp chat'
   expect(resumed.inputEnabled).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('2-1 ends with the epilogue, then the ending, which holds on THE END', async ({ page }) => {
+  await openTitle(page);
+  await page.evaluate(() => {
+    const scenes = (window as any).__DECODING_SEASONS__.scene;
+    scenes.stop('Title');
+    scenes.start('Game', { levelId: '2-1', skipHint: true });
+  });
+  await expect.poll(() => isActive(page, 'Game')).toBe(true);
+  await page.waitForTimeout(400);
+  await page.keyboard.press('F9');
+  await expect.poll(() => isActive(page, 'Cutscene'), { timeout: 8000 }).toBe(true);
+  await page.keyboard.press('Escape'); // skip epilogue only
+  await page.waitForTimeout(300);
+  expect(await isActive(page, 'Cutscene')).toBe(true);
+  const onEnd = () =>
+    page.evaluate(() => {
+      const s = (window as any).__DECODING_SEASONS__.scene.getScene('Cutscene');
+      return s.children.list.some((o: any) => o.text === 'THE END');
+    });
+  for (let i = 0; i < 30 && !(await onEnd()); i++) {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(100);
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(3000);
+  expect(await onEnd()).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => isActive(page, 'Cutscene')).toBe(false);
+  expect(await isActive(page, 'Result')).toBe(true);
+});

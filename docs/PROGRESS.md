@@ -5,12 +5,17 @@ Living record of significant changes to Decoding Seasons. Add new entries at the
 ## Current state
 
 - Playable end to end: five seasonal levels (`1-1`–`1-5`) in World 1 (`Meadow.exe`) and the boss arena (`2-1`) in World 2 (`Core.dll`).
-- Story: intro cutscene on New Game plus seasonal post-level chats (`src/content/cutscenes.ts`). New Game clears seen cutscenes and replays the intro, so story cutscenes can be seen again on a fresh run; during normal play, cutscenes still mark as seen once watched/skipped.
+- Story: intro cutscene on New Game, seasonal post-level chats, boss/epilogue scenes, and the celebratory `ending` cutscene after `2-1` (`src/content/cutscenes.ts`). New Game clears seen cutscenes and replays the intro, so story cutscenes can be seen again on a fresh run; during normal play, cutscenes still mark as seen once watched/skipped.
 - Persistence: `localStorage` keys `decoding-seasons.save.v1` (progress, bests, settings, seen cutscenes), `decoding-seasons.tuning.v1` (live tuning overrides), plus hardcore state (`src/systems/Hardcore.ts`).
 - Tests: Vitest unit suite (`npm test`) and Playwright E2E suite (`npm run test:e2e`).
 - Docs: `README.md`, `docs/*`, `AGENTS.md`, and this log.
 
 ## Log
+
+### 2026-12-30 - Happy ending cutscene after 2-1
+- **Changed**: Added the `ending` cutscene queued after `epilogue` over the `2-1` results screen (even if `epilogue` is skipped). Shows the five World 1 skies passing (Spring → Summer → Rainy → Autumn → Winter), system redeploy lines, a celebratory meadow party with Patch and the five season guides (waving/hopping with confetti, respecting reduced motion), closing dialogue, and a held `THE END` card with a continue prompt until Enter/tap. Reuses existing HD code-drawn sprites with corrected `192 px` frame scaling (`ART_WIDTH = 192`) in `src/ui/endingLayout.ts`.
+- **Files**: `src/content/cutscenes.ts`, `src/ui/endingLayout.ts`, `src/scenes/CutsceneScene.ts`, `tests/unit/cutscenes.test.ts`, `tests/unit/endingLayout.test.ts`, `tests/e2e/cutscene.spec.ts`, `tests/e2e/all-levels.spec.ts`, `tests/e2e/boss-arena.spec.ts`, `tests/e2e/boss-backdrop.spec.ts`, `tests/e2e/regressions.spec.ts`, `README.md`, `docs/PROGRESS.md`, `docs/superpowers/plans/2026-12-30-game-ending.md`
+- **Verified**: Visual scaling corrected from `ART_WIDTH = 80` to `ART_WIDTH = 192` to match `hdSheets` (`64 * HD = 192 px`). Run `npm run typecheck && npm test && npm run test:e2e -- --workers=1` locally after applying (sandbox has no `node_modules` / internet).
 
 ### 2026-12-29 - Mobile jump reliability and boss-win result backdrop
 - **Changed**: Fixed intermittent mobile jump failure by configuring Phaser for multitouch (`input.activePointers: 4`) and hardening on-screen controls: jump/arrow hit areas now cover the full button corners, left/right slide detection uses the same hit geometry, and touch controls get a small bottom safety lift when safe-area inset is 0. Boss-win result screen (`2-1`) now uses the spring backdrop instead of the corrupted boss backdrop.

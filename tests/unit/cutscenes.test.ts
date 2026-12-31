@@ -59,7 +59,7 @@ describe('story after a level', () => {
     expect(scenesAfter('1-4')).toEqual(['chat-1-4', 'echo']);
     expect(scenesAfter('1-5')).toEqual(['chat-1-5', 'drop']);
     expect(scenesAfter('1-1')).toEqual(['chat-1-1']);
-    expect(scenesAfter('2-1')).toEqual(['epilogue']);
+    expect(scenesAfter('2-1')).toEqual(['epilogue', 'ending']);
   });
 });
 
@@ -69,5 +69,11 @@ describe('post-level chats', () => {
       expect(chatFor(level)).toBe(`chat-${level}`);
     }
     expect(chatFor('2-1')).toBeUndefined();
+  });
+});
+
+describe('the ending', () => {
+  it('ends on a held THE END card', () => {
+    expect(CUTSCENES.ending.at(-1)).toEqual({ effects: ['the-end'], hold: true });
   });
 });
