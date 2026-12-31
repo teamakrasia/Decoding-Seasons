@@ -117,13 +117,31 @@ const exception = enemy('exception', 0.35, { idle: [6, 8, -1], warn: [4, 14, 0],
 });
 const logger = enemy('logger', 0.35, { idle: [6, 8, -1], walk: [8, 10, -1], warn: [6, 15, 0], shoot: [5, 16, 0], death: [6, 18, 0] }, (c, a, t) => {
   const charge = a === 'warn' ? t : 0, kick = a === 'shoot' ? 1 - t : 0, step = a === 'walk' ? wave(t) : 0;
-  path(c, `M0 0Q-20 -20 0 -40`, undefined, '#135f4a', 10);
-  path(c, `M-6 -8q-32 ${-20 + 10 * step} -38 2q20 12 38 -2M-4 -14q30 ${-20 - 10 * step} 40 0q-20 12 -40 0`, '#2fae6a');
-  pose(c, 1 - 0.1 * kick, 1 + 0.08 * kick, -0.14 * charge + 0.24 * kick + 0.05 * wave(t), 0, () => {
-    oval(c, 0, -54, 28, 28, '#12a3a0'); path(c, 'M-12 -78q18 -6 32 12', undefined, '#5fe0d8', 4); path(c, 'M-8 -80q4 -22 22 -20q-4 18 -22 20Z', '#2fae6a');
-    oval(c, -24, -50, 13 + 4 * charge, 13 + 4 * charge, '#0b4f57'); oval(c, -24, -50, 4 + 9 * charge, 4 + 9 * charge, '#ff2e88');
-    eyes(c, 6, -62, charge > 0.5 ? '#ff2e88' : '#fff3b0');
-    if (kick > 0.4) path(c, 'M-40 -50l-18 0M-38 -62l-13 -9M-38 -38l-13 9', undefined, '#fff', 3);
+  // Mechanical tripod/walker legs (stationary braced base vs stepping bot feet).
+  const liftL = a === 'walk' ? Math.max(0, 7 * step) : 0;
+  const liftR = a === 'walk' ? Math.max(0, -7 * step) : 0;
+  path(c, `M-14 -24L${-28 + 8 * step} ${-2 - liftL}M14 -24L${28 - 8 * step} ${-2 - liftR}M0 -22L0 -6`, undefined, '#1b2038', 7);
+  path(c, `M-36 ${-2 - liftL}h16M20 ${-2 - liftR}h16`, undefined, '#3e4a72', 6);
+  oval(c, -28 + 8 * step, -4 - liftL, 4, 4, '#56d8f2');
+  oval(c, 28 - 8 * step, -4 - liftR, 4, 4, '#56d8f2');
+  pose(c, 1 - 0.08 * kick, 1 + 0.07 * kick, -0.06 * charge + 0.14 * kick, a === 'walk' ? 2 * Math.abs(step) : 0, () => {
+    // Antenna beacon on top.
+    path(c, 'M4 -74L4 -92', undefined, '#3e4a72', 4);
+    oval(c, 4, -95, 5 + 2 * charge, 5 + 2 * charge, charge > 0.25 ? '#ff2e88' : '#ffd166');
+    // Armored console chassis (dark indigo box with top bevel).
+    path(c, 'M-24 -74h52l6 8v38l-6 8h-52l-6 -8v-38Z', '#272c4d');
+    path(c, 'M-22 -74h48l4 6h-56Z', '#525e94');
+    path(c, 'M-24 -74h52l6 8v38l-6 8h-52l-6 -8v-38Z', undefined, '#14172b', 3);
+    // Dark CRT visor screen + glowing eyes + scanline.
+    path(c, 'M-14 -62h36v26h-36Z', '#0c1322');
+    c.fillStyle = charge > 0.4 ? '#ff2e88' : '#25d6f2';
+    c.globalAlpha = 0.22 + 0.2 * Math.abs(wave(t * 2));
+    c.fillRect(-13, -60 + 20 * (t % 1), 34, 3);
+    c.globalAlpha = 1;
+    eyes(c, 4, -49, charge > 0.4 ? '#ff2e88' : '#ffd34d', 8, a === 'shoot' ? 0.55 : blink(t));
+    // Turret socket mount where Shooter.ts attaches its rotating aimed barrel.
+    oval(c, 0, -30, 9, 9, '#14172b');
+    oval(c, 0, -30, 5 + 2.5 * charge, 5 + 2.5 * charge, charge > 0.25 ? '#ff2e88' : '#3e4a72');
   });
 });
 const leak = enemy('leak', 0.37, { idle: [8, 8, -1], walk: [8, 10, -1], warn: [6, 20, 0], death: [6, 18, 0] }, (c, a, t) => {

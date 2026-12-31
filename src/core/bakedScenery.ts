@@ -122,13 +122,13 @@ function maxTextureWidth(scene: Phaser.Scene): number {
 }
 
 /** Texture key prefix for baked scenery layers. */
-const LAYER_KEY = (scene: Phaser.Scene, i: number) => `baked-scenery-${(scene.sys.settings as any).key}-${i}`;
+const LAYER_KEY = (scene: Phaser.Scene, i: number, salt = '') => `baked-scenery-${(scene.sys.settings as any).key}${salt ? `-${salt}` : ''}-${i}`;
 
 /** Texture key prefix for baked spring sky layers. */
-const SKY_KEY = (scene: Phaser.Scene, i: number) => `baked-spring-sky-${(scene.sys.settings as any).key}-${i}`;
+const SKY_KEY = (scene: Phaser.Scene, i: number, salt = '') => `baked-spring-sky-${(scene.sys.settings as any).key}${salt ? `-${salt}` : ''}-${i}`;
 
 /** Texture key prefix for baked non-spring background layers. */
-const BG_KEY = (scene: Phaser.Scene, i: number) => `baked-bg-${(scene.sys.settings as any).key}-${i}`;
+const BG_KEY = (scene: Phaser.Scene, i: number, salt = '') => `baked-bg-${(scene.sys.settings as any).key}${salt ? `-${salt}` : ''}-${i}`;
 
 /**
  * Bakes one parallax layer into a canvas texture and returns an Image with
@@ -152,12 +152,14 @@ function bakeSceneryLayer(
   trees: number,
   view: ScreenView,
   scroll: number,
-): { images: Phaser.GameObjects.Image[]; keys: string[] } {
+  skipStaticBlades = false,
+  keySalt = '',
+): { images: Phaser.GameObjects.Image[]; keys: string[]; windmillHubs: Array<{ x: number; y: number }> } {
   const depth = -49 + index * 2;
   const color = mix(theme.sky, mix(theme.hillNear, 0x14102a, index * 0.1), 0.35 + index * 0.16);
   const bottom = view.y + view.height;
-  const start = view.x - 60;
-  const end = view.x + view.width + scroll * factor + 60;
+  const start = Math.min(view.x, view.x - view.x * factor) - 120;
+  const end = view.x + view.width + scroll * factor + Math.abs(view.x) + 120;
   const texH = Math.ceil(view.height);
   const season = theme.drawn ?? theme.backdrop?.texture.split('-').pop() ?? '';
   const { hash, noise } = sceneNoise(scene);
@@ -165,10 +167,11 @@ function bakeSceneryLayer(
   const maxW = maxTextureWidth(scene);
   const images: Phaser.GameObjects.Image[] = [];
   const keys: string[] = [];
+  const windmillHubs: Array<{ x: number; y: number }> = [];
   for (let chunkStart = start; chunkStart < end; chunkStart += maxW) {
     const chunkEnd = Math.min(end, chunkStart + maxW);
     const texW = Math.ceil(chunkEnd - chunkStart);
-    const key = `${LAYER_KEY(scene, index)}-${Math.round(chunkStart)}`;
+    const key = `${LAYER_KEY(scene, index, keySalt)}-${Math.round(chunkStart)}`;
     keys.push(key);
 
     bakeTexture(scene, key, texW, texH, (ctx) => {
@@ -209,7 +212,7 @@ function bakeSceneryLayer(
       }
 
       if (trees > 0) {
-        for (let x = view.x - 40; x < end; x += trees) {
+        for (let x = start - 40; x < end; x += trees) {
           const r = hash(x, index);
           if (noise(x / 130, index + 3) < 0.35) continue;
           const px = x + r * trees;
@@ -243,7 +246,7 @@ function bakeSceneryLayer(
 
       if (index === 2 || index === 3) {
         ctx.fillStyle = colorToCSS(color);
-        for (let x = view.x + 200; x < end; x += 520) {
+        for (let x = start + 260; x < end; x += 520) {
           if (x < chunkStart - 80 || x > chunkEnd + 80) continue;
           const y = ridge(x) + 8;
           const s = 12 + index * 4;
@@ -407,14 +410,21 @@ function bakeSceneryLayer(
               ctx.lineTo(x + 16 - chunkStart, y - view.y);
               ctx.closePath();
               ctx.fill();
-              ctx.strokeStyle = colorToCSS(0xf4ecd8);
-              ctx.lineWidth = 5;
-              ctx.beginPath();
-              for (let k = 0; k < 4; k++) {
-                ctx.moveTo(x - chunkStart, y - 76 - view.y);
-                ctx.lineTo(x + Math.cos(k * 1.57) * 38 - chunkStart, y - 76 + Math.sin(k * 1.57) * 38 - view.y);
+              if (skipStaticBlades) {
+                // Only record once per tower (the chunk that owns its center X).
+                if (x >= chunkStart && x < chunkEnd) {
+                  windmillHubs.push({ x, y: y - 76 });
+                }
+              } else {
+                ctx.strokeStyle = colorToCSS(0xf4ecd8);
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                for (let k = 0; k < 4; k++) {
+                  ctx.moveTo(x - chunkStart, y - 76 - view.y);
+                  ctx.lineTo(x + Math.cos(k * 1.57) * 38 - chunkStart, y - 76 + Math.sin(k * 1.57) * 38 - view.y);
+                }
+                ctx.stroke();
               }
-              ctx.stroke();
             }
             if (season === 'rainy' || season === 'winter') {
               const foot = surface(x + 92) + 10;
@@ -457,7 +467,7 @@ function bakeSceneryLayer(
     images.push(img);
   }
 
-  return { images, keys };
+  return { images, keys, windmillHubs };
 }
 
 /**
@@ -489,6 +499,9 @@ export function createBakedScenery(
   theme: Theme,
   widthPx: number,
   view: ScreenView = screenView(scene),
+  skipStaticBlades = false,
+  windmillHubs?: Array<{ x: number; y: number }>,
+  keySalt = '',
 ): Phaser.GameObjects.Image[] {
   const scroll = Math.max(0, widthPx - view.width);
   const out: Phaser.GameObjects.Image[] = [];
@@ -502,9 +515,10 @@ export function createBakedScenery(
 
   const keys: string[] = [];
   for (const [i, factor, base, amp, wave, trees] of layers) {
-    const baked = bakeSceneryLayer(scene, theme, i, factor, base, amp, wave, trees, view, scroll);
+    const baked = bakeSceneryLayer(scene, theme, i, factor, base, amp, wave, trees, view, scroll, skipStaticBlades, keySalt);
     keys.push(...baked.keys);
     out.push(...baked.images);
+    if (windmillHubs) windmillHubs.push(...baked.windmillHubs);
   }
 
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -524,6 +538,7 @@ export function createBakedSpringSky(
   theme: Theme,
   widthPx: number,
   view: ScreenView = screenView(scene),
+  keySalt = '',
 ): Phaser.GameObjects.Image[] {
   const { hash, noise } = sceneNoise(scene);
   const out: Phaser.GameObjects.Image[] = [];
@@ -535,7 +550,7 @@ export function createBakedSpringSky(
   const keys: string[] = [];
 
   // Sky bands.
-  const skyKey = SKY_KEY(scene, 0);
+  const skyKey = SKY_KEY(scene, 0, keySalt);
   keys.push(skyKey);
   bakeTexture(scene, skyKey, width, height, (ctx) => {
     const band = height / (SKY.length - 1);
@@ -547,7 +562,7 @@ export function createBakedSpringSky(
   out.push(skyImg);
 
   // Sun.
-  const sunKey = SKY_KEY(scene, 1);
+  const sunKey = SKY_KEY(scene, 1, keySalt);
   keys.push(sunKey);
   const sunRadius = 110;
   bakeTexture(scene, sunKey, sunRadius * 2, sunRadius * 2, (ctx) => {
@@ -577,7 +592,7 @@ export function createBakedSpringSky(
 
   // Clouds: soft puffs with cheap drift so Low isn't frozen.
   for (let n = 0; n < 2; n++) {
-    const cloudKey = SKY_KEY(scene, 2 + n);
+    const cloudKey = SKY_KEY(scene, 2 + n, keySalt);
     keys.push(cloudKey);
     const s = 0.6 + noise(n * 3.7, 1) * 0.8;
     const cloudW = Math.ceil(160 * s);
@@ -640,7 +655,7 @@ export function createBakedSpringSky(
     { depth: -51, factor: 0.055, base: 0.42, amp: 0.24, wave: 150, color: mix(theme.hillNear, HAZE, 0.5) },
   ];
   for (const [rangeIndex, r] of ranges.entries()) {
-    const rangeKey = SKY_KEY(scene, 4 + rangeIndex);
+    const rangeKey = SKY_KEY(scene, 4 + rangeIndex, keySalt);
     keys.push(rangeKey);
     const end = left + width + scroll * r.factor + 40;
     const texW = Math.ceil(end - (left - 40));
@@ -716,6 +731,7 @@ export function createBakedProceduralBackground(
   theme: Theme,
   widthPx: number,
   view: ScreenView,
+  keySalt = '',
 ): Phaser.GameObjects.Image[] {
   const out: Phaser.GameObjects.Image[] = [];
   const keys: string[] = [];
@@ -725,7 +741,7 @@ export function createBakedProceduralBackground(
 
   // Sun / moon.
   if (theme.sun.visible) {
-    const sunKey = BG_KEY(scene, 0);
+    const sunKey = BG_KEY(scene, 0, keySalt);
     keys.push(sunKey);
     const radius = theme.sun.radius;
     const sunTexW = Math.ceil(radius * 2.8);
@@ -759,7 +775,7 @@ export function createBakedProceduralBackground(
   const maxW = maxTextureWidth(scene);
 
   // Far hills (scroll factor 0.25).
-  const farBase = BG_KEY(scene, 1);
+  const farBase = BG_KEY(scene, 1, keySalt);
   const farLead = maxScroll * 0.25;
   const farTotalW = Math.ceil(width + farLead * 2 + 680);
   const farTexH = Math.ceil(height);
@@ -782,7 +798,7 @@ export function createBakedProceduralBackground(
   }
 
   // Near hills (scroll factor 0.45).
-  const nearBase = BG_KEY(scene, 2);
+  const nearBase = BG_KEY(scene, 2, keySalt);
   const nearLead = maxScroll * 0.45;
   const nearTotalW = Math.ceil(width + nearLead * 2 + 440);
   const nearTexH = Math.ceil(height);
@@ -805,7 +821,7 @@ export function createBakedProceduralBackground(
   }
 
   // Clouds (scroll factor 0.1).
-  const cloudBase = BG_KEY(scene, 3);
+  const cloudBase = BG_KEY(scene, 3, keySalt);
   const cloudLead = maxScroll * 0.1;
   const cloudTotalW = Math.ceil(width + cloudLead * 2 + 460);
   const cloudTexH = Math.ceil(height);

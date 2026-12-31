@@ -203,64 +203,100 @@ export class HudScene extends Phaser.Scene {
 
     const top = px(insets.top);
     const left = px(insets.left + 12);
-    const barH = px(46);
+    const barH = px(48);
     const barMid = top + barH / 2;
     const rightContent = w - px(insets.right + fullscreenReservedWidth() + 6);
     const pauseX = rightContent - px(22);
 
+    // High-DPI text resolution counters camera zoom & global pixelArt:true so
+    // HUD typography stays razor-sharp on desktop monitors and Retina phones.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const textRes = Math.min(4, Math.max(dpr, zoom) * 1.5);
+    const crisp = (t: Phaser.GameObjects.Text): Phaser.GameObjects.Text => {
+      t.setResolution(textRes);
+      t.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      return t;
+    };
+
     this.add
-      .rectangle(0, 0, w, top + barH, 0x0b1220, 0.5)
+      .rectangle(0, 0, w, top + barH, 0x0b1220, 0.56)
+      .setOrigin(0)
+      .setDepth(DEPTH.hud - 1);
+    this.add
+      .rectangle(0, top + barH - px(1), w, px(1), 0xffffff, 0.16)
       .setOrigin(0)
       .setDepth(DEPTH.hud - 1);
 
+    // Subtle rounded pill behind coin + score stats.
+    const statsPill = this.add.graphics().setDepth(DEPTH.hud - 0.5);
+    statsPill.fillStyle(0x0b1220, 0.42);
+    statsPill.lineStyle(Math.max(1, px(1)), 0xffffff, 0.18);
+    statsPill.fillRoundedRect(left - px(4), barMid - px(15), px(152), px(30), px(15));
+    statsPill.strokeRoundedRect(left - px(4), barMid - px(15), px(152), px(30), px(15));
+
     // ---------------------------------------------------------------- stats
-    this.add
+    const coinIcon = this.add
       .image(left + px(11), barMid, TEX.coin)
-      .setDisplaySize(px(22), px(22))
+      .setDisplaySize(px(21), px(21))
       .setDepth(DEPTH.hud);
+    coinIcon.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
 
-    this.coinsText = this.add
-      .text(left + px(28), barMid, '', {
-        fontFamily: GAME.FONT,
-        fontSize: `${px(16)}px`,
-        color: '#ffe9a8',
-      })
-      .setOrigin(0, 0.5)
-      .setDepth(DEPTH.hud);
+    this.coinsText = crisp(
+      this.add
+        .text(left + px(27), barMid, '', {
+          fontFamily: GAME.FONT,
+          fontSize: `${px(15)}px`,
+          fontStyle: 'bold',
+          color: '#ffe9a8',
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(DEPTH.hud)
+        .setShadow(0, px(1), '#00000099', 2),
+    );
 
-    this.scoreText = this.add
-      .text(left + px(78), barMid + px(1), '', {
-        fontFamily: GAME.MONO,
-        fontSize: `${px(11)}px`,
-        color: '#dbe7ff',
-      })
-      .setOrigin(0, 0.5)
-      .setDepth(DEPTH.hud);
+    this.scoreText = crisp(
+      this.add
+        .text(left + px(68), barMid, '', {
+          fontFamily: GAME.MONO,
+          fontSize: `${px(11)}px`,
+          fontStyle: 'bold',
+          color: '#e6eeff',
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(DEPTH.hud)
+        .setShadow(0, px(1), '#00000088', 2),
+    );
 
     // Level name sits between the stats and hearts and shrinks to fit rather
     // than colliding with either cluster on a narrow phone.
-    const titleRoom = Math.max(px(64), pauseX - px(30) - (left + px(144)) - px(8));
-    const title = this.add
-      .text(w / 2, barMid, this.level?.name ?? '', {
-        fontFamily: GAME.FONT,
-        fontSize: `${px(14)}px`,
-        color: '#ffffff',
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.hud)
-      .setShadow(0, Math.max(1, px(2)), '#00000088', 2);
+    const titleRoom = Math.max(px(64), pauseX - px(30) - (left + px(154)) - px(8));
+    const title = crisp(
+      this.add
+        .text(w / 2, barMid, this.level?.name ?? '', {
+          fontFamily: GAME.FONT,
+          fontSize: `${px(15)}px`,
+          fontStyle: 'bold',
+          color: '#ffffff',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.hud)
+        .setShadow(0, Math.max(1, px(2)), '#000000aa', 3),
+    );
     if (title.displayWidth > titleRoom && title.displayWidth > 0) {
       title.setScale(titleRoom / title.displayWidth);
     }
 
-    this.livesText = this.add
-      .text(pauseX - px(30), barMid, '', {
-        fontFamily: GAME.FONT,
-        fontSize: `${px(16)}px`,
-        color: '#ff8ba5',
-      })
-      .setOrigin(1, 0.5)
-      .setDepth(DEPTH.hud);
+    this.livesText = crisp(
+      this.add
+        .text(pauseX - px(30), barMid, '', {
+          fontFamily: GAME.FONT,
+          fontSize: `${px(17)}px`,
+          color: '#ff8ba5',
+        })
+        .setOrigin(1, 0.5)
+        .setDepth(DEPTH.hud)
+        .setShadow(0, px(1), '#00000099', 2),
+    );
 
     // -------------------------------------------------------- pause button
     // Same cream/gold language as the floating fullscreen button, with a 46 CSS px
@@ -290,25 +326,34 @@ export class HudScene extends Phaser.Scene {
     // --------------------------------------------- season / meter / status
     const belowBar = top + barH;
 
-    this.seasonText = this.add
-      .text(w / 2, belowBar + px(4), '', {
-        fontFamily: GAME.MONO,
-        fontSize: `${px(10)}px`,
-        color: '#ffe9a8',
-      })
-      .setOrigin(0.5, 0)
-      .setDepth(DEPTH.hud)
-      .setShadow(0, Math.max(1, px(2)), '#00000088', 2);
+    this.seasonText = crisp(
+      this.add
+        .text(w / 2, belowBar + px(6), '', {
+          fontFamily: GAME.MONO,
+          fontSize: `${px(11)}px`,
+          fontStyle: 'bold',
+          color: '#ffe9a8',
+          backgroundColor: '#0b1220aa',
+          padding: { left: px(8), right: px(8), top: px(3), bottom: px(3) },
+        })
+        .setOrigin(0.5, 0)
+        .setDepth(DEPTH.hud)
+        .setShadow(0, px(1), '#000000aa', 2),
+    );
 
-    const meterY = belowBar + px(27);
-    this.meterLabel = this.add
-      .text(w / 2 - px(91), meterY, '', {
-        fontFamily: GAME.MONO,
-        fontSize: `${px(10)}px`,
-        color: '#dbe7ff',
-      })
-      .setOrigin(1, 0.5)
-      .setDepth(DEPTH.hud);
+    const meterY = belowBar + px(31);
+    this.meterLabel = crisp(
+      this.add
+        .text(w / 2 - px(91), meterY, '', {
+          fontFamily: GAME.MONO,
+          fontSize: `${px(10)}px`,
+          fontStyle: 'bold',
+          color: '#eef3ff',
+        })
+        .setOrigin(1, 0.5)
+        .setDepth(DEPTH.hud)
+        .setShadow(0, px(1), '#000000aa', 2),
+    );
 
     this.meterBar = this.add
       .rectangle(w / 2 - px(85), meterY, 170, px(10), 0x0b1220, 0.65)
@@ -321,24 +366,32 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
-    this.powerupText = this.add
-      .text(rightContent, belowBar + px(18), '', {
-        fontFamily: GAME.MONO,
-        fontSize: `${px(10)}px`,
-        color: '#7ef2d0',
-        align: 'right',
-      })
-      .setOrigin(1, 0)
-      .setDepth(DEPTH.hud);
+    this.powerupText = crisp(
+      this.add
+        .text(rightContent, belowBar + px(18), '', {
+          fontFamily: GAME.MONO,
+          fontSize: `${px(10)}px`,
+          fontStyle: 'bold',
+          color: '#7ef2d0',
+          align: 'right',
+        })
+        .setOrigin(1, 0)
+        .setDepth(DEPTH.hud)
+        .setShadow(0, px(1), '#000000aa', 2),
+    );
 
-    this.hardcoreText = this.add
-      .text(rightContent, belowBar + px(4), '', {
-        fontFamily: GAME.MONO,
-        fontSize: `${px(9)}px`,
-        color: '#ff8ba5',
-      })
-      .setOrigin(1, 0)
-      .setDepth(DEPTH.hud);
+    this.hardcoreText = crisp(
+      this.add
+        .text(rightContent, belowBar + px(4), '', {
+          fontFamily: GAME.MONO,
+          fontSize: `${px(9)}px`,
+          fontStyle: 'bold',
+          color: '#ff8ba5',
+        })
+        .setOrigin(1, 0)
+        .setDepth(DEPTH.hud)
+        .setShadow(0, px(1), '#000000aa', 2),
+    );
 
     // Boss HP bar (hidden until a boss emits its first HP event).
     const bossTextY = belowBar + px(44);
@@ -427,7 +480,13 @@ export class HudScene extends Phaser.Scene {
 
   private setSeasonLabel(season: WeatherState): void {
     if (!this.seasonText) return;
-    this.seasonText.setText(`${SEASON_ICON[season]} ${SEASON_LABEL[season]}`);
+    // Skip duplicate badge on World 1 levels where the top bar already shows the season name.
+    const sameAsTitle =
+      !this.isBoss && this.level?.name?.trim().toLowerCase() === season.toLowerCase();
+    this.seasonText.setVisible(!sameAsTitle);
+    if (!sameAsTitle) {
+      this.seasonText.setText(`${SEASON_ICON[season]} ${SEASON_LABEL[season]}`);
+    }
   }
 
   private setMeter(

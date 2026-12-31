@@ -81,12 +81,12 @@ export class MovingPlatform extends Phaser.Physics.Arcade.Image {
 
     if (this.forward && t >= 1) {
       this.setPosition(this.endX, this.endY);
-      this.body.updateFromGameObject();
+      this.body.position.set(this.endX - this.body.offset.x, this.endY - this.body.offset.y);
       this.forward = false;
       this.applyVelocity();
     } else if (!this.forward && t <= 0) {
       this.setPosition(this.startX, this.startY);
-      this.body.updateFromGameObject();
+      this.body.position.set(this.startX - this.body.offset.x, this.startY - this.body.offset.y);
       this.forward = true;
       this.applyVelocity();
     }

@@ -81,26 +81,23 @@ export function createSpringSky(
   ];
   for (const [i, r] of ranges.entries()) {
     const g = layer(r.depth, r.factor);
-    const end = left + width + scroll * r.factor + 40;
+    const start = Math.min(left, left - left * r.factor) - 120;
+    const end = left + width + scroll * r.factor + Math.abs(left) + 120;
     const ridge = (x: number) => {
       const peak = 1 - Math.abs(noise(x / r.wave, 20 + i) * 2 - 1);
       return top + height * (1 - r.base - r.amp * (peak * 0.8 + noise(x / 37, 30 + i) * 0.2));
     };
-    g.fillStyle(r.color);
-    const step = high ? 8 : 24;
-    for (let x = left - 40; x < end; x += step) {
-      g.fillPoints(
-        [
-          new Phaser.Math.Vector2(x, ridge(x)),
-          new Phaser.Math.Vector2(x + step + 1, ridge(x + step)),
-          new Phaser.Math.Vector2(x + step + 1, top + height),
-          new Phaser.Math.Vector2(x, top + height),
-        ],
-        true,
-      );
+    const step = high ? 12 : 24;
+    const pts: Phaser.Math.Vector2[] = [new Phaser.Math.Vector2(start, top + height)];
+    for (let x = start; x <= end; x += step) {
+      pts.push(new Phaser.Math.Vector2(x, ridge(x)));
     }
+    pts.push(new Phaser.Math.Vector2(end, ridge(end)));
+    pts.push(new Phaser.Math.Vector2(end, top + height));
+    g.fillStyle(r.color);
+    g.fillPoints(pts, true);
     g.fillGradientStyle(HAZE, HAZE, HAZE, HAZE, 0, 0, 0.6, 0.6);
-    g.fillRect(left - 40, top + height * 0.4, end - left + 40, height * 0.3);
+    g.fillRect(start, top + height * 0.4, end - start, height * 0.3);
   }
   return out;
 }
@@ -116,9 +113,10 @@ export function createSpringForeground(
   const factor = 0.82;
   const out: Phaser.GameObjects.GameObject[] = [];
   const sway = createSway(scene, view);
-  const end = view.x + view.width + Math.max(0, widthPx - view.width) * factor + 40;
+  const start = Math.min(view.x, view.x - view.x * factor) - 120;
+  const end = view.x + view.width + Math.max(0, widthPx - view.width) * factor + Math.abs(view.x) + 120;
   const ground = view.y + view.height - 62;
-  for (let x = view.x - 20; x < end; x += 46) {
+  for (let x = start; x < end; x += 46) {
     const r = noise(x / 17, 41);
     if (noise(x / 210, 43) < 0.42) continue;
     const px = x + r * 30;

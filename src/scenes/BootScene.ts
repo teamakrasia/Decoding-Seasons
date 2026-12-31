@@ -70,6 +70,8 @@ export class PreloadScene extends Phaser.Scene {
     // Every track is preloaded once so scenes can cross-fade between them
     // without decoding mid-transition.
     for (const [key, path] of Object.entries(MUSIC_ASSETS)) {
+      // Optional new boss cutscene tracks — remove this skip once you add the MP3s to public/audio/.
+      if (key === 'music-boss-final-cutscene' || key === 'music-boss-defeat-cutscene') continue;
       this.load.audio(key, path);
     }
   }

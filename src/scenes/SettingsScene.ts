@@ -101,6 +101,20 @@ export class SettingsScene extends Phaser.Scene {
     });
     menu.setDepth(30);
 
+    const creditsBtn = new MenuButton(
+      this,
+      w - (titleBar.backX - titleBar.backW / 2) - titleBar.backW / 2,
+      titleBar.backY,
+      'Credits',
+      {
+        width: titleBar.backW,
+        height: titleBar.backH,
+        fontSize: Math.round(15 * u),
+        onClick: () => this.scene.start(SCENES.CREDITS, { returnTo: SCENES.SETTINGS }),
+      },
+    );
+    creditsBtn.setDepth(30);
+
     const panelTop = titleBar.panelTop;
     const panelBottom = groundY - 24 * u;
     const panelW = Math.min(724 * u, w - 70 * u);

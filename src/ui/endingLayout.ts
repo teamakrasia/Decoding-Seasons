@@ -1,5 +1,7 @@
 import { isCompactViewport } from '@/systems/device';
-import { uiScale } from '@/ui/menuTheme';
+
+/** Mirrors groundHeight() from menuTheme.ts without importing Phaser (keeps unit tests Node-safe). */
+const groundHeight = (h: number): number => Math.min(96, Math.max(44, h * 0.085));
 
 export interface Actor {
   texture: string;
@@ -25,11 +27,11 @@ const PARTY = [
   'keeper-winter-hd',
 ];
 
-/** The five guides and Patch in a row, above the dialogue box. */
+/** The five guides and Patch standing right on the Credits grass platform. */
 export function endingLineup(w: number, h: number): Actor[] {
-  const cell = Math.floor(Math.min(w / PARTY.length, 96));
+  const cell = Math.floor(Math.min(w / PARTY.length, isCompactViewport(w, h) ? 80 : 104));
   const left = (w - cell * PARTY.length) / 2;
-  const y = isCompactViewport(w, h) ? h - 184 : h - 240 * uiScale(w, h);
+  const y = h - groundHeight(h) + 2;
   return PARTY.map((texture, i) => ({
     texture,
     x: left + cell * (i + 0.5),
