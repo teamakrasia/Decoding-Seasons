@@ -121,6 +121,7 @@ Every 25 coins grants one extra life outside hardcore.
 - **Menu screens:** Tutorial shows the core controls. High Score lists the best coins and score for every seasonal level. Settings stores music and SFX toggles, resets scores, and deletes saved data.
 - **Result screen:** shows coins, score, lives, best score, and a post-level lore panel.
 - **Tuning:** press `` ` `` during play to edit physics values live; overrides persist under `decoding-seasons.tuning.v1`.
+- **Story & ending:** intro cutscene on New Game, seasonal post-level chats, boss dialogues, `epilogue`, and a happy `ending` cutscene after beating `2-1` (passing World 1 skies, Patch with the five season guides celebrating, and a held `THE END` card).
 - **Audio:** music tracks play per context (menu, season, boss, results, cutscenes). SFX — including the new Memory Leak drop, Race Condition whoosh, and Null Pointer dash cues — are synthesized in-browser and respect the SFX toggle.
 - **Seasonal obstacle skins:** spikes, one-way planks, and moving platforms use season-specific art for spring, summer, rainy, autumn, and winter; the boss arena keeps its dusk stone look. Collision is identical across skins.
 
