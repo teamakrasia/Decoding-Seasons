@@ -19,6 +19,8 @@ import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
 import {
+  MUSIC,
+  MUSIC_VOLUME,
   musicForLevel,
   musicVolumeForLevel,
   playMusic,
@@ -590,31 +592,23 @@ export class GameScene extends Phaser.Scene {
 
   private handleProjectile(projectile: Projectile | BossProjectile): void {
     if (!projectile.active) return;
+    const isBoss = projectile instanceof BossProjectile;
+    if (isBoss) projectile.poof();
+    else projectile.destroy();
 
-    if (projectile instanceof BossProjectile) {
-      projectile.poof();
-      if (this.shieldCharges > 0) {
-        this.consumeShield();
-        return;
-      }
-      // A thrown null is a normal hit: it costs one life, not the whole level.
-      this.damagePlayer(projectile.x, false);
-      return;
-    }
-
-    projectile.destroy();
-    if (!this.player.hurt(projectile.x, this.time.now)) return;
-    playSfx(this, 'hurt');
-    this.burst(this.player.x, this.player.y, 0x7fd4ff, 5);
-    if (!gameState.loseLife()) this.gameOver();
+    // Route every projectile through damagePlayer() so shields and invulnerability
+    // frames behave identically for enemies, hazards, puddles, and projectiles.
+    this.damagePlayer(projectile.x, false);
   }
 
   private damagePlayer(fromX: number, lethalWithoutShield: boolean): void {
     if (this.bossPhaseActive || this.dying || this.finished) return;
+    const now = this.time.now;
+    if (this.player.isInvulnerable(now)) return;
 
     if (this.shieldCharges > 0) {
       this.consumeShield();
-      this.player.hurt(fromX, this.time.now);
+      this.player.hurt(fromX, now);
       return;
     }
 
@@ -623,7 +617,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (!this.player.hurt(fromX, this.time.now)) return;
+    if (!this.player.hurt(fromX, now)) return;
     playSfx(this, 'hurt');
     this.burst(this.player.x, this.player.y, 0xff6b6b, 5);
     if (!gameState.loseLife()) this.gameOver();
@@ -1007,6 +1001,11 @@ export class GameScene extends Phaser.Scene {
     for (const child of [...this.groups.projectiles.getChildren()]) {
       (child as BossProjectile).poof();
     }
+    // Switch off the boss battle track immediately upon defeat, not after exiting the door.
+    const postBossTrack = this.cache.audio.exists(MUSIC.afterBoss)
+      ? MUSIC.afterBoss
+      : MUSIC.resultClear;
+    playMusic(this, postBossTrack, MUSIC_VOLUME.afterBoss);
     this.toast('THE ERROR crashed. The exit is open.');
     gameState.addScore(500);
     this.glitchBurst(this.player.x, this.player.y - 30);
@@ -1028,25 +1027,9 @@ export class GameScene extends Phaser.Scene {
     this.burst(x, y, 0xffd166, 10);
   }
 
-  flashWind(dir: number): void {
-    const text = this.add
-      .text(this.player.x, this.player.y - 70, dir > 0 ? 'WIND →' : '← WIND', {
-        fontFamily: GAME.MONO,
-        fontSize: '15px',
-        color: '#ffd166',
-        stroke: '#1b2430',
-        strokeThickness: 3,
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.effects);
-
-    this.tweens.add({
-      targets: text,
-      y: text.y - 26,
-      alpha: 0,
-      duration: 700,
-      onComplete: () => text.destroy(),
-    });
+  flashWind(_dir: number): void {
+    // Wind direction is shown solely by the HUD chip beneath the season label
+    // so the indicator never doubles up above Patch's head.
   }
 
   private toast(text: string): void {
@@ -1091,18 +1074,27 @@ export class GameScene extends Phaser.Scene {
   ): void {
     const body = actor.body;
     if (!body?.enable) return;
-    // A jump must be free to leave the platform.
-    if (body.velocity.y < -30) return;
+    // A jump must always be free to leave the platform.
+    if (body.velocity.y < -20) return;
     if (body.right <= platformBody.left + 2 || body.left >= platformBody.right - 2) return;
 
     const bottom = body.bottom;
-    const onTop = Math.abs(bottom - platformBody.top) <= 8 && body.velocity.y >= -40;
+    const onTop = Math.abs(bottom - platformBody.top) <= 12 && body.velocity.y >= -20;
     const contact = body.blocked.down || body.touching.down;
     if (!onTop || !contact) return;
 
-    // Small horizontal nudge only; 1:1 felt like wind.
-    actor.x += platformVx * dt * 0.3;
-    body.updateFromGameObject();
+    // Never call body.updateFromGameObject() on a dynamic rider mid-frame: it resets
+    // Arcade's internal prev/delta tracking and causes jitter + swallowed jumps on phones.
+    const isPlayer = actor === this.player;
+    const moving = isPlayer && Math.abs(this.player.body.velocity.x) > 15;
+    // Strong carry when standing still so you ride smoothly; light carry while running
+    // so moving across or against a platform never feels like fighting wind.
+    const carryFactor = moving ? 0.15 : 0.85;
+    const dx = platformVx * dt * carryFactor;
+    if (dx !== 0) {
+      actor.x += dx;
+      body.position.x += dx;
+    }
 
     // Keep contact on descending platforms without snapping position.
     if (platformVy > 0 && body.velocity.y < platformVy) {

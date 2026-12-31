@@ -17,6 +17,11 @@ export const MUSIC = {
   resultClear: 'music-result-clear',
   resultGameover: 'music-result-gameover',
   cutscene: 'music-cutscene',
+  ending: 'music-ending',
+  bossCutscene: 'music-boss-cutscene',
+  bossFinalCutscene: 'music-boss-final-cutscene',
+  bossDefeatCutscene: 'music-boss-defeat-cutscene',
+  afterBoss: 'music-after-boss',
 } as const;
 
 export type MusicKey = (typeof MUSIC)[keyof typeof MUSIC];
@@ -34,6 +39,11 @@ export const MUSIC_ASSETS: Record<MusicKey, string> = {
   [MUSIC.resultClear]: 'audio/result-clear.mp3',
   [MUSIC.resultGameover]: 'audio/result-gameover.mp3',
   [MUSIC.cutscene]: 'audio/cutscene.mp3',
+  [MUSIC.ending]: 'audio/ending.wav',
+  [MUSIC.bossCutscene]: 'audio/boss-cutscene.mp3',
+  [MUSIC.bossFinalCutscene]: 'audio/boss-final-cutscene.mp3',
+  [MUSIC.bossDefeatCutscene]: 'audio/boss-defeat-cutscene.mp3',
+  [MUSIC.afterBoss]: 'audio/after-boss.mp3',
 };
 
 /** Mix levels per context, keeping the original menu/level/boss balance. */
@@ -43,6 +53,11 @@ export const MUSIC_VOLUME = {
   boss: 0.34,
   result: 0.3,
   cutscene: 0.28,
+  ending: 0.34,
+  bossCutscene: 0.3,
+  bossFinalCutscene: 0.34,
+  bossDefeatCutscene: 0.28,
+  afterBoss: 0.3,
 } as const;
 
 const SEASON_MUSIC: Record<Season, MusicKey> = {

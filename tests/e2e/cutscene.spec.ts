@@ -296,6 +296,7 @@ test('2-1 final phase hops Patch clear, transforms, then plays the last-hp chat'
 });
 
 test('2-1 ends with the epilogue, then the ending, which holds on THE END', async ({ page }) => {
+  test.setTimeout(90_000);
   await openTitle(page);
   await page.evaluate(() => {
     const scenes = (window as any).__DECODING_SEASONS__.scene;
@@ -323,5 +324,5 @@ test('2-1 ends with the epilogue, then the ending, which holds on THE END', asyn
   expect(await onEnd()).toBe(true);
   await page.keyboard.press('Enter');
   await expect.poll(() => isActive(page, 'Cutscene')).toBe(false);
-  expect(await isActive(page, 'Result')).toBe(true);
+  await expect.poll(() => isActive(page, 'Credits')).toBe(true);
 });

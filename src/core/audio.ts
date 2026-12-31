@@ -379,6 +379,23 @@ export function playSfx(scene: Phaser.Scene, key: SfxKey): void {
 
 /* ----------------------------------------------------------------- music */
 
+/** Fade the currently playing music track out smoothly, then optionally run `onDone`. */
+export function fadeOutMusic(durationMs = 2000, onDone?: () => void): void {
+  const music = currentMusic;
+  if (!music || !music.isPlaying) {
+    onDone?.();
+    return;
+  }
+  currentMusic = null;
+  currentMusicKey = null;
+  retiring.add(music);
+  fadeSound(music, 0, durationMs, () => {
+    retiring.delete(music);
+    destroySound(music);
+    onDone?.();
+  });
+}
+
 export function stopMusic(): void {
   if (currentMusic) destroySound(currentMusic);
   currentMusic = null;

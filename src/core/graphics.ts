@@ -493,19 +493,162 @@ export function createScenery(
     mist.fillRect(view.x - 60, bottom - view.height * base, end - view.x + 60, view.height * base);
     out.push(g, mist);
   };
-  if (high) {
-    layer(0, 0.08, 0.4, 0.3, 260, 0);
-    layer(1, 0.16, 0.34, 0.16, 210, 26);
-    layer(2, 0.28, 0.22, 0.15, 180, 30);
-    layer(3, 0.42, 0.11, 0.12, 150, 36);
-    layer(4, 0.6, 0.02, 0.09, 120, 48);
-  } else {
-    // Low: bake the rich scenery into static textures so it looks full but
-    // costs only a handful of Image objects with no per-frame work.
-    return createBakedScenery(scene, theme, widthPx, view);
+  // Both Low and High bake the 5-layer ridges, trees, cabins, flowers and mist
+  // into chunked canvas textures so even High stays smooth on laptops and phones.
+  const windmillHubs: Array<{ x: number; y: number }> = [];
+  const baked = createBakedScenery(scene, theme, widthPx, view, high, windmillHubs);
+  if (!high) {
+    salt = 0;
+    return baked;
+  }
+  out.push(...baked);
+
+  // High-graphics animated foreground foliage: bake tiny reusable sprite textures
+  // ONCE per season, then spawn lightweight Image sprites (1-2 batched WebGL draw
+  // calls instead of hundreds of per-frame Graphics objects).
+  const css = (c: number) => `#${(c & 0xffffff).toString(16).padStart(6, '0')}`;
+  const ensureTex = (key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) => {
+    if (scene.textures.exists(key)) return;
+    const tex = scene.textures.createCanvas(key, w, h);
+    if (!tex) return;
+    draw(tex.getContext());
+    tex.refresh();
+  };
+
+  const leafPalettes: Record<string, number[]> = {
+    spring: [0xff9ec4, 0xffc4dc, 0xf57fb0],
+    summer: [0x3fae5a, 0x6fcf5f, 0x2f8f55],
+    autumn: [0xe8622c, 0xf5a623, 0xc23b32],
+  };
+  const leaves = leafPalettes[season];
+  const treeKey = `__sway-tree-${season}`;
+  ensureTex(treeKey, 56, 72, (ctx) => {
+    if (leaves) {
+      ctx.fillStyle = '#4a2f35';
+      ctx.fillRect(25, 34, 6, 38);
+      for (const [cx, cy, r, ci] of [
+        [28, 22, 16, 0],
+        [16, 30, 12, 1],
+        [40, 30, 12, 2],
+        [24, 16, 10, 1],
+      ] as const) {
+        ctx.fillStyle = css(leaves[ci]!);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      const trunkColor = mix(theme.sky, mix(theme.hillNear, 0x14102a, 0.4), 0.72);
+      ctx.fillStyle = css(trunkColor);
+      for (let t = 0; t < 3; t++) {
+        ctx.beginPath();
+        ctx.moveTo(28 - (20 - t * 4), 68 - t * 18);
+        ctx.lineTo(28, 32 - t * 16);
+        ctx.lineTo(28 + (20 - t * 4), 68 - t * 18);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  });
+
+  const tuftKey = `__sway-tuft-${season}`;
+  ensureTex(tuftKey, 24, 28, (ctx) => {
+    const blade = season === 'winter' ? 0xcde4f2 : season === 'autumn' ? 0xd98a2b : 0x3f9455;
+    ctx.strokeStyle = css(blade);
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    for (const [dx, dy] of [[-7, 10], [-2, 4], [3, 6], [7, 11]] as const) {
+      ctx.beginPath();
+      ctx.moveTo(12, 27);
+      ctx.quadraticCurveTo(12 + dx * 0.4, 16, 12 + dx, dy);
+      ctx.stroke();
+    }
+    if (season === 'spring' || season === 'summer') {
+      const petal = season === 'spring' ? '#ff9ec4' : '#ffe066';
+      ctx.fillStyle = petal;
+      ctx.beginPath();
+      ctx.arc(14, 7, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff8d6';
+      ctx.beginPath();
+      ctx.arc(14, 7, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  const spawnSwayLayer = (
+    idx: number,
+    factor: number,
+    base: number,
+    amp: number,
+    wave: number,
+    spacing: number,
+    key: string,
+    maxAngle: number,
+    depthOffset: number,
+    scaleBase: number,
+  ) => {
+    const start = Math.min(view.x, view.x - view.x * factor) - 120;
+    const end = view.x + view.width + scroll * factor + Math.abs(view.x) + 120;
+    const depth = -49 + idx * 2 + depthOffset;
+    const ridge = (x: number) => {
+      const n = noise(x / wave, idx * 9) * 0.75 + noise(x / (wave / 4), idx * 5) * 0.25;
+      return bottom - view.height * (base + amp * n);
+    };
+    for (let x = start; x < end; x += spacing) {
+      const r = hash(x, idx + 17);
+      if (r < 0.32) continue;
+      const px = x + r * spacing * 0.7;
+      const py = ridge(px) + 6;
+      const img = scene.add
+        .image(px, py, key)
+        .setOrigin(0.5, 1)
+        .setScale(scaleBase * (0.78 + r * 0.44))
+        .setScrollFactor(factor, 0)
+        .setDepth(depth);
+      sway.add(img, maxAngle, px);
+      out.push(img);
+    }
+  };
+
+  // Animated swaying trees on layer 3 and grass/blossom tufts on layer 4.
+  spawnSwayLayer(3, 0.42, 0.11, 0.12, 150, 128, treeKey, 3.2, 0.35, 0.85);
+  spawnSwayLayer(4, 0.6, 0.02, 0.09, 120, 64, tuftKey, 6.0, 0.4, 0.95);
+
+  // Spinning windmill blades on Spring & Rainy using exact hub coords from bakedScenery.
+  if (windmillHubs.length > 0) {
+    const bladeKey = '__windmill-blades';
+    ensureTex(bladeKey, 88, 88, (ctx) => {
+      ctx.strokeStyle = '#f4ecd8';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++) {
+        ctx.moveTo(44, 44);
+        ctx.lineTo(44 + Math.cos(k * 1.57) * 38, 44 + Math.sin(k * 1.57) * 38);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#5a4a72';
+      ctx.beginPath();
+      ctx.arc(44, 44, 4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    for (const hub of windmillHubs) {
+      const blades = scene.add
+        .image(hub.x, hub.y, bladeKey)
+        .setScrollFactor(0.28, 0)
+        .setDepth(-49 + 2 * 2 + 0.7);
+      scene.tweens.add({
+        targets: blades,
+        angle: 360,
+        duration: season === 'rainy' ? 2500 : 6000,
+        repeat: -1,
+      });
+      blades.once('destroy', () => scene.tweens.killTweensOf(blades));
+      out.push(blades);
+    }
   }
 
-  // Bloom lives here: additive glow on sun and fireflies, so pickups stay crisp.
+  // Lightweight High-graphics living accents on top of the baked layers.
   const glow = (x: number, y: number, r: number, color: number, depth: number) => {
     const g = scene.add.graphics({ x, y }).setScrollFactor(0).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD);
     for (let k = 4; k > 0; k--) g.fillStyle(color, 0.05).fillCircle(0, 0, (r * k) / 4);
@@ -517,20 +660,16 @@ export function createScenery(
     scene.tweens.add({ targets: target, x: target.x + dx, y: target.y + dy, duration, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     target.once('destroy', () => scene.tweens.killTweensOf(target));
   };
-  // the same little V birds, now beating their wings (with a short glide now and then)
+  // Pre-drawn static V birds animated via scaleY wingbeat (no per-frame clear/retriangulation).
   for (let n = 0; n < 6; n++) {
     const b = scene.add.graphics({ x: view.x + view.width * (0.1 + hash(0, 6) * 0.6 + n * 0.05), y: view.y + view.height * (0.2 + hash(n, 5) * 0.1) });
     b.setScrollFactor(0).setDepth(-42);
-    const flap = (t: number): void => {
+    b.lineStyle(2, 0x241c38, 0.8);
+    b.beginPath().moveTo(-6, -4).lineTo(-3, -2).lineTo(0, 0).lineTo(3, -2).lineTo(6, -4).strokePath();
+    sway.run((t: number) => {
       const gliding = (t * 0.25 + n * 0.31) % 1 > 0.8;
-      const beat = gliding ? -0.5 : Math.sin(t * (9 + (n % 3)) + n * 1.7);
-      const tip = beat * 4.5 - 0.5;
-      const elbow = beat * 1.5 - 2;
-      b.clear().lineStyle(2, 0x241c38, 0.8);
-      b.beginPath().moveTo(-6, tip).lineTo(-3, elbow).lineTo(0, 0).lineTo(3, elbow).lineTo(6, tip).strokePath();
-    };
-    flap(0);
-    sway.run(flap);
+      b.scaleY = gliding ? 0.35 : 0.25 + 0.9 * Math.sin(t * (9 + (n % 3)) + n * 1.7);
+    });
     drift(b, 180, 14, 14000 + n * 300);
     out.push(b);
   }

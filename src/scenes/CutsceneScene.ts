@@ -28,6 +28,7 @@ import {
   compactPanelRim,
   creamPanelSlice,
 } from '@/ui/CreamPanel';
+import { createBakedProceduralBackground, createBakedScenery, createBakedSpringSky } from '@/core/bakedScenery';
 import { MenuBackdrop } from '@/ui/menuBackdrop';
 import { MenuButton } from '@/ui/MenuButton';
 import { MENU, MENU_FONT, uiScale } from '@/ui/menuTheme';
@@ -44,7 +45,7 @@ const TYPE_MS = 18;
 const FLICKER_STEP_MS = 360; // slow enough to stay under three flashes a second
 const FLICKER_SEASONS = ['spring', 'summer', 'rainy', 'autumn', 'winter'] as const;
 const WORDLESS_MS = FLICKER_STEP_MS * FLICKER_SEASONS.length;
-const SKY_MS = 700;
+const SKY_MS = 1800;
 const ENDING_SKIES = FLICKER_SEASONS;
 const CONFETTI = [0xff8ba5, 0xffd166, 0x7ef2d0, 0x9fd8ff, 0xf5a623];
 const CORE_DARK = 0x12040a;
@@ -144,9 +145,10 @@ export class CutsceneScene extends Phaser.Scene {
   private faller?: Phaser.GameObjects.Image;
   private codeRain: Phaser.GameObjects.Text[] = [];
   private beatStartedAt = 0;
-  private sky?: Phaser.GameObjects.Graphics;
+  private skyLayer?: Phaser.GameObjects.Container;
   private skyName?: Phaser.GameObjects.Text;
   private skyIndex = -1;
+  private lastSpeaker?: string;
 
   constructor() {
     super(SCENES.CUTSCENE);
@@ -162,7 +164,33 @@ export class CutsceneScene extends Phaser.Scene {
     // track in `overlayCutscene`'s onDone; normal cutscenes hand off to the
     // destination scene, which fades in its track.
     unlockAudio(this);
-    playMusic(this, MUSIC.cutscene, MUSIC_VOLUME.cutscene);
+    const pickMusic = (preferred: string, fallback: string, vol: number) =>
+      playMusic(this, this.cache.audio.exists(preferred) ? preferred : fallback, vol);
+    if (data.id === 'ending') {
+      // Hide ResultScene completely so the victory card never bleeds through season crossfades.
+      this.scene.setVisible(false, SCENES.RESULT);
+      pickMusic(MUSIC.ending, MUSIC.resultClear, MUSIC_VOLUME.ending);
+    } else if (data.id === 'boss-intro') {
+      pickMusic(MUSIC.bossCutscene, MUSIC.cutscene, MUSIC_VOLUME.bossCutscene);
+    } else if (data.id === 'boss-last-hp') {
+      const key = this.cache.audio.exists(MUSIC.bossFinalCutscene)
+        ? MUSIC.bossFinalCutscene
+        : this.cache.audio.exists(MUSIC.bossCutscene)
+          ? MUSIC.bossCutscene
+          : MUSIC.cutscene;
+      playMusic(this, key, MUSIC_VOLUME.bossFinalCutscene);
+    } else if (data.id === 'definition') {
+      const key = this.cache.audio.exists(MUSIC.bossDefeatCutscene)
+        ? MUSIC.bossDefeatCutscene
+        : this.cache.audio.exists(MUSIC.afterBoss)
+          ? MUSIC.afterBoss
+          : MUSIC.cutscene;
+      playMusic(this, key, MUSIC_VOLUME.bossDefeatCutscene);
+    } else if (data.id === 'epilogue') {
+      pickMusic(MUSIC.afterBoss, MUSIC.cutscene, MUSIC_VOLUME.afterBoss);
+    } else {
+      playMusic(this, MUSIC.cutscene, MUSIC_VOLUME.cutscene);
+    }
     this.input.once('pointerdown', () => unlockAudio(this));
     this.input.keyboard?.once('keydown', () => unlockAudio(this));
 
@@ -230,9 +258,16 @@ export class CutsceneScene extends Phaser.Scene {
 
   private finish(): void {
     if (this.closed) return;
+    const id = this.cutscene.id;
     this.closed = true;
-    save.markSeen(this.cutscene.id);
+    save.markSeen(id);
     input.clearTransient();
+    if (id === 'ending') {
+      // Stop ResultScene cleanly and hand straight off to CreditsScene (scene.start stops this scene).
+      this.scene.stop(SCENES.RESULT);
+      this.scene.start(SCENES.CREDITS, { returnTo: SCENES.TITLE });
+      return;
+    }
     this.scene.stop();
     this.cutscene.onDone(this);
   }
@@ -246,7 +281,7 @@ export class CutsceneScene extends Phaser.Scene {
 
   override update(time: number): void {
     if (this.codeRain.length > 0 && !reducedMotion()) this.moveFall(time);
-    if (this.sky) this.paintSky(time);
+    if (this.skyLayer) this.paintSky(time);
   }
 
   private runEffects(effects: CutsceneEffect[]): void {
@@ -316,7 +351,7 @@ export class CutsceneScene extends Phaser.Scene {
     this.ice = [];
     this.faller = undefined;
     this.codeRain = [];
-    this.sky = undefined;
+    this.skyLayer = undefined;
     this.skyName = undefined;
     this.skyIndex = -1;
     // Hops and confetti would otherwise keep running on destroyed objects after a resize.
@@ -324,12 +359,20 @@ export class CutsceneScene extends Phaser.Scene {
     this.children.removeAll(true);
     if (this.cutscene.backdrop) this.backdrop = new MenuBackdrop(this, w, h);
 
+    const isEnding = this.cutscene.id === 'ending';
+    const isParty = isEnding && this.beats.slice(0, this.index + 1).some((beat) => beat.effects?.includes('party'));
     // Always interactive, so taps never reach the scenes underneath.
+    // During ending (before party), use an opaque backing so ResultScene never bleeds through.
     this.add
-      .rectangle(0, 0, w, h, 0x1b1208, this.cutscene.backdrop ? 0.001 : 0.5)
+      .rectangle(0, 0, w, h, isEnding ? 0x160f20 : 0x1b1208, this.cutscene.backdrop || isParty ? 0.001 : isEnding ? 1 : 0.52)
       .setOrigin(0)
-      .setDepth(8)
+      .setDepth(isParty ? 1 : 8)
       .setInteractive();
+
+    // Subtle cinematic letterbox bars on non-compact screens.
+    const barH = isCompactViewport(w, h) ? 14 : 28;
+    this.add.rectangle(0, 0, w, barH, 0x0b0712, 0.72).setOrigin(0).setDepth(14);
+    this.add.rectangle(0, h - barH, w, barH, 0x0b0712, 0.72).setOrigin(0).setDepth(14);
 
     const { insets } = safeAreaBounds(w, h);
     new MenuButton(
@@ -480,51 +523,93 @@ export class CutsceneScene extends Phaser.Scene {
     this.faller?.setY(h * 0.3 + Math.sin(time / 260) * 6).setAngle(Math.sin(time / 420) * 9);
   }
 
+  /** Builds the real layered baked game backdrop for a given season. */
+  private makeSeasonBackdrop(season: keyof typeof THEMES, w: number, h: number): Phaser.GameObjects.Container {
+    const theme = THEMES[season];
+    const view = { x: 0, y: 0, width: w, height: h, zoom: 1 };
+    const pan = 140;
+    const container = this.add.container(0, 0).setDepth(9);
+    const parts =
+      season === 'spring'
+        ? [...createBakedSpringSky(this, theme, w + pan, view, season), ...createBakedScenery(this, theme, w + pan, view, false, undefined, season)]
+        : [...createBakedProceduralBackground(this, theme, w + pan, view, season), ...createBakedScenery(this, theme, w + pan, view, false, undefined, season)];
+    for (const part of parts) {
+      part.setScrollFactor(0).setDepth(0);
+      container.add(part);
+    }
+    return container;
+  }
+
   private drawSeasons(w: number, h: number): void {
-    this.sky = this.add.graphics().setDepth(9);
+    this.skyLayer = this.add.container(0, 0).setDepth(9);
     this.skyName = this.add
-      .text(w / 2, h * 0.3, '', {
+      .text(w / 2, h * 0.44, '', {
         fontFamily: MENU_FONT,
-        fontSize: `${Math.max(16, Math.round(h / 18))}px`,
+        fontSize: `${Math.max(22, Math.round(h / 12))}px`,
         color: '#fff8e6',
-        stroke: '#4a3320',
-        strokeThickness: 6,
+        stroke: '#3a2214',
+        strokeThickness: 7,
       })
       .setOrigin(0.5)
-      .setDepth(9);
+      .setDepth(12);
     this.paintSky(this.time.now);
   }
 
-  /** The sky follows the clock, so a resize does not restart the pass. */
+  /** Slower cinematic crossfade + subtle pan using real game seasonal backdrops. */
   private paintSky(time: number): void {
     const index = Phaser.Math.Clamp(
       Math.floor((time - this.beatStartedAt) / SKY_MS),
       0,
       ENDING_SKIES.length - 1,
     );
-    if (index === this.skyIndex || !this.sky) return;
+    if (index === this.skyIndex || !this.skyLayer) return;
     this.skyIndex = index;
     const season = ENDING_SKIES[index]!;
-    this.paintLand(this.sky, season);
+    const { width: w, height: h } = this.scale;
+    const next = this.makeSeasonBackdrop(season, w, h);
+    this.skyLayer.add(next);
     this.skyName?.setText(season.toUpperCase());
-    if (!reducedMotion()) {
-      this.sky.setAlpha(0.4);
-      this.tweens.add({ targets: this.sky, alpha: 1, duration: 300 });
+
+    if (reducedMotion()) {
+      while (this.skyLayer.length > 1) this.skyLayer.getAt(0).destroy();
+      return;
+    }
+    next.setAlpha(0);
+    this.tweens.add({
+      targets: next,
+      alpha: 1,
+      x: -40,
+      duration: SKY_MS,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        if (!this.skyLayer) return;
+        while (this.skyLayer.length > 1) this.skyLayer.getAt(0).destroy();
+      },
+    });
+    if (this.skyName) {
+      this.skyName.setAlpha(0).setScale(0.94);
+      this.tweens.add({
+        targets: this.skyName,
+        alpha: 1,
+        scale: 1,
+        duration: 450,
+        hold: Math.max(200, SKY_MS - 900),
+        yoyo: true,
+        ease: 'Sine.easeInOut',
+      });
     }
   }
 
-  private paintLand(g: Phaser.GameObjects.Graphics, season: keyof typeof THEMES): void {
-    const { width: w, height: h } = this.scale;
-    const theme = THEMES[season];
-    g.clear();
-    g.fillStyle(theme.sky).fillRect(0, 0, w, h);
-    g.fillStyle(theme.hillFar).fillEllipse(w * 0.25, h * 0.82, w * 0.9, h * 0.6);
-    g.fillStyle(theme.hillNear).fillEllipse(w * 0.8, h * 0.9, w, h * 0.55);
-    g.fillRect(0, h * 0.82, w, h * 0.18);
-  }
-
   private drawParty(w: number, h: number): void {
-    this.paintLand(this.add.graphics().setDepth(9), 'spring');
+    // Use the exact same MenuBackdrop (sky + grass platform) as CreditsScene for a seamless transition.
+    this.backdrop = new MenuBackdrop(this, w, h);
+    // Warm golden horizon glow to frame the celebration.
+    this.add
+      .rectangle(0, 0, w, h, 0xffe6b0, 0.1)
+      .setOrigin(0)
+      .setDepth(9)
+      .setBlendMode(Phaser.BlendModes.ADD);
+
     const still = reducedMotion();
     endingLineup(w, h).forEach((actor, i) => {
       const anim = `${actor.texture}-${actor.texture.startsWith('keeper') ? 'wave' : 'idle'}`;
@@ -532,32 +617,34 @@ export class CutsceneScene extends Phaser.Scene {
         .sprite(actor.x, actor.y, actor.texture, 0)
         .setOrigin(0.5, actor.originY)
         .setScale(actor.scale)
-        .setDepth(9);
+        .setDepth(10);
       if (still) return;
       sprite.play({ key: anim, repeat: -1 });
       this.tweens.add({
         targets: sprite,
-        y: actor.y - 14,
-        duration: 260,
-        delay: i * 110,
+        y: actor.y - 12,
+        duration: 300,
+        delay: i * 130,
         yoyo: true,
         repeat: -1,
-        repeatDelay: 420,
+        repeatDelay: 520,
         ease: 'Quad.easeOut',
       });
     });
     if (still) return;
+    // Soft blossom petals & celebratory confetti drifting diagonally.
     for (let i = 0; i < 36; i++) {
-      // Golden-ratio steps spread the pieces evenly without randomness.
       const bit = this.add
-        .rectangle(((i * 0.618) % 1) * w, -20, 6, 10, CONFETTI[i % CONFETTI.length]!)
-        .setDepth(9);
+        .rectangle(((i * 0.618) % 1) * w, -20, 6, 9, CONFETTI[i % CONFETTI.length]!)
+        .setDepth(11)
+        .setAlpha(0.85);
       this.tweens.add({
         targets: bit,
         y: h + 20,
+        x: bit.x + (i % 2 ? 32 : -24),
         angle: 360,
-        duration: 2600 + (i % 5) * 350,
-        delay: (i % 12) * 220,
+        duration: 3200 + (i % 5) * 450,
+        delay: (i % 12) * 260,
         repeat: -1,
       });
     }
@@ -565,26 +652,31 @@ export class CutsceneScene extends Phaser.Scene {
 
   private drawTheEnd(w: number, h: number): void {
     const compact = isCompactViewport(w, h);
-    this.add
-      .text(w / 2, h * (compact ? 0.12 : 0.14), 'THE END', {
+    const title = this.add
+      .text(w / 2, h * (compact ? 0.14 : 0.17), 'THE END', {
         fontFamily: MENU_FONT,
-        fontSize: `${Math.max(24, Math.round(h / 11))}px`,
+        fontSize: `${Math.max(26, Math.round(h / 10))}px`,
         color: '#fff8e6',
-        stroke: '#4a3320',
-        strokeThickness: 7,
+        stroke: '#3a2214',
+        strokeThickness: 8,
       })
       .setOrigin(0.5)
       .setDepth(13);
-    this.add
-      .text(w / 2, h - (compact ? 28 : 42), isTouchFirst() ? 'TAP TO CONTINUE' : 'PRESS ENTER TO CONTINUE', {
+    const prompt = this.add
+      .text(w / 2, h - (compact ? 30 : 48), isTouchFirst() ? 'TAP FOR CREDITS' : 'PRESS ENTER FOR CREDITS', {
         fontFamily: MENU_FONT,
-        fontSize: `${Math.max(10, Math.round(h / 36))}px`,
+        fontSize: `${Math.max(10, Math.round(h / 38))}px`,
         color: '#fff8e6',
-        stroke: '#4a3320',
+        stroke: '#3a2214',
         strokeThickness: 4,
       })
       .setOrigin(0.5)
       .setDepth(13);
+    if (!reducedMotion()) {
+      title.setAlpha(0).setScale(0.92);
+      this.tweens.add({ targets: title, alpha: 1, scale: 1, duration: 750, ease: 'Sine.easeOut' });
+      this.tweens.add({ targets: prompt, alpha: { from: 0.55, to: 1 }, duration: 900, yoyo: true, repeat: -1 });
+    }
   }
 
   private drawBox(w: number, h: number, speaker: Speaker): void {
@@ -595,10 +687,25 @@ export class CutsceneScene extends Phaser.Scene {
     const panelW = Math.min((popup ? 620 : 860) * u, w - insets.left - insets.right - 24);
     const panelH = popup ? (compact ? 136 : 170 * u) : compact ? 164 : 220 * u;
     const cx = w / 2;
-    const cy = popup ? h / 2 : h - insets.bottom - 12 * u - panelH / 2;
+    const inEndingParty =
+      this.cutscene.id === 'ending' &&
+      this.beats.slice(0, this.index + 1).some((beat) => beat.effects?.includes('party'));
+    const cy = popup
+      ? h / 2
+      : inEndingParty
+        ? Math.max(insets.top + 68 * u + panelH / 2, h * 0.28)
+        : h - insets.bottom - 12 * u - panelH / 2;
     const rim = compact ? compactPanelRim(panelH) : creamPanelSlice(panelW, panelH);
-    if (compact) addCompactCreamPanel(this, cx, cy, panelW, panelH, rim, 10);
-    else addCreamPanel(this, cx, cy, panelW, panelH, 10);
+    // Draw the cream dialogue panel directly with Graphics so it never drops its
+    // center slices under NineSlice / pixelArt scaling.
+    const boxLeft = cx - panelW / 2;
+    const boxTop = cy - panelH / 2;
+    const radius = Math.min(22, Math.round(panelH * 0.14));
+    const panelG = this.add.graphics().setDepth(10);
+    panelG.fillStyle(0x2a1808, 0.28).fillRoundedRect(boxLeft + 4, boxTop + 6, panelW, panelH, radius);
+    panelG.fillStyle(0x9a5a12, 1).fillRoundedRect(boxLeft, boxTop, panelW, panelH, radius);
+    panelG.fillStyle(0xc88428, 1).fillRoundedRect(boxLeft + 3, boxTop + 3, panelW - 6, panelH - 6, Math.max(4, radius - 3));
+    panelG.fillStyle(0xfff2ce, 1).fillRoundedRect(boxLeft + 9, boxTop + 9, panelW - 18, panelH - 18, Math.max(4, radius - 6));
 
     const left = cx - panelW / 2 + rim + 16;
     const right = cx + panelW / 2 - rim - 16;
@@ -619,6 +726,21 @@ export class CutsceneScene extends Phaser.Scene {
       portrait.setOrigin(0.5, focusY);
       portrait.setScale((box * 0.85) / (Math.max(portrait.width, portrait.height) * fill));
       if (speaker.tint !== undefined) portrait.setTint(speaker.tint);
+      if (!reducedMotion()) {
+        if (this.lastSpeaker !== speaker.name) {
+          portrait.setX(x + (speaker.left ? -18 : 18)).setAlpha(0);
+          this.tweens.add({ targets: portrait, x, alpha: 1, duration: 220, ease: 'Quad.easeOut' });
+        }
+        this.tweens.add({
+          targets: portrait,
+          y: y - 3,
+          duration: 950,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      }
+      this.lastSpeaker = speaker.name;
     }
 
     const font = (size: number) => `${compact ? size : Math.max(9, Math.round(size * u))}px`;
@@ -643,7 +765,7 @@ export class CutsceneScene extends Phaser.Scene {
     if (popup) this.text.setX(cx - this.text.width / 2);
     this.text.setText(this.line.slice(0, this.shown));
 
-    this.add
+    const cue = this.add
       .text(textLeft + textWidth, bottom, isTouchFirst() ? 'TAP  >' : 'ENTER  >', {
         fontFamily: MENU_FONT,
         fontSize: font(9),
@@ -651,5 +773,8 @@ export class CutsceneScene extends Phaser.Scene {
       })
       .setOrigin(1, 1)
       .setDepth(13);
+    if (!reducedMotion()) {
+      this.tweens.add({ targets: cue, alpha: { from: 0.45, to: 1 }, duration: 650, yoyo: true, repeat: -1 });
+    }
   }
 }
