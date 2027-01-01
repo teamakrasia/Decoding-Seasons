@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { SCENES } from '@/config/game';
 import { scenesAfter } from '@/content/cutscenes';
-import { MUSIC, MUSIC_VOLUME, playMusic, unlockAudio } from '@/core/audio';
+import { currentMusicRequest, MUSIC, MUSIC_VOLUME, playMusic, unlockAudio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextSelectableLevel } from '@/levels/worlds';
 import { resolveTheme } from '@/config/theme';
@@ -48,8 +48,14 @@ export class ResultScene extends Phaser.Scene {
     this.input.keyboard?.removeAllListeners();
 
     // Started once per scene entry (never in build(), which also runs on resize).
-    // An overlay cutscene temporarily takes over the music and restores this on exit.
-    playMusic(this, this.complete ? MUSIC.resultClear : MUSIC.resultGameover, MUSIC_VOLUME.result);
+    // Keep after-boss playing seamlessly through the gate into the epilogue cutscene.
+    const keepAfterBoss =
+      this.complete &&
+      data.levelId === '2-1' &&
+      currentMusicRequest()?.key === MUSIC.afterBoss;
+    if (!keepAfterBoss) {
+      playMusic(this, this.complete ? MUSIC.resultClear : MUSIC.resultGameover, MUSIC_VOLUME.result);
+    }
     this.input.once('pointerdown', () => unlockAudio(this));
     this.input.keyboard?.once('keydown', () => unlockAudio(this));
 

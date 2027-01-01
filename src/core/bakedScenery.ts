@@ -168,10 +168,11 @@ function bakeSceneryLayer(
   const images: Phaser.GameObjects.Image[] = [];
   const keys: string[] = [];
   const windmillHubs: Array<{ x: number; y: number }> = [];
-  for (let chunkStart = start; chunkStart < end; chunkStart += maxW) {
-    const chunkEnd = Math.min(end, chunkStart + maxW);
-    const texW = Math.ceil(chunkEnd - chunkStart);
-    const key = `${LAYER_KEY(scene, index, keySalt)}-${Math.round(chunkStart)}`;
+  for (let rawStart = start; rawStart < end; rawStart += maxW) {
+    const chunkStart = Math.floor(rawStart);
+    const chunkEnd = Math.ceil(Math.min(end, rawStart + maxW + 2));
+    const texW = Math.max(1, chunkEnd - chunkStart);
+    const key = `${LAYER_KEY(scene, index, keySalt)}-${chunkStart}`;
     keys.push(key);
 
     bakeTexture(scene, key, texW, texH, (ctx) => {

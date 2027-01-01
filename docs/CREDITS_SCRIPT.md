@@ -21,7 +21,7 @@ Review or edit this file, then let me know any changes to connect directly into 
 
 ### Music & Sound Design
 - Team Akrasia
-*(Ending song: `public/audio/ending.mp3`.)*
+*(Ending song: `public/audio/ending.wav`.)*
 
 ### Cast of Characters
 - Patch — The Hotfix

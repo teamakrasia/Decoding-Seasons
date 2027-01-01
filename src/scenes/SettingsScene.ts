@@ -88,7 +88,7 @@ export class SettingsScene extends Phaser.Scene {
     this.compact = false;
     const u = uiScale(w, h);
     const groundY = h - groundHeight(h);
-    const headingY = Phaser.Math.Clamp(h * 0.1, 48 * u, 92 * u);
+    const headingY = Phaser.Math.Clamp(h * 0.1, Math.max(42, 48 * u), 92 * u);
     const cx = w / 2;
 
     const titleBar = addTitleBar(this, w, u, headingY, 'SETTINGS');

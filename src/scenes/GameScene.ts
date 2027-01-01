@@ -777,14 +777,26 @@ export class GameScene extends Phaser.Scene {
       this.player.clearTint();
     }
 
-    if (this.hasPowerUp('magnet', time)) {
-      const radius = POWERUP_TUNING.magnet.radius;
-      for (const child of this.groups.coins.getChildren()) {
-        const coin = child as Coin;
-        if (!coin.active || !coin.body?.enable) continue;
+    const magnetOn = this.hasPowerUp('magnet', time);
+    const magnetRadius = POWERUP_TUNING.magnet.radius;
+    for (const child of this.groups.coins.getChildren()) {
+      const coin = child as Coin;
+      if (!coin.active || !coin.body?.enable) continue;
+      if (magnetOn) {
         const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, coin.x, coin.y);
-        if (distance <= radius) {
+        if (distance <= magnetRadius) {
+          // Stop the vertical bobbing tween so it never fights the magnetic pull.
+          this.tweens.killTweensOf(coin);
           this.physics.moveToObject(coin, this.player, POWERUP_TUNING.magnet.pullSpeed);
+          continue;
+        }
+      }
+      // Smoothly bleed off leftover velocity so coins never fly away in a straight line.
+      if (coin.body.velocity.x !== 0 || coin.body.velocity.y !== 0) {
+        coin.body.velocity.x *= 0.84;
+        coin.body.velocity.y *= 0.84;
+        if (Math.hypot(coin.body.velocity.x, coin.body.velocity.y) < 6) {
+          coin.body.setVelocity(0, 0);
         }
       }
     }

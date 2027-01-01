@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
+import { WORLD1_BACKDROPS } from '@/config/backdrops';
 import { THEMES } from '@/config/theme';
 import {
   CUTSCENES,
@@ -45,7 +46,8 @@ const TYPE_MS = 18;
 const FLICKER_STEP_MS = 360; // slow enough to stay under three flashes a second
 const FLICKER_SEASONS = ['spring', 'summer', 'rainy', 'autumn', 'winter'] as const;
 const WORDLESS_MS = FLICKER_STEP_MS * FLICKER_SEASONS.length;
-const SKY_MS = 1800;
+const SKY_MS = 3000;
+const THE_END_MS = 3800;
 const ENDING_SKIES = FLICKER_SEASONS;
 const CONFETTI = [0xff8ba5, 0xffd166, 0x7ef2d0, 0x9fd8ff, 0xf5a623];
 const CORE_DARK = 0x12040a;
@@ -228,6 +230,10 @@ export class CutsceneScene extends Phaser.Scene {
     this.runEffects(beat.effects ?? []);
 
     if (!beat.say) {
+      if (beat.effects?.includes('the-end')) {
+        this.wordless = this.time.delayedCall(THE_END_MS, () => this.advance());
+        return;
+      }
       if (beat.hold) return;
       const ms = beat.effects?.includes('seasons') ? SKY_MS * ENDING_SKIES.length : WORDLESS_MS;
       this.wordless = this.time.delayedCall(ms, () => this.advance());
@@ -523,16 +529,50 @@ export class CutsceneScene extends Phaser.Scene {
     this.faller?.setY(h * 0.3 + Math.sin(time / 260) * 6).setAngle(Math.sin(time / 420) * 9);
   }
 
-  /** Builds the real layered baked game backdrop for a given season. */
+  /** Builds the real painted level backdrop (exact sky, sun & clouds) for a given season. */
   private makeSeasonBackdrop(season: keyof typeof THEMES, w: number, h: number): Phaser.GameObjects.Container {
     const theme = THEMES[season];
-    const view = { x: 0, y: 0, width: w, height: h, zoom: 1 };
-    const pan = 140;
+    const pan = 180;
+    const targetW = w + pan;
     const container = this.add.container(0, 0).setDepth(9);
+
+    // Solid full-bleed season sky base so zero black edge or void can ever appear.
+    container.add(this.add.rectangle(-20, -20, targetW + 60, h + 40, theme.sky, 1).setOrigin(0, 0));
+
+    if (season !== 'spring' && season in WORLD1_BACKDROPS) {
+      const art = WORLD1_BACKDROPS[season as keyof typeof WORLD1_BACKDROPS];
+      if (this.textures.exists(art.texture)) {
+        const bg = this.add.image(0, 0, art.texture).setOrigin(0, 0);
+        const scale = Math.max(targetW / bg.width, h / bg.height);
+        bg.setScale(scale);
+        container.add(bg);
+
+        if (art.sun && this.textures.exists(art.sun.texture)) {
+          const sun = this.add
+            .image(art.sun.x * bg.displayWidth, art.sun.y * bg.displayHeight, art.sun.texture)
+            .setOrigin(0.5, 0.5)
+            .setScale(scale);
+          container.add(sun);
+        }
+
+        if (this.textures.exists(art.clouds.texture)) {
+          const clouds = this.add.image(0, 0, art.clouds.texture).setOrigin(0, 0).setScale(scale);
+          const cw = clouds.displayWidth;
+          container.add(clouds);
+          for (let cx = cw; cx < targetW + cw; cx += cw) {
+            container.add(this.add.image(cx, 0, art.clouds.texture).setOrigin(0, 0).setScale(scale));
+          }
+        }
+        return container;
+      }
+    }
+
+    // Spring (or fallback): use the exact spring sky gradient + baked scenery spanning the full pan width.
+    const view = { x: 0, y: 0, width: targetW, height: h, zoom: 1 };
     const parts =
       season === 'spring'
-        ? [...createBakedSpringSky(this, theme, w + pan, view, season), ...createBakedScenery(this, theme, w + pan, view, false, undefined, season)]
-        : [...createBakedProceduralBackground(this, theme, w + pan, view, season), ...createBakedScenery(this, theme, w + pan, view, false, undefined, season)];
+        ? [...createBakedSpringSky(this, theme, targetW, view, season), ...createBakedScenery(this, theme, targetW, view, false, undefined, season)]
+        : [...createBakedProceduralBackground(this, theme, targetW, view, season), ...createBakedScenery(this, theme, targetW, view, false, undefined, season)];
     for (const part of parts) {
       part.setScrollFactor(0).setDepth(0);
       container.add(part);
@@ -662,20 +702,9 @@ export class CutsceneScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(13);
-    const prompt = this.add
-      .text(w / 2, h - (compact ? 30 : 48), isTouchFirst() ? 'TAP FOR CREDITS' : 'PRESS ENTER FOR CREDITS', {
-        fontFamily: MENU_FONT,
-        fontSize: `${Math.max(10, Math.round(h / 38))}px`,
-        color: '#fff8e6',
-        stroke: '#3a2214',
-        strokeThickness: 4,
-      })
-      .setOrigin(0.5)
-      .setDepth(13);
     if (!reducedMotion()) {
       title.setAlpha(0).setScale(0.92);
       this.tweens.add({ targets: title, alpha: 1, scale: 1, duration: 750, ease: 'Sine.easeOut' });
-      this.tweens.add({ targets: prompt, alpha: { from: 0.55, to: 1 }, duration: 900, yoyo: true, repeat: -1 });
     }
   }
 
