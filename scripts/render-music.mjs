@@ -65,6 +65,8 @@ const TRACK_ORDER = [
   'winter',
   'boss',
   'boss-cutscene',
+  'boss-final-cutscene',
+  'boss-defeat-cutscene',
   'after-boss',
   'result-clear',
   'result-gameover',

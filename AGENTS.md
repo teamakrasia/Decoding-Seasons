@@ -37,7 +37,7 @@ Notes:
 
 | Area | Where | What lives there |
 | --- | --- | --- |
-| Scenes | `src/scenes/` | `BootScene`/`PreloadScene` (asset load), `TitleScene`, `LevelSelectScene`, `GameScene`, `HudScene`, `PauseScene`, `HintScene`, `ResultScene`, `TutorialScene`, `SettingsScene`, `HighScoreScene`, `CutsceneScene` |
+| Scenes | `src/scenes/` | `BootScene`/`PreloadScene` (asset load), `TitleScene`, `LevelSelectScene`, `GameScene`, `HudScene`, `PauseScene`, `HintScene`, `ResultScene`, `TutorialScene`, `SettingsScene`, `HighScoreScene`, `CutsceneScene`, `CreditsScene` |
 | Systems | `src/systems/` | `SaveManager` (`save`), `GameState` (`gameState`), `InputManager` (`input`, `bindKeyOnce`), `LevelManager`, `SeasonSystem`, `Hardcore`, `MobileShell`, `device`, `FullscreenController` |
 | Content | `src/content/` | `player.ts` (hero spec), `cutscenes.ts` (speakers, beats, story script), `index.ts` (entity registrations) |
 | Entities | `src/entities/` | Player, NPC, pickups, enemies, boss, projectiles — registered by type string via `src/core/Registry.ts` |

@@ -17,6 +17,11 @@ Decoding Seasons soundtrack and SFX.
 | `result-clear.mp3` | `resultClear` | Level complete | 120 | 8 | ~16 s |
 | `result-gameover.mp3` | `resultGameover` | Game over | 84 | 8 | ~23 s |
 | `cutscene.mp3` | `cutscene` | Story / post-level overlay chats | 80 | 12 | ~36 s |
+| `boss-cutscene.mp3` | `bossCutscene` | Talking to The Error (`boss-intro`) | 86 | 24 | ~67 s |
+| `boss-final-cutscene.mp3` | `bossFinalCutscene` | 1 HP final-form transition (`boss-last-hp`) | 140 | 24 | ~41 s |
+| `boss-defeat-cutscene.mp3` | `bossDefeatCutscene` | Naming Hush (`definition`) | 76 | 24 | ~76 s |
+| `after-boss.mp3` | `afterBoss` | Post-fight epilogue with the Garbage Collector | 78 | 24 | ~74 s |
+| `ending.wav` | `ending` | Ending cutscene + credits (supplied WAV, looped by `playMusic`) | — | — | ~1 min |
 
 ## How music is used
 
@@ -26,7 +31,7 @@ Music selection lives in `src/core/musicMap.ts`:
 - `musicVolumeForLevel(key)` — menu ~0.32, level ~0.30, boss ~0.34, result ~0.30, cutscene ~0.28.
 - Scene wiring fades between tracks on scene switches, pause/resume, result screens, and overlay cutscenes. Same-track requests are a no-op so level changes never restart the music.
 
-All music files are MP3 (~128 kbps, 44.1 kHz stereo), rendered offline from Strudel sources under `audio-production/strudel/` and mastered to ≈ -14 LUFS with a peak limiter. Seamless loops are baked into each file (loop point = rendered length minus 2 tail bars).
+All music files are MP3 (~128 kbps, 44.1 kHz stereo), rendered offline from Strudel sources under `audio-production/strudel/` and mastered to ≈ -14 LUFS with a peak limiter. Seamless loops are baked into each file (loop point = rendered length minus 2 tail bars). Every track is played through `playMusic()` with `loop: true`, so music keeps going indefinitely if the player leaves the game idle (title, level, boss, cutscenes, ending and credits alike).
 
 ## SFX
 

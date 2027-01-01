@@ -10,7 +10,22 @@ interface DriftingCloud {
   container: Phaser.GameObjects.Container;
   speed: number;
   width: number;
+  scale: number;
+  baseW: number;
+  baseH: number;
 }
+
+interface SavedCloud {
+  xNorm: number;
+  yNorm: number;
+  speed: number;
+  scale: number;
+  baseW: number;
+  baseH: number;
+}
+
+// Persists cloud positions across menu rebuilds and Next/Prev clicks so clouds never snap/reset.
+const savedClouds: SavedCloud[] = [];
 
 /** Cover-fit painted backdrop with drifting clouds tinted to match its art. */
 export interface ImageBackdrop {
@@ -164,6 +179,13 @@ export class MenuBackdrop {
   }
 
   destroy(): void {
+    if (this.clouds.length === savedClouds.length && this.w > 0 && this.h > 0) {
+      for (let i = 0; i < this.clouds.length; i++) {
+        const c = this.clouds[i]!;
+        savedClouds[i]!.xNorm = c.container.x / this.w;
+        savedClouds[i]!.yNorm = c.container.y / this.h;
+      }
+    }
     if (this.destroyed) return;
     this.destroyed = true;
     this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.tick, this);
@@ -231,19 +253,38 @@ export class MenuBackdrop {
 
   private createClouds(): void {
     const high = highGraphics();
-    const count = high ? Math.max(7, Math.floor(this.w / (210 * this.u))) : 2;
-    for (let i = 0; i < count; i++) {
-      this.spawnCloud(true);
+    const targetCount = high ? Math.max(7, Math.floor(this.w / (210 * this.u))) + 3 : 2;
+    if (savedClouds.length === targetCount) {
+      for (const s of savedClouds) this.spawnCloudFromSaved(s);
+      return;
     }
-    if (!high) return;
-    for (let i = 0; i < 3; i++) {
-      this.spawnCloud(false);
+    savedClouds.length = 0;
+    const initial = high ? targetCount - 3 : targetCount;
+    for (let i = 0; i < initial; i++) this.spawnCloud(true);
+    if (high) {
+      for (let i = 0; i < 3; i++) this.spawnCloud(false);
     }
+  }
+
+  private spawnCloudFromSaved(s: SavedCloud): void {
+    const container = this.scene.add.container(0, 0).setDepth(2);
+    const cloud: DriftingCloud = {
+      container,
+      speed: s.speed,
+      width: s.baseW,
+      scale: s.scale,
+      baseW: s.baseW,
+      baseH: s.baseH,
+    };
+    this.clouds.push(cloud);
+    this.renderCloudGraphics(cloud, s.baseW, s.baseH);
+    cloud.container.x = s.xNorm * this.w;
+    cloud.container.y = s.yNorm * this.h;
   }
 
   private spawnCloud(randomX: boolean): void {
     const container = this.scene.add.container(0, 0).setDepth(2);
-    const cloud: DriftingCloud = { container, speed: 0, width: 0 };
+    const cloud: DriftingCloud = { container, speed: 0, width: 0, scale: 1, baseW: 120, baseH: 40 };
     this.clouds.push(cloud);
     this.drawCloudShape(cloud);
     cloud.container.x = randomX
@@ -253,6 +294,14 @@ export class MenuBackdrop {
       Math.round(22 * this.u),
       Math.round(Math.max(90, this.h * 0.42)),
     );
+    savedClouds.push({
+      xNorm: cloud.container.x / Math.max(1, this.w),
+      yNorm: cloud.container.y / Math.max(1, this.h),
+      speed: cloud.speed,
+      scale: cloud.scale,
+      baseW: cloud.baseW,
+      baseH: cloud.baseH,
+    });
   }
 
   private resetCloud(cloud: DriftingCloud): void {
@@ -272,7 +321,15 @@ export class MenuBackdrop {
     const baseW = Phaser.Math.Between(120, 200) * u * scale;
     const baseH = Phaser.Math.Between(34, 58) * u * scale;
     const speed = Phaser.Math.FloatBetween(14, 34) * (1.2 - scale * 0.5) + Phaser.Math.FloatBetween(0, 6);
+    cloud.scale = scale;
+    cloud.baseW = baseW;
+    cloud.baseH = baseH;
+    cloud.speed = speed * u;
+    cloud.width = baseW;
+    this.renderCloudGraphics(cloud, baseW, baseH);
+  }
 
+  private renderCloudGraphics(cloud: DriftingCloud, baseW: number, baseH: number): void {
     const g = this.scene.add.graphics();
     cloud.container.add(g);
 
@@ -294,8 +351,6 @@ export class MenuBackdrop {
 
     cloud.container.setSize(baseW, baseH);
     cloud.container.setScale(1);
-    cloud.width = baseW;
-    cloud.speed = speed * u;
   }
 
   private drawGround(): void {

@@ -39,7 +39,61 @@ export class PreloadScene extends Phaser.Scene {
     super(SCENES.PRELOAD);
   }
 
+  private showLoadingBar(): void {
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const barW = Math.min(380, Math.max(200, w - 80));
+    const barH = 22;
+    const left = cx - barW / 2;
+    const top = cy - barH / 2 + 12;
+
+    // Warm sky-blue backdrop matching the menu sky.
+    this.add.rectangle(0, 0, w, h, 0x8ad9ea).setOrigin(0);
+
+    const label = this.add
+      .text(cx, top - 36, 'LOADING... 0%', {
+        fontFamily: '"PressStart2P", "Courier New", monospace',
+        fontSize: '14px',
+        color: '#6b3d16',
+        padding: { left: 6, right: 6, top: 10, bottom: 10 },
+      })
+      .setOrigin(0.5);
+
+    const frame = this.add.graphics();
+    frame.fillStyle(0x9a5a12, 1).fillRoundedRect(left - 4, top - 4, barW + 8, barH + 8, 10);
+    frame.fillStyle(0xfff2ce, 1).fillRoundedRect(left, top, barW, barH, 7);
+
+    const fill = this.add.graphics();
+    // Draw Patch running on top of the bar using the pre-baked hero-v2 sheet if present.
+    const hasHero = this.textures.exists('hero-v2');
+    const runner = hasHero
+      ? this.add.sprite(left, top - 2, 'hero-v2', 8).setOrigin(0.5, 46 / 64).setScale(1.1)
+      : undefined;
+    let step = 0;
+
+    const update = (progress: number): void => {
+      const p = Phaser.Math.Clamp(progress, 0, 1);
+      fill.clear();
+      if (p > 0.01) {
+        fill.fillStyle(0xc88428, 1).fillRoundedRect(left + 2, top + 2, (barW - 4) * p, barH - 4, 5);
+        fill.fillStyle(0xffd47a, 1).fillRoundedRect(left + 4, top + 3, Math.max(0, (barW - 8) * p), 5, 3);
+      }
+      label.setText(`LOADING... ${Math.round(p * 100)}%`);
+      if (runner) {
+        runner.x = left + barW * p;
+        step = (step + 1) % 10;
+        // Run frames are 8..17 on hero-v2 (idle is 0..7).
+        runner.setFrame(8 + step);
+      }
+    };
+    update(0);
+    this.load.on('progress', update);
+  }
+
   preload(): void {
+    this.showLoadingBar();
     // Menu art exported from the DECODING SEASONS Figma file. These live in `public/`
     // so the menus never depend on temporary remote asset URLs.
     // World 1 gameplay backdrops: a clean painted panorama, a seamless cloud
@@ -70,8 +124,6 @@ export class PreloadScene extends Phaser.Scene {
     // Every track is preloaded once so scenes can cross-fade between them
     // without decoding mid-transition.
     for (const [key, path] of Object.entries(MUSIC_ASSETS)) {
-      // Optional new boss cutscene tracks — remove this skip once you add the MP3s to public/audio/.
-      if (key === 'music-boss-final-cutscene' || key === 'music-boss-defeat-cutscene') continue;
       this.load.audio(key, path);
     }
   }

@@ -128,6 +128,7 @@ export function addHeading(
       color: MENU.creamLight,
       stroke: '#4a3320',
       strokeThickness: Math.max(4, Math.round(7 * u)),
+      padding: { left: 6, right: 6, top: 10, bottom: 10 },
     })
     .setOrigin(0.5)
     .setDepth(depth)

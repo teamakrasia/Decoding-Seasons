@@ -191,17 +191,17 @@ const SEASON_GROUND: Record<Season, GroundPalette> = {
     grassShade: 'rgba(0, 0, 0, 0.24)',
     blade: '#2f5a39',
   },
-  // Dry, dead and reddish-brown.
+  // Dry, deep bark-brown with crisp amber top edge so platforms pop against the orange sky.
   autumn: {
-    dirt: '#6d4a2c',
-    band: 'rgba(40, 15, 0, 0.14)',
-    speckDark: 'rgba(40, 15, 0, 0.18)',
-    speckLight: 'rgba(255, 205, 150, 0.09)',
-    edge: 'rgba(50, 20, 0, 0.30)',
-    grass: '#a57128',
-    grassLight: '#c98f3b',
-    grassShade: 'rgba(60, 30, 0, 0.20)',
-    blade: '#8a5c20',
+    dirt: '#54341c',
+    band: 'rgba(30, 10, 0, 0.22)',
+    speckDark: 'rgba(25, 10, 0, 0.26)',
+    speckLight: 'rgba(255, 205, 150, 0.08)',
+    edge: 'rgba(28, 10, 0, 0.48)',
+    grass: '#87541a',
+    grassLight: '#c4832c',
+    grassShade: 'rgba(36, 14, 0, 0.34)',
+    blade: '#6b4012',
   },
   // Snow-capped ground with frozen earth below.
   winter: {
@@ -394,8 +394,8 @@ function drawSpike(ctx: Ctx): void {
   ctx.fillStyle = '#3d4450';
   ctx.fillRect(2, 26, 28, 5);
   ctx.fillStyle = '#c9d1d9';
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+  ctx.lineWidth = 1.2;
   for (let i = 0; i < 4; i++) {
     const x = 2 + i * 7;
     ctx.beginPath();
@@ -406,7 +406,7 @@ function drawSpike(ctx: Ctx): void {
     ctx.fill();
     ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
   for (let i = 0; i < 4; i++) {
     const x = 2 + i * 7;
     ctx.fillRect(x + 3, 16, 1, 8);
@@ -427,7 +427,10 @@ function drawSpring(ctx: Ctx): void {
   ctx.lineTo(9, 20);
   ctx.lineTo(23, 17);
   ctx.stroke();
-  // top plate
+  // top plate (original natural red with crisp dark rim so it stays clear on warm scenes)
+  ctx.fillStyle = '#5c1a28';
+  rounded(ctx, 3, 10, 26, 9, 3.5);
+  ctx.fill();
   ctx.fillStyle = '#ef476f';
   rounded(ctx, 4, 11, 24, 7, 3);
   ctx.fill();

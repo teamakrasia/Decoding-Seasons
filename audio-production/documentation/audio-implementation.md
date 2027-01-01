@@ -29,12 +29,17 @@ Per-context game soundtrack (music) and procedural SFX for Decoding Seasons, bui
 | `result-clear.mp3` | `resultClear` | Level complete | 120 | 8 | ~16 s | C major | 0.30 |
 | `result-gameover.mp3` | `resultGameover` | Game over | 84 | 8 | ~23 s | A minor | 0.30 |
 | `cutscene.mp3` | `cutscene` | Story / overlay chats | 80 | 12 | ~36 s | F major | 0.28 |
+| `boss-cutscene.mp3` | `bossCutscene` | Boss intro (`boss-intro`) | 86 | 24 | ~67 s | A minor | 0.30 |
+| `boss-final-cutscene.mp3` | `bossFinalCutscene` | 1 HP final-form transition (`boss-last-hp`) | 140 | 24 | ~41 s | D minor / Phrygian | 0.34 |
+| `boss-defeat-cutscene.mp3` | `bossDefeatCutscene` | Naming Hush (`definition`) | 76 | 24 | ~76 s | F major | 0.28 |
+| `after-boss.mp3` | `afterBoss` | Epilogue with the Garbage Collector | 78 | 24 | ~74 s | F major | 0.30 |
+| `ending.wav` | `ending` | Ending cutscene + credits (supplied WAV) | — | — | — | — | 0.34 |
 
-All tracks MP3 (~128 kbps, 44.1 kHz stereo), seamless loops, mastered to ≈ -14 LUFS, decoded peak ≤ 0.0 dBFS after MP3 ringing. Verified with `npm run audio:verify` (10/10 OK).
+All rendered tracks are MP3 (~128 kbps, 44.1 kHz stereo), seamless loops, mastered to ≈ -14 LUFS, decoded peak ≤ 0.0 dBFS after MP3 ringing. Verified with `npm run audio:verify` (14/14 OK). `ending.wav` is a supplied file, not rendered here. Every track is played through `playMusic()` with `loop: true`, so music loops indefinitely while a scene is left open.
 
 ## Sources
 
-- `audio-production/strudel/{menu,spring,summer,rainy,autumn,winter,boss,result-clear,result-gameover,cutscene}.strudel.js`
+- `audio-production/strudel/{menu,spring,summer,rainy,autumn,winter,boss,boss-cutscene,boss-final-cutscene,boss-defeat-cutscene,after-boss,result-clear,result-gameover,cutscene}.strudel.js`
 - Renderer: `scripts/render-music.mjs` (offline headless Chromium `renderPatternAudio` → WAV → master + lookahead limiter → MP3 via `@breezystack/lamejs`)
 - `npm run audio` renders all tracks; `npm run audio:verify --verify` verifies outputs
 
